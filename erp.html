@@ -3022,6 +3022,19 @@ async function exportarEstDia(){
     por[k].forEach(c => { const serial = Math.round(new Date(c.data + "T12:00:00Z").getTime() / 864e5) + 25569; aoa.push([{ t: "n", v: serial, z: "d-mmm-yy" }].concat(ED_ORDEM_XLS.map(m => c.v[m] == null ? null : c.v[m]))); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), MES[Number(k.slice(5, 7)) - 1]);
   });
+  /* abas extras (o importador do ERP só lê abas com nome de mês, então estas não atrapalham): estoque em kg e peso médio usado */
+  const PMX2 = pesoMedios(), TONS = ["Ferroso", "Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
+  const kgDe = (m, q) => { if (q == null) return null; if (TONS.includes(m)) return Math.round(q * 1000); const x = pmDe(m, PMX2); return x ? Math.round(q * x.med) : null; };
+  const serialDe = d => Math.round(new Date(d + "T12:00:00Z").getTime() / 864e5) + 25569;
+  const aoaKg = [["Data"].concat(ED_ORDEM_XLS.map(m => ED_XLS[m] + " (kg)"), ["Total kg", "Total t"])];
+  S.forEach(c => { const kgs = ED_ORDEM_XLS.map(m => kgDe(m, c.v[m])), tot = kgs.reduce((t, x) => t + (x || 0), 0); aoaKg.push([{ t: "n", v: serialDe(c.data), z: "d-mmm-yy" }].concat(kgs, [tot, Math.round(tot / 100) / 10])); });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaKg), "Estoque em kg");
+  const aoaPm = [["Material", "Peso médio (kg/fardo)", "Fardos considerados", "De", "Até"]];
+  ED_ORDEM_XLS.forEach(m => { const x = pmDe(m, PMX2); if (x && !TONS.includes(m)) aoaPm.push([ED_XLS[m], Math.round(x.med * 100) / 100, x.fd, x.de ? { t: "n", v: serialDe(x.de), z: "dd/mm/yy" } : "", x.ate ? { t: "n", v: serialDe(x.ate), z: "dd/mm/yy" } : ""]); });
+  aoaPm.push([]); aoaPm.push(["Peso médio dos últimos " + PM_N + " fardos carregados de cada material (NFs do ERP), calculado em " + fmtDiaKey(diaKey(new Date())) + "."]);
+  aoaPm.push(["Estoque em kg = fardos contados × este peso médio. Ferrosos, papelão, PEBD e volumosos: toneladas × 1.000. Materiais sem peso médio (como bags sem NF de saída) ficam em branco."]);
+  aoaPm.push(["O peso médio muda com novas cargas; o kg das contagens antigas foi calculado com o peso médio de hoje."]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaPm), "Peso médio");
   XLSX.writeFile(wb, "Estoque_diario_" + diaKey(new Date()) + ".xlsx");
 }
 
