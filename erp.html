@@ -1570,7 +1570,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn sm pri" data-expbtn="novo">+ Nova nota</button><button class="btn sm" data-expbtn="importar">Importar planilha</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn sm pri" data-expbtn="novo">+ Nova nota</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1937,6 +1937,7 @@ function montarViewPrecos(){
   sec.innerHTML = `<div class="page-head"><div><h1>Preços por material</h1><p>Valor em R$ por kg. Usado para calcular o valor da nota automaticamente quando o carregamento é sincronizado (só quando todos os materiais têm preço). Aqui só é possível editar o preço. Para incluir ou excluir um material, use a aba Materiais.</p></div></div>
     <div id="expPrecosErro"></div>
     <div class="toolbar"><button class="btn sm" data-prbtn="importar" data-eadm="1">Atualizar preços pela planilha</button></div>
+    <div class="muted" style="margin:-4px 0 10px;font-size:12px">Sem arquivo: usa a tabela de preços embutida no ERP (planilha de preços de novembro).</div>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">R$ por kg</th><th class="num">R$ por tonelada</th><th></th></tr></thead><tbody id="tbPrecos"></tbody></table></div>`;
   sec.addEventListener("click", e => { const b = e.target.closest("button[data-prbtn]"); if (b) run(importarPrecos); });
 }
@@ -2623,7 +2624,7 @@ function pesoMedios(){
 const pmDe = (m, pm) => pm[chaveMat(PM_NOMES[m] || m)] || null;
 const fmtKgT = kg => kg >= 10000 ? fmt1.format(Math.round(kg / 100) / 10) + " t" : fmtNum(Math.round(kg)) + " kg";
 
-/* ---------- Estoque atual = última contagem − saídas por NF (notas com data >= data da contagem) ---------- */
+/* ---------- Estoque atual = última contagem − saídas por NF (notas de dias posteriores ao da contagem) ---------- */
 const NF_ED = { petcristal: "PET cristal", petmistocor: "PET misto", petoleo: "PET óleo", petazul: "PET azul", petverde: "PET verde", petnatural: "PET natural", lata: "Latas", ppnatural: "PP natural", ppcor: "PP colorido", peadbranco: "PEAD natural", peadcor: "PEAD colorido", flexivei: "Flexíveis", aluminio: "Alum. bag", aerossol: "Aero. bag", eletronico: "Eletr. bag", ferroso: "Ferroso", papelao: "Papelão" };
 function nfParaEd(nome){
   const c = chaveMat(nome); if (NF_ED[c]) return NF_ED[c];
@@ -2636,11 +2637,11 @@ function nfParaEd(nome){
 function edBaixa(desde){
   const PMX = pesoMedios(), hoje = diaKey(new Date()), baixa = {}, det = {}; let semMat = 0, semMed = 0;
   ativas(expNotas).forEach(n => {
-    if (!n.data || n.data < desde || n.data > hoje) return;
+    if (!n.data || n.data < desde || n.data > hoje) return;   const mesmo = n.data === desde;
     if (pgIgn(n.cliente || "")) return;
     const mats = n.mats || [], P = pmParse(n), feito = new Set();
     if (!mats.length && !Object.keys(P.fd).length){ if (n.peso > 0) semMat++; return; }
-    const add = (m, q, nf) => { if (!(q > 0)) return; baixa[m] = (baixa[m] || 0) + q; (det[m] ||= []).push({ nf: n.nf || n.id, data: n.data, q, cli: n.cliente || "" }); };
+    const add = (m, q, nf) => { if (!(q > 0)) return; (det[m] ||= []).push({ nf: n.nf || n.id, data: n.data, q, cli: n.cliente || "", mesmo }); };
     mats.forEach(x => {
       const m = nfParaEd(x.m); if (!m) return; const c = chaveMat(x.m); if (feito.has(m)) return; feito.add(m);
       if (pgT(m)){ if (x.u === "kg") add(m, x.q / 1000, n); else add(m, x.q, n); return; }
@@ -2656,7 +2657,16 @@ function edBaixa(desde){
 function edAtual(){
   const S = edSerie(), ult = S[S.length - 1]; if (!ult) return null;
   const B = edBaixa(ult.data), v = {}, aj = {};
-  Object.keys(ult.v).forEach(m => { const q = ult.v[m], b = B.baixa[m] || 0; if (q == null){ v[m] = q; return; } const r = Math.max(0, Math.round((q - b) * 10) / 10); v[m] = r; if (b > 0) aj[m] = { base: q, baixa: b, falta: q - b < 0 ? b - q : 0, det: B.det[m] }; });
+  Object.keys(ult.v).forEach(m => {
+    const q = ult.v[m]; if (q == null){ v[m] = q; return; }
+    const dets = (B.det[m] || []), dep = dets.filter(x => !x.mesmo), mm = dets.filter(x => x.mesmo);
+    const sDep = dep.reduce((a, x) => a + x.q, 0), sMm = mm.reduce((a, x) => a + x.q, 0);
+    /* NFs do mesmo dia da contagem: início do dia = descontam; fim do dia = não; automático = descontam só se cabem na contagem (senão a contagem já refletia o carregamento) */
+    const usaMm = edBaixaModo === "inicio" ? true : edBaixaModo === "fim" ? false : (sMm > 0 && sMm <= q + 0.0001);
+    const b = sDep + (usaMm ? sMm : 0), det = dep.concat(usaMm ? mm : []);
+    v[m] = Math.max(0, Math.round((q - b) * 10) / 10);
+    if (b > 0) aj[m] = { base: q, baixa: b, falta: q - b < 0 ? b - q : 0, det };
+  });
   return { data: ult.data, v, base: ult.v, aj, semMat: B.semMat, semMed: B.semMed };
 }
 
@@ -2846,7 +2856,7 @@ document.addEventListener("input", e => {
 
 const ED_XLS = { "PET cristal": "PET Cristal", "PET misto": "PET Cor", "PET óleo": "PET Oleo", "PET azul": "PET Azul", "PET verde": "PET Verde", "Latas": "Latas", "PP natural": "PP Natural", "PET natural": "PET Natural", "PP colorido": "PP Cor", "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "Ferroso": "Ferroso", "Alum. bag": "Alum. bag", "Aero. bag": "Aero. bag", "Eletr. bag": "Eletr. bag", "Flexíveis": "Flexíveis", "Papelão": "Papelão", "PEBD cristal": "PEBD Cris", "PEBD cor": "PEBD Cor", "PP vol": "PP VOL", "PEAD vol": "PEAD VOL" };
 const ED_ORDEM_XLS = ["PET cristal", "PET misto", "PET óleo", "PET azul", "PET verde", "Latas", "PP natural", "PET natural", "PP colorido", "PEAD natural", "PEAD colorido", "Ferroso", "Alum. bag", "Aero. bag", "Eletr. bag", "Flexíveis", "Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
-let edLim = {}, edMat = "PET cristal", edJan = "30";
+let edLim = {}, edMat = "PET cristal", edJan = "30", edBaixaModo = "auto";
 Object.assign(EC_COLS, { "PET NATURAL": "PET natural", "FLEXIVEIS": "Flexíveis", "FERROSO": "Ferroso", "METALICOS": "Ferroso", "ALUM. BAG": "Alum. bag", "AERO. BAG": "Aero. bag", "AEROSOL": "Aero. bag", "ELETR. BAG": "Eletr. bag", "PAPELAO": "Papelão", "PEBD CRIS": "PEBD cristal", "PEBD COR": "PEBD cor", "PP VOL": "PP vol", "PEAD VOL": "PEAD vol" });
 const edF = n => n == null ? "—" : fmt1.format(Math.round(n * 10) / 10);
 function edSerie(){
@@ -2893,7 +2903,8 @@ function montarViewEstDia(){
   const sec = $("v-estDia");
   sec.innerHTML = `<div class="page-head"><div><h1>Estoque diário</h1><p>Contagem diária do pátio: painel por material, evolução, entradas e saídas do dia, dias de estoque e alertas. Lance a contagem aqui ou importe o Excel; o botão Exportar gera o Excel no mesmo layout.</p></div></div>
     <div id="edErro"></div>
-    <div class="toolbar"><button class="btn sm pri" data-ebtn="lancar" data-eadm="1">Lançar contagem</button><button class="btn sm" data-ebtn="importar" data-eadm="1">Importar: Acompanhamento Estoque Diario.xlsx</button><input type="file" id="edFile" accept=".xlsx,.xlsm" class="hide"><button class="btn sm" data-ebtn="exportar">Exportar para Excel</button><button class="btn sm" data-ebtn="limites" data-eadm="1">Definir limites</button><button class="btn sm" data-vinc="estoque" data-eadm="1" title="Escolha uma vez a planilha Acompanhamento Estoque Diario.xlsx; o ERP passa a importar sozinho as novas contagens">Vincular Acompanhamento Estoque Diario.xlsx (automático)</button><button class="btn xs" data-vincdel="estoque" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="estoque"></span><span class="muted" id="edInfo"></span></div>
+    <div class="toolbar"><button class="btn sm pri" data-ebtn="lancar" data-eadm="1">Lançar contagem</button><button class="btn sm" data-ebtn="importar" data-eadm="1">Importar: Acompanhamento Estoque Diario.xlsx</button><input type="file" id="edFile" accept=".xlsx,.xlsm" class="hide"><button class="btn sm" data-ebtn="exportar">Exportar para Excel</button><button class="btn sm" data-ebtn="limites" data-eadm="1">Definir limites</button><button class="btn sm" data-ebtn="baixa" data-eadm="1" id="edBaixaBtn" title="Define se as NFs do mesmo dia da contagem são descontadas">Baixa por NF</button><button class="btn sm" data-vinc="estoque" data-eadm="1" title="Escolha uma vez a planilha Acompanhamento Estoque Diario.xlsx; o ERP passa a importar sozinho as novas contagens">Vincular Acompanhamento Estoque Diario.xlsx (automático)</button><button class="btn xs" data-vincdel="estoque" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="estoque"></span><span class="muted" id="edInfo"></span></div>
+    <div class="muted" style="margin:-4px 0 10px;font-size:12px">Arquivo a importar: <b>Acompanhamento Estoque Diario.xlsx</b>. As contagens importadas aqui também aparecem em Saída da prensa (Veolia), não precisa importar de novo.</div>
     <div class="kpis" id="edKpis"></div>
     <div id="edCards"></div>
     <div id="edAlertas" style="margin-top:6px"></div>
@@ -2908,7 +2919,7 @@ function montarViewEstDia(){
   sec.addEventListener("click", e => {
     const c = e.target.closest("[data-edmat]"); if (c){ edMat = c.dataset.edmat; renderEstDia(); $("edGraf").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const b = e.target.closest("button[data-ebtn]"); if (!b) return; const op = b.dataset.ebtn;
-    if (op === "importar") $("edFile").click(); else if (op === "exportar") run(exportarEstDia); else if (op === "lancar") run(lancarContagem); else if (op === "limites") run(definirLimites);
+    if (op === "importar") $("edFile").click(); else if (op === "exportar") run(exportarEstDia); else if (op === "lancar") run(lancarContagem); else if (op === "limites") run(definirLimites); else if (op === "baixa") run(definirBaixa);
   });
   $("edFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => importarEC(f)); });
   $("edMatSel").addEventListener("change", e => { edMat = e.target.value; renderEstDia(); });
@@ -2922,7 +2933,7 @@ function renderEstDia(){
   const D = xcDados(), ult0 = S[S.length - 1], AT = edAtual(), ult = { data: ult0.data, v: AT.v }, AJ = AT.aj, ant = S[S.length - 2] || null, DE = edDiasEst(D, S.slice(0, -1).concat([ult])), PMX = pesoMedios();
   const mudou = Object.keys(AJ).length > 0;
   const kgEst = (m, q) => { const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
-  $("edInfo").textContent = "Última contagem: " + fmtDiaKey(ult.data) + " · " + fmtNum(S.length) + " contagens" + (mudou ? " · estoque atual já desconta as NFs lançadas desde essa data" : "");
+  $("edInfo").textContent = "Última contagem: " + fmtDiaKey(ult.data) + " · " + fmtNum(S.length) + " contagens" + (mudou ? " · estoque atual = contagem − NFs (baixa: " + ({ auto: "automática", inicio: "contagem no início do dia", fim: "contagem no fim do dia" }[edBaixaModo] || "automática") + ")" : "");
   const tot = edTotal(ult.v), totA = ant ? edTotal(ant.v) : null;
   const dadosCards = ED_TODOS.filter(m => ult.v[m] != null);
   const alertas = []; dadosCards.forEach(m => edStatus(m, ult.v[m], DE[m]).forEach(s => alertas.push({ m, ...s })));
@@ -2994,6 +3005,13 @@ async function definirLimites(){
   await setDoc(doc(db, COL_CFG, "limites"), { lim, atualizado_em: serverTimestamp() });
   aviso("Limites gravados ✔");
 }
+async function definirBaixa(){
+  const op = [["auto", "Automático (recomendado)"], ["inicio", "A contagem é feita no início do dia, antes de carregar"], ["fim", "A contagem é feita no fim do dia, depois de carregar"]];
+  const r = await abrirModal({ titulo: "Baixa por NF no estoque atual", ok: "Gravar", html: `<div class="txt">Estoque atual = última contagem − NFs. As NFs de <b>dias seguintes</b> sempre descontam. Para as NFs do <b>mesmo dia da contagem</b>:<br>• <b>Automático</b>: desconta só quando a NF cabe na contagem; se a NF for maior que a contagem, entende que a contagem já veio depois do carregamento.<br>• <b>Início do dia</b>: sempre desconta.<br>• <b>Fim do dia</b>: nunca desconta.</div><label>Modo</label><select class="input" data-mf="modo">${op.map(o => `<option value="${o[0]}" ${o[0] === edBaixaModo ? "selected" : ""}>${o[1]}</option>`).join("")}</select>` });
+  if (!r) return;
+  await setDoc(doc(db, COL_CFG, "baixa"), { modo: r.modo, atualizado_em: serverTimestamp() });
+  aviso("Modo da baixa gravado ✔");
+}
 async function exportarEstDia(){
   await carregarXLSX();
   const S = edSerie(); if (!S.length) throw new Error("Não há contagens para exportar.");
@@ -3034,7 +3052,7 @@ function renderXC(){
   const dias = cand.map(c => c.data);
   if (cand.length < 2){
     $("xcDeSel").innerHTML = ""; $("xcAteSel").innerHTML = "";
-    $("xcInfo").textContent = estContagens.length ? "São necessárias ao menos 2 contagens dentro do período com dados da Veolia." : "Nenhuma contagem importada. Use “Importar estoque (.xlsx)”.";
+    $("xcInfo").textContent = estContagens.length ? "São necessárias ao menos 2 contagens dentro do período com dados da Veolia." : "Nenhuma contagem importada. Use “Importar: Acompanhamento Estoque Diario.xlsx”.";
     tb.innerHTML = vazio(9, "Sem dados para cruzar ainda."); $("xcMatriz").innerHTML = vazio(11, "—"); $("xcAviso").innerHTML = ""; return;
   }
   if (!dias.includes(xcAte) || xcAte === dias[0]) xcAte = dias[dias.length - 1];
@@ -3070,8 +3088,9 @@ function montarViewPrensaV(){
   sec.innerHTML = `<div class="page-head"><div><h1>Saída da prensa (Veolia)</h1><p>Contagem oficial da planilha da Veolia (aba SAIDA_DA_PRENSA). Enquanto o RFID está sendo implantado, estes são os números de produção. Estourados são fardos que voltaram para a prensa e podem ser de outros dias, por isso não são descontados dia a dia, só no total do período.</p></div></div>
     <div id="pvErro"></div>
     <div class="toolbar"><select class="input" id="pvMesSel" style="max-width:220px"></select>
-      <button class="btn sm pri" data-vbtn="importar">Importar planilha (.xlsx)</button><input type="file" id="pvFile" accept=".xlsx,.xlsm" class="hide">
+      <button class="btn sm pri" data-vbtn="importar">Importar: Indicadores UTM Brusque – automático.xlsx</button><input type="file" id="pvFile" accept=".xlsx,.xlsm" class="hide">
       <span class="muted" id="pvInfo"></span></div>
+    <div class="muted" style="margin:-4px 0 10px;font-size:12px">Arquivo a importar: <b>Indicadores UTM Brusque – automático.xlsx</b> (baixe do Google Planilhas em Arquivo › Fazer download › Microsoft Excel). O ERP lê só a aba SAIDA_DA_PRENSA.</div>
     <h3 style="margin:14px 0 6px">Resumo por material</h3>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th class="num">Estourados</th><th class="num">Fardos líquidos</th><th class="num">kg líquido (estimado)</th><th class="num">Estourados ÷ produzidos</th></tr></thead><tbody id="pvResumo"></tbody></table></div>
     <h3 style="margin:18px 0 6px">Por dia</h3>
@@ -3080,7 +3099,8 @@ function montarViewPrensaV(){
     <p class="muted" style="margin:0 0 10px">Estoque esperado = contagem inicial + produção da Veolia − estourados − saídas por NF (do intervalo entre as contagens; a contagem do dia é feita antes da carga sair, então a venda entra no intervalo que começa no dia da carga). Diferença = contagem final − esperado. Positivo: sobrou fardo no pátio (produção sem registro ou saída a mais lançada). Negativo: faltou fardo (saída sem NF ou produção registrada a mais). Saídas em fardos calculadas pelo peso médio do fardo quando a NF está em kg.</p>
     <div id="xcErro"></div>
     <div class="toolbar"><label class="muted">De a contagem de</label><select class="input" id="xcDeSel" style="max-width:150px"></select><label class="muted">até a contagem de</label><select class="input" id="xcAteSel" style="max-width:150px"></select>
-      <button class="btn sm pri" data-vbtn="est">Importar estoque (.xlsx)</button><input type="file" id="ecFile" accept=".xlsx,.xlsm" class="hide"><span class="muted" id="xcInfo"></span></div>
+      <button class="btn sm pri" data-vbtn="est">Importar: Acompanhamento Estoque Diario.xlsx</button><input type="file" id="ecFile" accept=".xlsx,.xlsm" class="hide"><span class="muted" id="xcInfo"></span></div>
+    <div class="muted" style="margin:-4px 0 10px;font-size:12px">Arquivo a importar: <b>Acompanhamento Estoque Diario.xlsx</b>. É a mesma importação do Estoque diário: as contagens ficam gravadas uma vez só e aparecem nas duas telas.</div>
     <div id="xcAviso"></div>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Estoque inicial</th><th class="num">+ Produção Veolia</th><th class="num">− Estourados</th><th class="num">− Saídas NF (fardos)</th><th class="num">Saídas NF (kg)</th><th class="num">= Esperado</th><th class="num">Estoque contado</th><th class="num">Diferença</th></tr></thead><tbody id="xcResumo"></tbody></table></div>
     <h3 style="margin:18px 0 6px">Diferença por intervalo entre contagens (fardos)</h3>
@@ -3105,7 +3125,7 @@ function renderPV(){
   const prod = {}, est = {};
   lista.forEach(d => { d.mats.forEach(x => { const o = (prod[x.m] ||= { q: 0, kg: 0 }); o.q += x.q; o.kg += x.kg; }); d.est.forEach(x => { est[x.m] = (est[x.m] || 0) + x.q; }); });
   const dias = [...new Set(lista.map(d => d.data))];
-  $("pvInfo").textContent = lista.length ? `${fmtNum(lista.length)} turno(s) em ${fmtNum(dias.length)} dia(s), até ${fmtDiaKey(lista.map(d => d.data).sort().pop())}` : "Nenhum dado. Use “Importar planilha”.";
+  $("pvInfo").textContent = lista.length ? `${fmtNum(lista.length)} turno(s) em ${fmtNum(dias.length)} dia(s), até ${fmtDiaKey(lista.map(d => d.data).sort().pop())}` : "Nenhum dado. Use “Importar: Indicadores UTM Brusque – automático.xlsx”.";
   const extra = Object.keys({ ...prod, ...est }).filter(m => !PV_FARDOS.includes(m) && !PV_OUTROS.includes(m));
   const linhaF = m => {
     const p = prod[m] || { q: 0, kg: 0 }, e = est[m] || 0, med = p.q ? p.kg / p.q : 0;
@@ -3419,7 +3439,7 @@ function iniciarListeners(){
   }, err => { console.error("Erro " + COL_PV + ":", err); pvErro = err && err.message ? err.message : String(err); renderPV(); }));
 
   unsubs.push(onSnapshot(collection(db, COL_CFG), snap => {
-    edLim = {}; progs = []; snap.forEach(dc => { if (dc.id === "limites") edLim = (dc.data() || {}).lim || {}; else if (dc.id.startsWith("prog_")){ const d = dc.data() || {}; progs.push({ id: dc.id, ...d, ts: d.ts || 0 }); } }); renderEstDia(); if (carTab === "prog") renderProg();
+    edLim = {}; edBaixaModo = "auto"; progs = []; snap.forEach(dc => { if (dc.id === "limites") edLim = (dc.data() || {}).lim || {}; else if (dc.id === "baixa") edBaixaModo = (dc.data() || {}).modo || "auto"; else if (dc.id.startsWith("prog_")){ const d = dc.data() || {}; progs.push({ id: dc.id, ...d, ts: d.ts || 0 }); } }); renderEstDia(); if (carTab === "prog") renderProg();
   }, err => { console.error("Erro " + COL_CFG + ":", err); }));
 
   unsubs.push(onSnapshot(collection(db, COL_MTR), snap => {
