@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1f2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contagem">
+<title>Contagem do pátio</title>
+<style>
+:root{--bg:#0a1f2c;--card:#10303f;--card2:#143a4d;--line:#1f4a60;--txt:#eaf3f8;--txt2:#8fb0c0;--blue:#5EAAEC;--ok:#4ade80;--warn:#f5b84a;--err:#f07070}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.hide{display:none!important}
+#app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+/* login */
+#login{height:100%;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:12px}
+#login h1{margin:0 0 6px;font-size:24px}
+#login p{margin:0 0 10px;color:var(--txt2)}
+input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:17px}
+.btn{padding:15px;border-radius:12px;background:var(--card2);font-weight:700;font-size:16px;border:1px solid var(--line)}
+.btn.pri{background:var(--blue);color:#06202E;border-color:var(--blue)}
+.btn.ok{background:var(--ok);color:#062a14;border-color:var(--ok)}
+.err{color:var(--err);min-height:20px;font-size:14px}
+/* topo */
+.top{display:flex;align-items:center;gap:8px;padding:10px 0 6px}
+.top input[type=date]{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 10px;font-size:15px;min-width:0}
+.top .sp{flex:1}
+.top .lst{padding:9px 14px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-weight:700;font-size:14px}
+.prog{height:8px;border-radius:6px;background:var(--card);overflow:hidden;margin:2px 0 4px}
+.prog i{display:block;height:100%;background:var(--blue);width:0;transition:width .2s}
+.progt{font-size:13px;color:var(--txt2);display:flex;justify-content:space-between;margin-bottom:6px}
+.banner{background:rgba(245,184,74,.12);border:1px solid rgba(245,184,74,.4);color:var(--warn);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:6px}
+/* cartão */
+.mat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.grp{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--txt2)}
+.nome{font-size:29px;font-weight:800;line-height:1.1;margin:2px 0 2px}
+.ref{font-size:14px;color:var(--txt2)}
+.ref b{color:var(--txt)}
+.disp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 14px;margin-bottom:8px;min-height:92px}
+.expr{font-size:19px;color:var(--txt2);min-height:26px;word-break:break-all}
+.tot{font-size:48px;font-weight:800;line-height:1.1}
+.tot small{font-size:18px;font-weight:600;color:var(--txt2);margin-left:6px}
+.tot.vazio{color:var(--line)}
+/* teclado */
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;flex:1;min-height:0;margin-bottom:8px}
+.pad button{background:var(--card2);border:1px solid var(--line);border-radius:12px;font-size:26px;font-weight:700;min-height:52px}
+.pad button:active{background:var(--blue);color:#06202E}
+.pad .op{background:#18475e}
+.pad .z{grid-column:span 2;font-size:17px}
+.pad .del{color:var(--warn)}
+.acoes{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;padding-bottom:10px}
+.acoes .btn{padding:16px 6px;font-size:17px}
+.anom{background:rgba(240,112,112,.12);border:1px solid rgba(240,112,112,.5);border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:16px}
+.anom .l{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+/* lista */
+#lista{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+#lista .cab{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
+#lista h2{margin:0;font-size:20px}
+#lista .corpo{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.gh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--txt2);padding:12px 4px 4px}
+.li{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 12px;margin-bottom:6px;font-size:17px}
+.li .d{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none}
+.li.f .d{background:var(--ok)}
+.li .n{flex:1;font-weight:600}
+.li .v{font-weight:800}
+.li .v.m{color:var(--txt2);font-weight:600}
+.li.atual{border-color:var(--blue)}
+.rod{padding:10px 0;display:grid;gap:8px}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9;display:flex;align-items:center;justify-content:center;padding:20px}
+.mod .c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;max-width:420px;width:100%}
+.mod .c p{margin:0 0 12px;line-height:1.4;white-space:pre-line}
+.mod .b{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:20;background:var(--ok);color:#062a14;font-weight:700;border-radius:12px;padding:14px;text-align:center}
+#toast.e{background:var(--err);color:#2a0606}
+</style>
+</head>
+<body>
+<div id="login" class="hide">
+  <h1>Contagem do pátio</h1>
+  <p>Entre com o mesmo usuário e senha do ERP.</p>
+  <input class="in" id="lu" placeholder="Usuário ou e-mail" autocomplete="username" autocapitalize="none">
+  <input class="in" id="ls" type="password" placeholder="Senha" autocomplete="current-password">
+  <div class="err" id="le"></div>
+  <button class="btn pri" id="lb">Entrar</button>
+</div>
+
+<div id="app" class="hide">
+  <div class="top">
+    <input type="date" id="dt">
+    <div class="sp"></div>
+    <button class="lst" id="bLista">Lista ☰</button>
+  </div>
+  <div class="prog"><i id="pg"></i></div>
+  <div class="progt"><span id="pgt"></span><span id="pgm"></span></div>
+  <div class="banner hide" id="bn"></div>
+  <div class="mat">
+    <div class="grp" id="grp"></div>
+    <div class="nome" id="nm"></div>
+    <div class="ref" id="rf"></div>
+  </div>
+  <div class="disp"><div class="expr" id="ex"></div><div class="tot" id="tt"></div></div>
+  <div id="anom" class="anom hide"></div>
+  <div class="pad" id="pad">
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="del" data-k="back">⌫</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="+">+</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="del" data-k="clear">C</button>
+    <button data-k=",">,</button><button data-k="0">0</button><button class="z" data-k="zero">Não tem (0)</button>
+  </div>
+  <div class="acoes" id="acoes">
+    <button class="btn" id="bAnt">‹ Anterior</button>
+    <button class="btn pri" id="bOk">Confirmar ›</button>
+    <button class="btn" id="bPul">Pular ›</button>
+  </div>
+</div>
+
+<div id="lista" class="hide">
+  <div class="cab"><h2>Contagem de <span id="ld"></span></h2><button class="btn" id="bVolta" style="padding:10px 16px">Voltar</button></div>
+  <div class="corpo" id="lc"></div>
+  <div class="rod">
+    <div class="progt" style="margin:0"><span id="lr"></span><button id="bSair" style="background:none;color:var(--txt2);text-decoration:underline;font-size:13px">Sair da conta</button></div>
+    <button class="btn ok" id="bEnv">Enviar para o ERP</button>
+  </div>
+</div>
+<div id="mod" class="mod hide"><div class="c"><p id="mp"></p><div class="b"><button class="btn" id="mn"></button><button class="btn pri" id="my"></button></div></div></div>
+<div id="toast" class="hide"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, getDocs, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
+  authDomain: "controle-fardos-rfid.firebaseapp.com",
+  projectId: "controle-fardos-rfid",
+  storageBucket: "controle-fardos-rfid.firebasestorage.app",
+  messagingSenderId: "811246572619",
+  appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const COL = "estoque_contagens";
+const ADMINS = ["diego@ecotriagem.app", "diego.follonier@ciclare.com.br", "diegogfollonier@gmail.com"];
+
+/* mesma ordem e agrupamento da folha impressa; k = nome do material no ERP */
+const GRUPOS = [
+  { n: "PET", it: [["PET cristal", "PET Cristal", "fardos"], ["PET verde", "PET Verde", "fardos"], ["PET azul", "PET Azul", "fardos"], ["PET misto", "PET Misto/Cor", "fardos"], ["PET óleo", "PET Óleo", "fardos"]] },
+  { n: "Bandejas, PEAD e PP", it: [["PP natural", "PP Bandeja", "fardos"], ["PET natural", "PET Bandeja", "fardos"], ["PEAD natural", "PEAD Branco", "fardos"], ["PEAD colorido", "PEAD Cor", "fardos"], ["PP colorido", "PP Cor", "fardos"]] },
+  { n: "Latas e flexíveis", it: [["Latas", "Latas", "fardos"], ["Flexíveis", "Flexíveis", "fardos"]] },
+  { n: "Bags", it: [["Eletr. bag", "Eletrônicos", "bags"], ["Alum. bag", "Bags Alumínio", "bags"], ["Aero. bag", "Bags Aerosol", "bags"]] },
+  { n: "Ferrosos, papelão e PEBD", it: [["Ferroso", "Ferrosos", "t"], ["Papelão", "Papelão", "t"], ["PEBD cristal", "PEBD Cristal", "t"], ["PEBD cor", "PEBD Cor", "t"]] },
+  { n: "Volumosos", it: [["PP vol", "PP Volumoso", "t"], ["PEAD vol", "PEAD Volumoso", "t"]] }
+];
+const L = [];
+GRUPOS.forEach(g => g.it.forEach(x => L.push({ k: x[0], r: x[1], u: x[2], g: g.n })));
+
+const $ = id => document.getElementById(id);
+let idx = 0, expr = {}, anomOk = {}, dataSel = "", contagens = [], ultima = null, existente = null, userEmail = "", admin = false;
+
+const hoje = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const fd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
+const fn = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const unTxt = (u, n) => u === "t" ? "t" : (u === "bags" ? (n === 1 ? "bag" : "bags") : (n === 1 ? "fardo" : "fardos"));
+function total(e){
+  const p = String(e || "").split("+").filter(x => x !== "");
+  if (!p.length) return null;
+  let s = 0; p.forEach(x => { const n = parseFloat(x.replace(",", ".")); s += isNaN(n) ? 0 : n; });
+  return Math.round(s * 100) / 100;
+}
+function toast(t, erro){ const el = $("toast"); el.textContent = t; el.className = erro ? "e" : ""; setTimeout(() => { el.className = "hide"; }, erro ? 4500 : 2500); }
+function dialog(txt, no, sim){
+  return new Promise(ok => {
+    $("mp").textContent = txt; $("mn").textContent = no; $("my").textContent = sim; $("mod").classList.remove("hide");
+    const fim = v => { $("mod").classList.add("hide"); $("mn").onclick = $("my").onclick = null; ok(v); };
+    $("mn").onclick = () => fim(false); $("my").onclick = () => fim(true);
+  });
+}
+
+/* rascunho no celular (não perde se fechar o navegador ou cair a internet) */
+const chaveRasc = () => "contagem_rascunho_" + dataSel;
+function salvarRasc(){ try { localStorage.setItem(chaveRasc(), JSON.stringify({ expr: expr, anom: anomOk, idx: idx })); } catch (e) {} }
+function carregarRasc(){
+  expr = {}; anomOk = {}; idx = 0;
+  try { const r = JSON.parse(localStorage.getItem(chaveRasc()) || "null"); if (r){ expr = r.expr || {}; anomOk = r.anom || {}; idx = Math.min(r.idx || 0, L.length - 1); } } catch (e) {}
+}
+
+/* contagens já gravadas: referência da última e da data escolhida */
+async function lerContagens(){
+  const snap = await getDocs(collection(db, COL)); contagens = [];
+  snap.forEach(d => { const x = d.data(), og = x.origem || "", dt = x.data || d.id; if (/DADOS_COLETAS/i.test(og)) return; const v = {}; (x.v || []).forEach(i => { v[i.m] = i.q; }); contagens.push({ data: dt, v: v }); });
+  contagens.sort((a, b) => a.data < b.data ? -1 : 1);
+}
+function refDatas(){
+  ultima = null; existente = null;
+  contagens.forEach(c => { if (c.data < dataSel) ultima = c; if (c.data === dataSel) existente = c; });
+  const bn = $("bn");
+  if (existente){ bn.textContent = "Já existe contagem de " + fd(dataSel) + " (" + Object.keys(existente.v).length + " materiais). Ao enviar, só os materiais que você contar são atualizados."; bn.classList.remove("hide"); }
+  else bn.classList.add("hide");
+}
+
+function contados(){ return L.filter(x => total(expr[x.k]) != null).length; }
+function desenhar(){
+  const m = L[idx], e = expr[m.k] || "", t = total(e), c = contados();
+  $("pg").style.width = (c / L.length * 100) + "%";
+  $("pgt").textContent = "Contados " + c + " de " + L.length;
+  $("pgm").textContent = "Material " + (idx + 1) + " de " + L.length;
+  $("grp").textContent = m.g; $("nm").textContent = m.r;
+  const u = ultima && ultima.v[m.k] != null ? ultima.v[m.k] : null;
+  $("rf").innerHTML = u != null ? "Última contagem (" + fd(ultima.data) + "): <b>" + fn(u) + " " + unTxt(m.u, u) + "</b>" : "Sem contagem anterior";
+  $("ex").textContent = e.indexOf("+") >= 0 ? e.split("+").join(" + ") : "";
+  $("tt").className = "tot" + (t == null ? " vazio" : "");
+  $("tt").innerHTML = (t == null ? "0" : fn(t)) + "<small>" + unTxt(m.u, t) + "</small>";
+  $("anom").classList.add("hide"); $("pad").classList.remove("hide"); $("acoes").classList.remove("hide");
+  $("bOk").textContent = idx === L.length - 1 ? "Confirmar e revisar" : "Confirmar ›";
+  $("bAnt").style.visibility = idx === 0 ? "hidden" : "visible";
+  salvarRasc();
+}
+function tecla(k){
+  const m = L[idx]; let e = expr[m.k] || "";
+  if (k === "back") e = e.slice(0, -1);
+  else if (k === "clear") e = "";
+  else if (k === "zero") e = "0";
+  else if (k === "+"){ if (e && e.slice(-1) !== "+") e += "+"; }
+  else if (k === ","){ const seg = e.split("+").pop(); if (seg.indexOf(",") < 0) e += seg === "" ? "0," : ","; }
+  else { const seg = e.split("+").pop(); if (e.length < 26){ e = seg === "0" ? e.slice(0, -1) + k : e + k; } }
+  expr[m.k] = e; delete anomOk[m.k]; desenhar();
+}
+function proximo(){ if (idx < L.length - 1){ idx++; desenhar(); } else abrirLista(); }
+function anormal(m, t){
+  const u = ultima && ultima.v[m.k] != null ? ultima.v[m.k] : null; if (u == null) return null;
+  const dif = m.u === "t" ? 1 : 6;
+  if ((u >= 5 && (t < u * 0.4 || t > u * 1.8)) || (u < 5 && Math.abs(t - u) >= dif)) return u;
+  return null;
+}
+function confirmar(){
+  const m = L[idx], t = total(expr[m.k]);
+  if (t == null){ toast("Digite a quantidade ou toque em Não tem (0).", true); return; }
+  const u = anormal(m, t);
+  if (u != null && anomOk[m.k] !== expr[m.k]){
+    $("anom").innerHTML = "Última contagem: <b>" + fn(u) + "</b>. Agora: <b>" + fn(t) + "</b>. Está certo?<div class=\"l\"><button class=\"btn\" id=\"aNao\">Corrigir</button><button class=\"btn pri\" id=\"aSim\">Está certo</button></div>";
+    $("anom").classList.remove("hide"); $("pad").classList.add("hide"); $("acoes").classList.add("hide");
+    $("aNao").onclick = () => { desenhar(); };
+    $("aSim").onclick = () => { anomOk[m.k] = expr[m.k]; proximo(); };
+    return;
+  }
+  proximo();
+}
+
+function abrirLista(){
+  $("ld").textContent = fd(dataSel) + "/" + dataSel.slice(0, 4);
+  let h = "", g = "";
+  L.forEach((x, i) => {
+    if (x.g !== g){ g = x.g; h += "<div class=\"gh\">" + g + "</div>"; }
+    const t = total(expr[x.k]);
+    h += "<button class=\"li" + (t != null ? " f" : "") + (i === idx ? " atual" : "") + "\" data-i=\"" + i + "\"><span class=\"d\"></span><span class=\"n\">" + x.r + "</span><span class=\"v" + (t == null ? " m" : "") + "\">" + (t == null ? "falta" : fn(t) + " " + unTxt(x.u, t)) + "</span></button>";
+  });
+  $("lc").innerHTML = h;
+  $("lr").textContent = "Contados " + contados() + " de " + L.length;
+  $("bEnv").disabled = !admin; $("bEnv").style.opacity = admin ? 1 : .4;
+  $("bEnv").textContent = admin ? "Enviar para o ERP" : "Seu usuário só pode consultar";
+  $("lista").classList.remove("hide");
+}
+async function enviar(){
+  const falta = L.filter(x => total(expr[x.k]) == null), ok = L.length - falta.length;
+  if (!ok){ toast("Nenhum material contado ainda.", true); return; }
+  if (falta.length){
+    const r = await dialog("Faltam " + falta.length + " material(is): " + falta.map(x => x.r).join(", ") + ".\n\nEnviar assim? Os que faltam ficam como já estão gravados nesta data (se houver) ou sem valor.", "Voltar e contar", "Enviar assim");
+    if (!r) return;
+  }
+  const v = {}; if (existente) Object.keys(existente.v).forEach(k => { v[k] = existente.v[k]; });
+  L.forEach(x => { const t = total(expr[x.k]); if (t != null) v[x.k] = t; });
+  const arr = Object.keys(v).map(k => ({ m: k, q: v[k] }));
+  $("bEnv").disabled = true; $("bEnv").textContent = "Enviando…";
+  try {
+    await Promise.race([
+      setDoc(doc(db, COL, dataSel), { data: dataSel, v: arr, origem: "contagem no celular", atualizado_em: serverTimestamp(), atualizado_por: userEmail }),
+      new Promise((_, no) => setTimeout(() => no(new Error("Sem resposta do servidor. Confira a internet e tente de novo. Sua contagem continua guardada neste celular.")), 20000))
+    ]);
+  } catch (e){
+    $("bEnv").disabled = false; $("bEnv").textContent = "Enviar para o ERP";
+    toast(e && e.message ? e.message : "Não consegui enviar.", true); return;
+  }
+  toast("Contagem de " + fd(dataSel) + " enviada ao ERP ✔");
+  await lerContagens(); refDatas();
+  $("bEnv").disabled = false; $("bEnv").textContent = "Enviar para o ERP";
+  $("lista").classList.add("hide"); desenhar();
+}
+
+async function iniciar(user){
+  userEmail = String(user.email || "").toLowerCase(); admin = ADMINS.indexOf(userEmail) >= 0;
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  dataSel = hoje(); $("dt").value = dataSel;
+  try { await lerContagens(); } catch (e){ toast("Não consegui ler as contagens anteriores.", true); }
+  refDatas(); carregarRasc(); desenhar();
+}
+onAuthStateChanged(auth, u => { if (u) iniciar(u); else { $("app").classList.add("hide"); $("login").classList.remove("hide"); } });
+
+$("lb").onclick = async () => {
+  const u = $("lu").value.trim(), s = $("ls").value; $("le").textContent = "";
+  if (!u || !s){ $("le").textContent = "Informe usuário e senha."; return; }
+  const nome = u.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const email = u.indexOf("@") >= 0 ? u.toLowerCase() : nome + "@ecotriagem.app";
+  try { await signInWithEmailAndPassword(auth, email, s); } catch (e){ $("le").textContent = "Usuário ou senha incorretos."; }
+};
+$("ls").addEventListener("keydown", e => { if (e.key === "Enter") $("lb").click(); });
+$("pad").addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (b) tecla(b.dataset.k); });
+$("bOk").onclick = confirmar;
+$("bPul").onclick = proximo;
+$("bAnt").onclick = () => { if (idx > 0){ idx--; desenhar(); } };
+$("bLista").onclick = abrirLista;
+$("bVolta").onclick = () => { $("lista").classList.add("hide"); desenhar(); };
+$("lc").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b){ idx = Number(b.dataset.i); $("lista").classList.add("hide"); desenhar(); } });
+$("bEnv").onclick = enviar;
+$("bSair").onclick = () => { signOut(auth); $("lista").classList.add("hide"); };
+$("dt").onchange = () => { if (!$("dt").value) return; salvarRasc(); dataSel = $("dt").value; refDatas(); carregarRasc(); desenhar(); };
+</script>
+</body>
+</html>
