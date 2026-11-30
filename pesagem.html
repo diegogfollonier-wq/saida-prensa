@@ -35,8 +35,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .pend{background:rgba(245,184,74,.15);border:2px solid var(--warn);color:var(--warn);border-radius:14px;padding:10px;text-align:center;font-weight:800;font-size:18px;margin-bottom:10px}
 /* câmera */
 #vwrap{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#000;margin-bottom:10px}
-#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#guia{position:absolute;left:8%;width:84%;top:38%;height:24%;border:4px solid var(--ok);border-radius:12px;box-shadow:0 0 0 2000px rgba(0,0,0,.45)}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
+.zm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.zm button{min-height:58px;border-radius:14px;font-size:24px;font-weight:800;background:var(--card2);border:2px solid var(--line)}
+.zm button.on{background:var(--blue);border-color:var(--blue);color:#06202E}
+#guia{position:absolute;left:14%;width:72%;top:36%;height:26%;border:4px solid var(--ok);border-radius:12px;box-shadow:0 0 0 2000px rgba(0,0,0,.45)}
 #vmsg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-weight:800;font-size:20px;text-shadow:0 1px 4px #000}
 /* peso */
 .foto{background:#000;border:2px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px;text-align:center}
@@ -99,7 +102,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <!-- 2. CÂMERA -->
 <div id="sCam" class="tela hide">
   <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
-  <div id="vwrap"><video id="vid" playsinline muted autoplay></video><div id="guia"></div><div id="vmsg">Número dentro do quadro</div></div>
+  <div id="vwrap"><video id="vid" playsinline muted autoplay></video><div id="guia"></div><div id="vmsg">Visor dentro do quadro · use o zoom</div></div>
+  <div class="zm" id="zm"><button data-z="1">1×</button><button data-z="2">2×</button><button data-z="3">3×</button><button data-z="4">4×</button></div>
   <div class="col">
     <button class="b ok gg" id="bCap">📷 FOTOGRAFAR</button>
     <button class="b hide" id="bArq">📁 USAR CÂMERA DO CELULAR</button>
@@ -299,7 +303,7 @@ async function voltarInicio(){ ir("sHome"); cur = null; pintarHome(); await envi
 let stream = null;
 function pararCam(){ if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } const v = $("vid"); if (v) v.srcObject = null; }
 async function abrirCam(){
-  ir("sCam"); $("bCap").classList.remove("hide"); $("bArq").classList.add("hide"); $("vmsg").textContent = "Número dentro do quadro";
+  ir("sCam"); $("bCap").classList.remove("hide"); $("bArq").classList.add("hide"); $("vmsg").textContent = "Visor dentro do quadro · use o zoom"; aplicaZoom();
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("sem câmera");
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
@@ -309,9 +313,12 @@ async function abrirCam(){
   }
 }
 /* retângulo do quadro em coordenadas do vídeo (o vídeo usa object-fit: cover) */
+let zoom = 1; try { zoom = Number(localStorage.getItem("pesagem_zoom")) || 1; } catch (e) {}
+function aplicaZoom(){ $("vid").style.transform = "scale(" + zoom + ")"; document.querySelectorAll("#zm button").forEach(b => b.classList.toggle("on", Number(b.dataset.z) === zoom)); }
+$("zm").addEventListener("click", e => { const b = e.target.closest("button[data-z]"); if (!b) return; zoom = Number(b.dataset.z); try { localStorage.setItem("pesagem_zoom", String(zoom)); } catch (x) {} aplicaZoom(); });
 function quadroNoVideo(vw, vh){
-  const w = $("vwrap"), g = $("guia"), cw = w.clientWidth, ch = w.clientHeight, sc = Math.max(cw / vw, ch / vh), ox = (vw * sc - cw) / 2, oy = (vh * sc - ch) / 2;
-  return { x: (g.offsetLeft + ox) / sc, y: (g.offsetTop + oy) / sc, w: g.offsetWidth / sc, h: g.offsetHeight / sc };
+  const w = $("vwrap"), g = $("guia"), cw = w.clientWidth, ch = w.clientHeight, k = Math.max(cw / vw, ch / vh) * zoom;
+  return { x: vw / 2 + (g.offsetLeft - cw / 2) / k, y: vh / 2 + (g.offsetTop - ch / 2) / k, w: g.offsetWidth / k, h: g.offsetHeight / k };
 }
 function processar(src, sw, sh, q){
   /* foto inteira reduzida + recorte do quadro (usado na leitura) + miniatura do recorte */
@@ -332,7 +339,7 @@ function fotografar(){
 function fotoDeArquivo(file){
   const img = new Image(), u = URL.createObjectURL(file);
   img.onload = () => {
-    const w = img.naturalWidth, h = img.naturalHeight, q = { x: w * .08, y: h * .38, w: w * .84, h: h * .24 };
+    const w = img.naturalWidth, h = img.naturalHeight, q = { x: w * .14, y: h * .36, w: w * .72, h: h * .26 };
     cur = novaCur(); Object.assign(cur, processar(img, w, h, q)); URL.revokeObjectURL(u); lerPeso();
   };
   img.onerror = () => { URL.revokeObjectURL(u); toast("Foto inválida. Tire outra."); };
@@ -368,8 +375,8 @@ function otsu(a, n){
 }
 function borra3(a, W, H){ const b = new Uint8Array(a); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){ let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += a[(y + dy) * W + x + dx]; b[y * W + x] = (s / 9) | 0; } return b; }
 /* máscara: 1 = parte acesa do display (a classe minoritária depois do Otsu) */
-function mascara(p){
-  const g = borra3(p.g, p.W, p.H), th = otsu(g, p.n), m = new Uint8Array(p.n); let claros = 0;
+function mascara(p, sem){
+  const g = sem ? p.g : borra3(p.g, p.W, p.H), th = otsu(g, p.n), m = new Uint8Array(p.n); let claros = 0;
   for (let i = 0; i < p.n; i++){ if (g[i] > th){ m[i] = 1; claros++; } }
   const inv = claros > p.n / 2;
   if (inv) for (let i = 0; i < p.n; i++) m[i] = 1 - m[i];
@@ -447,10 +454,13 @@ function lerUma(M0, m, W, H){
 }
 /* leitor de display de 7 segmentos (LED/LCD), com tentativas de inclinação para dígitos itálicos */
 function lerSegmentos(crop){
-  const p = prep(crop, 160), M = mascara(p); let melhor = null; const rs = [];
-  [0, 0.2, -0.2, 0.35].forEach(sh => {
-    const m = cisalha(M.m, p.W, p.H, sh), M0 = sh ? { m0: m } : { m0: m, g: M.g, inv: M.inv, W: p.W, H: p.H };   // com inclinação usa só a máscara global
-    const r = lerUma(M0, m, p.W, p.H); if (r){ r.s = sh; rs.push(r); }
+  const p = prep(crop, 160); let melhor = null; const rs = [];
+  [false, true].forEach(sem => {       // com e sem suavização (traço muito fino some se suavizar)
+    const M = mascara(p, sem);
+    [0, 0.2, -0.2, 0.35].forEach(sh => {
+      const m = cisalha(M.m, p.W, p.H, sh), M0 = sh ? { m0: m } : { m0: m, g: M.g, inv: M.inv, W: p.W, H: p.H };   // com inclinação usa só a máscara global
+      const r = lerUma(M0, m, p.W, p.H); if (r){ r.s = sh; rs.push(r); }
+    });
   });
   rs.forEach(r => { if (!melhor || r.digs > melhor.digs || (r.digs === melhor.digs && r.conf > melhor.conf)) melhor = r; });
   if (!melhor) return null; const n = analisa(melhor.txt); return n == null ? null : { n: n, conf: melhor.conf, txt: melhor.txt };
@@ -470,13 +480,37 @@ function analisa(txt){
   const s = m.sort((a, b) => b.length - a.length)[0].replace(",", "."), n = parseFloat(s);
   return isNaN(n) ? null : n;
 }
+/* acha o visor dentro da foto: retângulo azul retroiluminado (o dígito escuro fica dentro dele); devolve um recorte só do visor */
+function acharVisor(crop){
+  const sc = Math.min(1, 640 / crop.width), W = Math.max(8, Math.round(crop.width * sc)), H = Math.max(8, Math.round(crop.height * sc)), c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"); x.drawImage(crop, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++){ const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; if (b > 120 && b - r > 45 && b - g > 15) m[i] = 1; }
+  const cs = componentes(dilata(m, W, H, 2), W, H).filter(k => k.area > W * H * 0.004 && (k.x1 - k.x0) / Math.max(1, k.y1 - k.y0) > 1.1 && (k.x1 - k.x0) / Math.max(1, k.y1 - k.y0) < 8).sort((a, b) => b.area - a.area);
+  if (!cs.length) return null;
+  const k = cs[0], corrida = (v, lim) => { let mel = [0, -1], ini = -1, falha = 0; const fg = Math.max(2, Math.round(v.length * 0.03)); for (let i = 0; i <= v.length; i++){ if (i < v.length && v[i] >= lim){ if (ini < 0) ini = i; falha = 0; } else if (ini >= 0){ falha++; if (i === v.length || falha > fg){ const fim = i - falha; if (fim - ini > mel[1] - mel[0]) mel = [ini, fim]; ini = -1; falha = 0; } } } return mel; };
+  /* afina o retângulo: colunas e linhas em que o azul predomina (descarta restos de fundo azulado que encostaram no visor) */
+  const cw = k.x1 - k.x0 + 1, chh = k.y1 - k.y0 + 1, col = new Array(cw).fill(0), lin = new Array(chh).fill(0);
+  for (let y = k.y0; y <= k.y1; y++) for (let xx = k.x0; xx <= k.x1; xx++) if (m[y * W + xx]) col[xx - k.x0]++;
+  const rx = corrida(col.map(v => v / chh), 0.45); if (rx[1] <= rx[0]) return null;
+  for (let y = k.y0; y <= k.y1; y++) for (let xx = k.x0 + rx[0]; xx <= k.x0 + rx[1]; xx++) if (m[y * W + xx]) lin[y - k.y0]++;
+  const ry = corrida(lin.map(v => v / (rx[1] - rx[0] + 1)), 0.45); if (ry[1] <= ry[0]) return null;
+  const bx0 = k.x0 + rx[0], bx1 = k.x0 + rx[1], by0 = k.y0 + ry[0], by1 = k.y0 + ry[1];
+  const mx = Math.round((bx1 - bx0) * 0.02) + 1, my = Math.round((by1 - by0) * 0.04) + 1;   // um pouco PARA DENTRO: só o azul e os dígitos, sem a moldura
+  const x0 = (bx0 + mx) / sc, x1 = (bx1 - mx) / sc, y0 = (by0 + my) / sc, y1 = (by1 - my) / sc;
+  const o = document.createElement("canvas"); o.width = Math.round(x1 - x0); o.height = Math.round(y1 - y0);
+  o.getContext("2d").drawImage(crop, x0, y0, x1 - x0, y1 - y0, 0, 0, o.width, o.height); return o;
+}
 async function lerNumero(crop){
-  const cand = [];
-  try { const sg = lerSegmentos(crop); if (sg) cand.push({ n: sg.n, conf: sg.conf, ok: sg.n >= 20 && sg.n <= 2000, seg: true }); } catch (e) {}
-  const forte = cand.length && cand[0].ok && cand[0].conf >= 60;
+  const cand = []; let visor = null;
+  try { visor = acharVisor(crop); } catch (e) {}
+  const peq = visor && visor.height < 90;   // visor pequeno demais na foto: a leitura não é confiável, pede conferência
+  try { const sg = lerSegmentos(visor || crop); if (sg) cand.push({ n: sg.n, conf: peq ? Math.min(sg.conf, 40) : sg.conf, ok: sg.n >= 20 && sg.n <= 2000, seg: true }); } catch (e) {}
+  if (visor && !cand.length){ try { const sg = lerSegmentos(crop); if (sg) cand.push({ n: sg.n, conf: sg.conf, ok: sg.n >= 20 && sg.n <= 2000, seg: true }); } catch (e) {} }
+  const forte = cand.length && cand[0].ok && cand[0].conf >= 60 && !peq;
   if (!forte){
     try {
-      const w = await pegarWorker(), vs = variantes(crop);
+      const w = await pegarWorker(), vs = variantes(visor || crop);
       for (const c of vs){ try { const r = await w.recognize(c), n = analisa(r.data.text); if (n != null) cand.push({ n: n, conf: r.data.confidence || 0, ok: n >= 20 && n <= 2000 }); } catch (e) {} }
     } catch (e) {}
   }
@@ -496,7 +530,7 @@ async function lerPeso(){
     cur.lido = r.n; cur.peso = r.n; cur.conf = Math.round(r.conf); cur.leitura = "ocr";
     $("pNum").innerHTML = fmt(r.n) + "<small>kg</small>";
     const duvida = !r.ok || r.conf < 60;
-    $("pAv").className = "aviso " + (duvida ? "w" : ""); $("pAv").textContent = duvida ? "CONFIRA O NÚMERO" : "";
+    $("pAv").className = "aviso " + (duvida ? "w" : ""); $("pAv").textContent = duvida ? "CONFIRA O NÚMERO · APROXIME OU USE O ZOOM" : "";
     $("bCerto").classList.remove("hide");
   } else {
     cur.lido = null; cur.peso = null; cur.conf = 0; cur.leitura = "";
@@ -597,7 +631,7 @@ $("bProx").onclick = abrirCam;
 $("bFim").onclick = voltarInicio;
 $("bHVolta").onclick = () => ir("sHome");
 
-window.__dbg = { lerSegmentos: lerSegmentos, lerNumero: lerNumero };
+window.__dbg = { lerSegmentos: lerSegmentos, lerNumero: lerNumero, acharVisor: acharVisor, prep: prep, mascara: mascara, dilata: dilata, componentes: componentes, lerUma: lerUma, cisalha: cisalha };
 pintarHome(); carregarHoje().then(pintarHome); enviarFila();
 </script>
 </body>
