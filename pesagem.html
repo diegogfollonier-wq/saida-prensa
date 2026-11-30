@@ -306,7 +306,7 @@ async function abrirCam(){
   ir("sCam"); $("bCap").classList.remove("hide"); $("bArq").classList.add("hide"); $("vmsg").textContent = "Visor dentro do quadro · use o zoom"; aplicaZoom();
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("sem câmera");
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
     $("vid").srcObject = stream; await $("vid").play().catch(() => {});
   } catch (e) {
     $("vmsg").textContent = "Câmera bloqueada"; $("bCap").classList.add("hide"); $("bArq").classList.remove("hide");
@@ -328,7 +328,9 @@ function processar(src, sw, sh, q){
   crop.getContext("2d").drawImage(src, q.x, q.y, q.w, q.h, 0, 0, cw, chh);
   const tw = 360, th = Math.max(1, Math.round(chh * tw / cw)), tc = document.createElement("canvas"); tc.width = tw; tc.height = th;
   tc.getContext("2d").drawImage(crop, 0, 0, tw, th);
-  return { foto: cv.toDataURL("image/jpeg", 0.7), thumb: tc.toDataURL("image/jpeg", 0.6), crop: crop };
+  const r2 = Math.min(1, 2560 / Math.max(sw, sh)), fc = document.createElement("canvas"); fc.width = Math.round(sw * r2); fc.height = Math.round(sh * r2);
+  fc.getContext("2d").drawImage(src, 0, 0, fc.width, fc.height);
+  return { foto: cv.toDataURL("image/jpeg", 0.7), thumb: tc.toDataURL("image/jpeg", 0.6), crop: crop, full: fc };
 }
 function fotografar(){
   const v = $("vid"); if (!v.videoWidth){ toast("A câmera ainda não abriu."); return; }
@@ -501,9 +503,10 @@ function acharVisor(crop){
   const o = document.createElement("canvas"); o.width = Math.round(x1 - x0); o.height = Math.round(y1 - y0);
   o.getContext("2d").drawImage(crop, x0, y0, x1 - x0, y1 - y0, 0, 0, o.width, o.height); return o;
 }
-async function lerNumero(crop){
+async function lerNumero(crop, full){
   const cand = []; let visor = null;
   try { visor = acharVisor(crop); } catch (e) {}
+  if (!visor && full){ try { visor = acharVisor(full); } catch (e) {} }   // visor fora do quadro: procura na foto inteira, em resolução alta
   const peq = visor && visor.height < 90;   // visor pequeno demais na foto: a leitura não é confiável, pede conferência
   try { const sg = lerSegmentos(visor || crop); if (sg) cand.push({ n: sg.n, conf: peq ? Math.min(sg.conf, 40) : sg.conf, ok: sg.n >= 20 && sg.n <= 2000, seg: true }); } catch (e) {}
   if (visor && !cand.length){ try { const sg = lerSegmentos(crop); if (sg) cand.push({ n: sg.n, conf: sg.conf, ok: sg.n >= 20 && sg.n <= 2000, seg: true }); } catch (e) {} }
@@ -523,7 +526,7 @@ async function lerPeso(){
   ir("sPeso"); $("pFoto").src = cur.thumb; $("pLendo").classList.remove("hide"); $("pRes").classList.add("hide");
   ["bCerto", "bCorrige"].forEach(i => $(i).classList.add("hide"));
   let r = null;
-  try { r = await Promise.race([lerNumero(cur.crop), new Promise((_, no) => setTimeout(() => no(1), 40000))]); } catch (e) { r = null; }
+  try { r = await Promise.race([lerNumero(cur.crop, cur.full), new Promise((_, no) => setTimeout(() => no(1), 40000))]); } catch (e) { r = null; }
   if (!cur) return;
   $("pLendo").classList.add("hide"); $("pRes").classList.remove("hide"); $("bCorrige").classList.remove("hide");
   if (r){
