@@ -1327,9 +1327,9 @@ let modalRes = null, modalCfg = null, ocupado = false;
 let ehAdmin = false;
 const ADMINS = ["diego@ecotriagem.app", "diego.follonier@ciclare.com.br", "diegogfollonier@gmail.com"];
 function abrirModal(cfg){
-  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return Promise.resolve(null); }
+  if (!ehAdmin && !cfg.livre){ aviso("Seu usuário é somente consulta.", true); return Promise.resolve(null); }
   return new Promise(resolve => {
-    modalCfg = cfg; modalRes = resolve;
+    modalCfg = cfg; modalRes = resolve; document.querySelector(".m-senha").classList.toggle("hide", !!cfg.livre);
     $("mTitulo").textContent = cfg.titulo; $("mCorpo").innerHTML = cfg.html || "";
     $("mSenha").value = ""; $("mErro").textContent = "";
     $("mOk").textContent = cfg.ok || "Confirmar"; $("mOk").className = "btn " + (cfg.perigo ? "danger" : "pri");
@@ -1348,8 +1348,16 @@ $("mOk").addEventListener("click", () => {
   const dados = {}; $("mCorpo").querySelectorAll("[data-mf]").forEach(el => { dados[el.dataset.mf] = el.type === "checkbox" ? el.checked : el.value; });
   const erro = modalCfg && modalCfg.validar ? modalCfg.validar(dados) : "";
   if (erro){ $("mErro").textContent = erro; return; }
-  if ($("mSenha").value !== SENHA_ACAO){ $("mErro").textContent = "Senha incorreta."; $("mSenha").value = ""; $("mSenha").focus(); return; }
+  if (!(modalCfg && modalCfg.livre) && $("mSenha").value !== SENHA_ACAO){ $("mErro").textContent = "Senha incorreta."; $("mSenha").value = ""; $("mSenha").focus(); return; }
   fecharModal(dados);
+});
+$("modalBg").addEventListener("click", e => {
+  const b = e.target.closest("[data-xp]"); if (!b) return;
+  const de = $("mCorpo").querySelector("[data-mf=de]"), ate = $("mCorpo").querySelector("[data-mf=ate]"), S = edSerie(), hj = diaKey(new Date()), k = b.dataset.xp;
+  if (k === "tudo"){ de.value = S[0].data; ate.value = S[S.length - 1].data; }
+  else if (k === "mes"){ de.value = hj.slice(0, 8) + "01"; ate.value = hj; }
+  else if (k === "ant"){ const d = new Date(hj.slice(0, 7) + "-01T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - 1); const m = d.toISOString().slice(0, 7); de.value = m + "-01"; ate.value = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0, 12)).toISOString().slice(0, 10); }
+  else { de.value = addDiasIso(hj, -6); ate.value = hj; }
 });
 $("modalBg").addEventListener("keydown", e => {
   if (e.key === "Escape") fecharModal(null);
@@ -3014,18 +3022,25 @@ async function definirBaixa(){
 }
 async function exportarEstDia(){
   await carregarXLSX();
-  const S = edSerie(); if (!S.length) throw new Error("Não há contagens para exportar.");
+  const S0 = edSerie(); if (!S0.length) throw new Error("Não há contagens para exportar.");
+  const r = await abrirModal({ titulo: "Exportar para Excel", ok: "Exportar", livre: true,
+    html: `<div class="txt">Escolha o período das contagens que vão para o arquivo. Há contagens de <b>${fmtDiaKey(S0[0].data)}</b> a <b>${fmtDiaKey(S0[S0.length - 1].data)}</b>.</div>
+      <label>De</label><input class="input" type="date" data-mf="de" value="${S0[0].data}"><label>Até</label><input class="input" type="date" data-mf="ate" value="${S0[S0.length - 1].data}">
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn xs" type="button" data-xp="mes">Este mês</button><button class="btn xs" type="button" data-xp="ant">Mês anterior</button><button class="btn xs" type="button" data-xp="7">Últimos 7 dias</button><button class="btn xs" type="button" data-xp="tudo">Tudo</button></div>`,
+    validar: d => !d.de || !d.ate ? "Informe as duas datas." : d.de > d.ate ? "A data inicial é maior que a final." : !S0.some(c => c.data >= d.de && c.data <= d.ate) ? "Não há contagens neste período." : "" });
+  if (!r) return;
+  const S = S0.filter(c => c.data >= r.de && c.data <= r.ate);
   const MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"], wb = XLSX.utils.book_new(), por = {};
   S.forEach(c => { (por[c.data.slice(0, 7)] ||= []).push(c); });
   Object.keys(por).sort().forEach(k => {
     const aoa = [[null].concat(ED_ORDEM_XLS.map((m, i) => i === 0 ? "Estoque (Fardos)" : null)), ["Data"].concat(ED_ORDEM_XLS.map(m => ED_XLS[m]))];
-    por[k].forEach(c => { const serial = Math.round(new Date(c.data + "T12:00:00Z").getTime() / 864e5) + 25569; aoa.push([{ t: "n", v: serial, z: "d-mmm-yy" }].concat(ED_ORDEM_XLS.map(m => c.v[m] == null ? null : c.v[m]))); });
+    por[k].forEach(c => { const serial = Math.floor(new Date(c.data + "T12:00:00Z").getTime() / 864e5) + 25569; aoa.push([{ t: "n", v: serial, z: "d-mmm-yy" }].concat(ED_ORDEM_XLS.map(m => c.v[m] == null ? null : c.v[m]))); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), MES[Number(k.slice(5, 7)) - 1]);
   });
   /* abas extras (o importador do ERP só lê abas com nome de mês, então estas não atrapalham): estoque em kg e peso médio usado */
   const PMX2 = pesoMedios(), TONS = ["Ferroso", "Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
   const kgDe = (m, q) => { if (q == null) return null; if (TONS.includes(m)) return Math.round(q * 1000); const x = pmDe(m, PMX2); return x ? Math.round(q * x.med) : null; };
-  const serialDe = d => Math.round(new Date(d + "T12:00:00Z").getTime() / 864e5) + 25569;
+  const serialDe = d => Math.floor(new Date(d + "T12:00:00Z").getTime() / 864e5) + 25569;
   const aoaKg = [["Data"].concat(ED_ORDEM_XLS.map(m => ED_XLS[m] + " (kg)"), ["Total kg", "Total t"])];
   S.forEach(c => { const kgs = ED_ORDEM_XLS.map(m => kgDe(m, c.v[m])), tot = kgs.reduce((t, x) => t + (x || 0), 0); aoaKg.push([{ t: "n", v: serialDe(c.data), z: "d-mmm-yy" }].concat(kgs, [tot, Math.round(tot / 100) / 10])); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaKg), "Estoque em kg");
@@ -3035,7 +3050,7 @@ async function exportarEstDia(){
   aoaPm.push(["Estoque em kg = fardos contados × este peso médio. Ferrosos, papelão, PEBD e volumosos: toneladas × 1.000. Materiais sem peso médio (como bags sem NF de saída) ficam em branco."]);
   aoaPm.push(["O peso médio muda com novas cargas; o kg das contagens antigas foi calculado com o peso médio de hoje."]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaPm), "Peso médio");
-  XLSX.writeFile(wb, "Estoque_diario_" + diaKey(new Date()) + ".xlsx");
+  XLSX.writeFile(wb, "Estoque_diario_" + r.de + "_a_" + r.ate + ".xlsx");
 }
 
 function xcDados(){
