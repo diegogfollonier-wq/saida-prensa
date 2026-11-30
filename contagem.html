@@ -26,9 +26,10 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 /* tela 1 */
 .t1h{text-align:center;font-size:23px;font-weight:700;margin:2px 0 6px}
 .t1s{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.t1s input[type=date]{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:6px 8px;font-size:14px;min-width:0}
+.t1s input[type=date]{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:6px 8px;font-size:14px;min-width:0;width:150px}
 .t1s .sp{flex:1}
-.t1s span{font-size:13px;color:var(--txt2)}
+.t1s span{font-size:12px;color:var(--txt2);white-space:nowrap}
+.rec{white-space:nowrap;background:rgba(240,112,112,.14);border:1px solid rgba(240,112,112,.55);color:var(--err);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700}
 .banner{background:rgba(245,184,74,.12);border:1px solid rgba(245,184,74,.4);color:var(--warn);border-radius:10px;padding:6px 10px;font-size:12px;margin-bottom:6px}
 #grade{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(7,1fr);gap:7px}
 .tl{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--g,var(--line));border-radius:10px;padding:4px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0;overflow:hidden}
@@ -87,7 +88,7 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 
 <div id="t1" class="tela hide">
   <div class="t1h">Selecione Material</div>
-  <div class="t1s"><input type="date" id="dt"><div class="sp"></div><span id="pgt"></span></div>
+  <div class="t1s"><input type="date" id="dt"><div class="sp"></div><span id="pgt"></span><button class="rec" id="bRec">↺ Recomeçar</button></div>
   <div class="banner hide" id="bn"></div>
   <div id="grade"></div>
   <button class="fin" id="bFin">Finalizar</button>
@@ -308,6 +309,15 @@ $("bTroca").onclick = trocar;
 $("bDes").onclick = desfazer;
 $("bZero").onclick = () => { const m = L[atual]; (hist[m.k] = hist[m.k] || []).push(null); val[m.k] = 0; pintarCont(); };
 $("bFin").onclick = abrirLista;
+$("bRec").onclick = async () => {
+  const n = nContados();
+  if (!n){ toast("Ainda não há nada contado nesta data."); return; }
+  const ok = await dialog("Apagar a contagem de " + fd(dataSel) + " que está neste celular (" + n + " material(is) contado(s)) e começar do zero?\n\nO que já foi enviado ao ERP não é alterado.", "Cancelar", "Apagar e recomeçar");
+  if (!ok) return;
+  val = {}; anomOk = {}; hist = {};
+  try { localStorage.removeItem(chaveRasc()); } catch (e) {}
+  desenharGrade(); toast("Contagem apagada. Pode recomeçar.");
+};
 $("bVolta").onclick = () => { $("lista").classList.add("hide"); };
 $("lc").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b){ $("lista").classList.add("hide"); abrirMat(Number(b.dataset.i)); } });
 $("bEnv").onclick = enviar;
