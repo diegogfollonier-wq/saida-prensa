@@ -329,15 +329,16 @@ function processar(src, sw, sh, q){
   crop.getContext("2d").drawImage(src, ex0, ey0, ex1 - ex0, ey1 - ey0, 0, 0, cw, chh);
   const tw = 360, th = Math.max(1, Math.round(q.h * tw / q.w)), tc = document.createElement("canvas"); tc.width = tw; tc.height = th;
   tc.getContext("2d").drawImage(src, q.x, q.y, q.w, q.h, 0, 0, tw, th);
-  const r2 = Math.min(1, 2560 / Math.max(sw, sh)), fc = document.createElement("canvas"); fc.width = Math.round(sw * r2); fc.height = Math.round(sh * r2);
-  fc.getContext("2d").drawImage(src, 0, 0, fc.width, fc.height);
-  return { foto: cv.toDataURL("image/jpeg", 0.7), thumb: tc.toDataURL("image/jpeg", 0.6), crop: crop, full: fc };
+  return { foto: cv.toDataURL("image/jpeg", 0.7), thumb: tc.toDataURL("image/jpeg", 0.6), crop: crop };
 }
 function fotografar(){
   const v = $("vid"); if (!v.videoWidth){ toast("A câmera ainda não abriu."); return; }
   vibra();
-  cur = novaCur(); const p = processar(v, v.videoWidth, v.videoHeight, quadroNoVideo(v.videoWidth, v.videoHeight));
-  Object.assign(cur, p); lerPeso();
+  cur = novaCur(); const q = quadroNoVideo(v.videoWidth, v.videoHeight), p = processar(v, v.videoWidth, v.videoHeight, q);
+  Object.assign(cur, p); cur.rajada = [p.crop];
+  const me = cur, vw = v.videoWidth, vh = v.videoHeight;     // mais quadros logo em seguida: o número só vale se a maioria concordar
+  let k = 0; const tm = setInterval(() => { if (cur !== me || ++k > 6){ clearInterval(tm); return; } try { me.rajada.push(processar(v, vw, vh, q).crop); } catch (e) {} }, 130);
+  lerPeso();
 }
 function fotoDeArquivo(file){
   const img = new Image(), u = URL.createObjectURL(file);
@@ -411,6 +412,18 @@ function componentes(m, W, H){
   }
   return comps;
 }
+/* preenche buracos pequenos (interior de segmentos 'ocos', só contorno); os laços de 0/6/8/9 são maiores e ficam */
+function enche(m, W, H, lim){
+  const o = new Uint8Array(W * H), pil = [];
+  const poe = i => { if (!m[i] && !o[i]){ o[i] = 1; pil.push(i); } };
+  for (let x = 0; x < W; x++){ poe(x); poe((H - 1) * W + x); } for (let y = 0; y < H; y++){ poe(y * W); poe(y * W + W - 1); }
+  while (pil.length){ const j = pil.pop(), x = j % W, y = (j / W) | 0; if (x > 0) poe(j - 1); if (x < W - 1) poe(j + 1); if (y > 0) poe(j - W); if (y < H - 1) poe(j + W); }
+  const r = new Uint8Array(m), v = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++){ if (m[i] || o[i] || v[i]) continue; const cel = [i]; v[i] = 1; const q = [i];
+    while (q.length){ const j = q.pop(), x = j % W, y = (j / W) | 0; [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].forEach(a => { if (a[0] < 0 || a[1] < 0 || a[0] >= W || a[1] >= H) return; const k = a[1] * W + a[0]; if (!m[k] && !o[k] && !v[k]){ v[k] = 1; cel.push(k); q.push(k); } }); }
+    if (cel.length < lim) cel.forEach(k => r[k] = 1); }
+  return r;
+}
 function cisalha(m, W, H, s){
   if (!s) return m; const b = new Uint8Array(W * H);
   for (let y = 0; y < H; y++){ const off = Math.round((y - H / 2) * s); for (let x = 0; x < W; x++){ if (!m[y * W + x]) continue; const nx = x + off; if (nx >= 0 && nx < W) b[y * W + nx] = 1; } }
@@ -426,17 +439,19 @@ function lerUma(M0, m, W, H){
   const ymin = Math.min.apply(null, grandes.map(c => c.y0)), ymax = Math.max.apply(null, grandes.map(c => c.y1)), hb = ymax - ymin + 1;
   if (hb < H * 0.25) return null;
   const ehPonto = c => c.h < hb * 0.3 && c.w < hb * 0.3 && c.y1 > ymin + hb * 0.72;
-  const partes = comps.filter(c => !ehPonto(c) && c.area >= 150 && c.h >= hb * 0.12).sort((a, b) => a.x0 - b.x0);
+  const dirMax = Math.max.apply(null, comps.filter(o => o.h >= hb * 0.6).map(o => o.x1)), ehUnid = c => c.h < hb * 0.4 && c.y1 < ymin + hb * 0.45 && c.x0 >= dirMax - 4;   // 'kg' pequeno no alto à direita
+  const partes = comps.filter(c => !ehPonto(c) && !ehUnid(c) && c.area >= 150 && c.h >= hb * 0.12).sort((a, b) => a.x0 - b.x0);
   /* os segmentos de um mesmo dígito (inclusive as metades de cima e de baixo) ocupam as mesmas colunas */
   const grupos = []; partes.forEach(c => { const g = grupos[grupos.length - 1]; if (g && c.x0 <= g.x1 + 3){ g.x1 = Math.max(g.x1, c.x1); g.y0 = Math.min(g.y0, c.y0); g.y1 = Math.max(g.y1, c.y1); } else grupos.push({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 }); });
   const dig = grupos.filter(g => (g.y1 - g.y0 + 1) >= hb * 0.6).map(g => ({ x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1, w: g.x1 - g.x0 + 1, h: g.y1 - g.y0 + 1 }));
   if (!dig.length || dig.length > 8) return null;
   const Y0 = Math.min.apply(null, dig.map(c => c.y0)), Y1 = Math.max.apply(null, dig.map(c => c.y1)), hh = Y1 - Y0 + 1;
   const pontos = comps.filter(c => ehPonto(c) && c.x0 > dig[0].x0 && c.x1 < dig[dig.length - 1].x1);
-  const reg = (c, x0, x1, y0, y1) => { const m = c.loc || M0.m0; let on = 0, tot = 0; for (let y = Math.round(y0); y < Math.round(y1); y++) for (let x = Math.round(x0); x < Math.round(x1); x++){ tot++; if (m[y * W + x]) on++; } return tot ? on / tot : 0; };
+  const fill = enche(M0.m0, W, H, 0.15 * hb * hb);   // traço oco/fino: engrossa para a densidade do segmento aparecer
+  const reg = (c, x0, x1, y0, y1) => { const m = c.loc || fill; let on = 0, tot = 0; for (let y = Math.round(y0); y < Math.round(y1); y++) for (let x = Math.round(x0); x < Math.round(x1); x++){ tot++; if (m[y * W + x]) on++; } return tot ? on / tot : 0; };
   const itens = [], margens = []; let hamming = 0;
   dig.forEach(c => {
-    if (c.w / hh >= 0.33 && M0.g) c.loc = mascaraLocal(M0, Math.max(0, c.x0 - 2), Math.min(W - 1, c.x1 + 2), Math.max(0, Y0 - 2), Math.min(H - 1, Y1 + 2));
+    if (c.w / hh >= 0.33 && M0.g) c.loc = enche(mascaraLocal(M0, Math.max(0, c.x0 - 2), Math.min(W - 1, c.x1 + 2), Math.max(0, Y0 - 2), Math.min(H - 1, Y1 + 2)), W, H, 0.15 * hb * hb);
     if (c.w / hh < 0.33){ itens.push({ x: c.x0, t: "1" }); margens.push(1); return; }
     const w = c.w, x = c.x0, T = 0.32;
     const r = { a: reg(c, x + .2 * w, x + .8 * w, Y0, Y0 + .16 * hh), d: reg(c, x + .2 * w, x + .8 * w, Y1 - .16 * hh, Y1), g: reg(c, x + .2 * w, x + .8 * w, Y0 + .42 * hh, Y0 + .58 * hh),
@@ -498,7 +513,7 @@ function acharVisor(crop){
   const rx = corrida(col.map(v => v / chh), 0.45); if (rx[1] <= rx[0]) return null;
   for (let y = k.y0; y <= k.y1; y++) for (let xx = k.x0 + rx[0]; xx <= k.x0 + rx[1]; xx++) if (m[y * W + xx]) lin[y - k.y0]++;
   const ry = corrida(lin.map(v => v / (rx[1] - rx[0] + 1)), 0.45); if (ry[1] <= ry[0]) return null;
-  const bx0 = k.x0 + rx[0], bx1 = k.x0 + rx[1], by0 = k.y0 + ry[0], by1 = k.y0 + ry[1];
+  let bx0 = k.x0 + rx[0], bx1 = k.x0 + rx[1], by0 = k.y0 + ry[0], by1 = k.y0 + ry[1];
   const mx = Math.round((bx1 - bx0) * 0.01), my = 0;   // um pouco PARA DENTRO: só o azul e os dígitos, sem a moldura
   const x0 = Math.max(0, (bx0 + mx) / sc), x1 = Math.min(crop.width, (bx1 - mx) / sc), y0 = Math.max(0, (by0 + my) / sc), y1 = Math.min(crop.height, (by1 - my) / sc);
   const o = document.createElement("canvas"); o.width = Math.round(x1 - x0); o.height = Math.round(y1 - y0);
@@ -523,11 +538,30 @@ async function lerNumero(crop, full){
   cand.forEach(c => { c.s = c.conf + (c.ok ? 25 : 0) + (votos[c.n] - 1) * 20 + (c.seg ? 15 : 0); });
   cand.sort((a, b) => b.s - a.s); return cand[0];
 }
+/* vários quadros em sequência: o número só vale se a maioria dos quadros concordar (nunca mostra um chute isolado como certo) */
+async function lerRajada(me){
+  for (let t = 0; t < 30 && me.rajada.length < 7; t++) await new Promise(r => setTimeout(r, 60));
+  const fr = me.rajada.slice(), votos = {}; let lidos = 0;
+  for (const c of fr){
+    try { let v = null; try { v = acharVisor(c); } catch (e) {} const sg = lerSegmentos(v || c);
+      if (sg && sg.n >= 20 && sg.n <= 2000){ votos[sg.n] = (votos[sg.n] || 0) + 1; lidos++; } } catch (e) {}
+    await new Promise(r => setTimeout(r, 0));
+  }
+  let best = null; Object.keys(votos).forEach(k => { if (!best || votos[k] > votos[best]) best = k; });
+  if (!best) return { n: null, conf: 0, ok: false, fr: fr.length, lidos: 0 };
+  const frac = votos[best] / fr.length;
+  if (votos[best] >= Math.max(2, Math.ceil(fr.length * 0.5))) return { n: Number(best), conf: Math.round(40 + 60 * frac), ok: true, fr: fr.length, lidos: lidos, acordo: votos[best] };
+  return { n: null, conf: 0, ok: false, fr: fr.length, lidos: lidos, duvida: true };
+}
 async function lerPeso(){
   ir("sPeso"); $("pFoto").src = cur.thumb; $("pLendo").classList.remove("hide"); $("pRes").classList.add("hide");
   ["bCerto", "bCorrige"].forEach(i => $(i).classList.add("hide"));
   let r = null;
-  try { r = await Promise.race([lerNumero(cur.crop, cur.full), new Promise((_, no) => setTimeout(() => no(1), 40000))]); } catch (e) { r = null; }
+  const me = cur;
+  try {
+    if (me.rajada && me.rajada.length){ r = await lerRajada(me); if (r && r.n == null) r = null; }
+    else r = await Promise.race([lerNumero(cur.crop), new Promise((_, no) => setTimeout(() => no(1), 40000))]);
+  } catch (e) { r = null; }
   if (!cur) return;
   $("pLendo").classList.add("hide"); $("pRes").classList.remove("hide"); $("bCorrige").classList.remove("hide");
   if (r){
@@ -538,7 +572,7 @@ async function lerPeso(){
     $("bCerto").classList.remove("hide");
   } else {
     cur.lido = null; cur.peso = null; cur.conf = 0; cur.leitura = "";
-    $("pNum").innerHTML = "?<small>kg</small>"; $("pAv").className = "aviso e"; $("pAv").textContent = "NÃO CONSEGUI LER";
+    $("pNum").innerHTML = "?<small>kg</small>"; $("pAv").className = "aviso e"; $("pAv").textContent = "LEITURA INCERTA · DIGITE O PESO";
     $("bCorrige").textContent = "✎ DIGITAR";
   }
   if (r) $("bCorrige").textContent = "✎ CORRIGIR";
