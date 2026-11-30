@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1f2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pesagem">
+<title>Pesagem da prensa (teste)</title>
+<style>
+:root{--bg:#0a1f2c;--card:#10303f;--card2:#16425a;--line:#245b78;--txt:#f2f8fb;--txt2:#9bbccb;--blue:#5EAAEC;--ok:#34d27b;--warn:#f5b84a;--err:#ef5350}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overscroll-behavior:none;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.hide{display:none!important}
+.tela{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 6px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+.teste{background:var(--warn);color:#2a1d00;font-weight:800;font-size:13px;text-align:center;padding:4px;border-radius:8px;margin-bottom:8px;letter-spacing:.04em}
+.tit{font-size:30px;font-weight:800;text-align:center;margin:4px 0 10px}
+.sp{flex:1;min-height:0}
+/* botões grandes */
+.b{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:76px;border-radius:18px;font-size:27px;font-weight:800;background:var(--card2);border:2px solid var(--line);padding:10px}
+.b:active{filter:brightness(1.35);transform:scale(.99)}
+.b.ok{background:var(--ok);border-color:var(--ok);color:#042a14}
+.b.az{background:var(--blue);border-color:var(--blue);color:#06202E}
+.b.er{background:rgba(239,83,80,.18);border-color:var(--err);color:#ffb4b2}
+.b.gg{min-height:120px;font-size:38px}
+.b:disabled{opacity:.4}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.col{display:grid;gap:10px}
+/* home */
+.resumo{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center;margin-bottom:12px}
+.resumo .g{font-size:44px;font-weight:800;line-height:1}
+.resumo .p{font-size:16px;color:var(--txt2);margin-top:4px}
+.pend{background:rgba(245,184,74,.15);border:2px solid var(--warn);color:var(--warn);border-radius:14px;padding:10px;text-align:center;font-weight:800;font-size:18px;margin-bottom:10px}
+/* câmera */
+#vwrap{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:#000;margin-bottom:10px}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#guia{position:absolute;left:8%;width:84%;top:38%;height:24%;border:4px solid var(--ok);border-radius:12px;box-shadow:0 0 0 2000px rgba(0,0,0,.45)}
+#vmsg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-weight:800;font-size:20px;text-shadow:0 1px 4px #000}
+/* peso */
+.foto{background:#000;border:2px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px;text-align:center}
+.foto img{max-width:100%;max-height:22vh;display:block;margin:0 auto}
+.peso{font-size:92px;font-weight:800;text-align:center;line-height:1;margin:6px 0}
+.peso small{font-size:34px;color:var(--txt2);margin-left:8px}
+.aviso{text-align:center;font-size:20px;font-weight:800;margin:4px 0 8px;min-height:28px}
+.aviso.w{color:var(--warn)}.aviso.e{color:var(--err)}
+.spin{width:54px;height:54px;border:7px solid var(--line);border-top-color:var(--blue);border-radius:50%;margin:16px auto;animation:g 1s linear infinite}
+@keyframes g{to{transform:rotate(360deg)}}
+/* teclado */
+.disp{background:var(--card);border:2px solid var(--line);border-radius:16px;text-align:center;font-size:76px;font-weight:800;padding:6px;margin-bottom:10px;min-height:100px}
+.disp small{font-size:30px;color:var(--txt2);margin-left:8px}
+.pad{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:10px}
+.pad button{background:var(--card2);border:2px solid var(--line);border-radius:16px;font-size:44px;font-weight:800}
+.pad button:active{background:var(--blue);color:#06202E}
+/* material */
+.tiles{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,1fr);gap:9px;margin-bottom:10px}
+.tl{background:var(--card2);border:2px solid var(--line);border-left:9px solid var(--c,var(--line));border-radius:16px;font-size:25px;font-weight:800;line-height:1.1;padding:4px 8px}
+.tl:active{background:var(--blue);color:#06202E}
+.barra{background:var(--card);border:1px solid var(--line);border-radius:12px;text-align:center;font-size:24px;font-weight:800;padding:8px;margin-bottom:8px}
+/* confirmar */
+.conf{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;text-align:center;margin-bottom:10px}
+.conf .m{font-size:40px;font-weight:800;line-height:1.1}
+.conf .k{font-size:84px;font-weight:800;line-height:1.05}
+.conf .k small{font-size:30px;color:var(--txt2);margin-left:6px}
+/* histórico */
+#hl{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;margin-bottom:10px}
+.hi{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px}
+.hi img{width:84px;height:44px;object-fit:cover;border-radius:8px;background:#000;flex:none}
+.hi .t{flex:1;min-width:0}
+.hi .t b{display:block;font-size:22px}
+.hi .t span{font-size:15px;color:var(--txt2)}
+.hi button{background:rgba(239,83,80,.18);border:1px solid var(--err);color:#ffb4b2;border-radius:10px;padding:12px 10px;font-weight:800;font-size:15px;flex:none}
+.hi.pd{border-color:var(--warn)}
+/* ok */
+.okg{font-size:110px;text-align:center;color:var(--ok);line-height:1}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9;display:flex;align-items:center;justify-content:center;padding:18px}
+.mod .c{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;width:100%;max-width:440px}
+.mod .c p{margin:4px 0 16px;font-size:26px;font-weight:800;text-align:center;line-height:1.2}
+#toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:20;background:var(--err);color:#2a0606;font-weight:800;font-size:20px;border-radius:14px;padding:14px;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- 1. INÍCIO -->
+<div id="sHome" class="tela">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div class="tit">Pesagem da prensa</div>
+  <div class="resumo"><div class="g" id="hG">0 fardos</div><div class="p" id="hP">hoje</div></div>
+  <div class="pend hide" id="hPend"></div>
+  <div class="sp"></div>
+  <div class="col">
+    <button class="b ok gg" id="bNova">📷 NOVA PESAGEM</button>
+    <button class="b" id="bHist">📋 HOJE</button>
+    <button class="b az hide" id="bEnviaPend">⟳ ENVIAR PENDENTES</button>
+  </div>
+</div>
+
+<!-- 2. CÂMERA -->
+<div id="sCam" class="tela hide">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div id="vwrap"><video id="vid" playsinline muted autoplay></video><div id="guia"></div><div id="vmsg">Número dentro do quadro</div></div>
+  <div class="col">
+    <button class="b ok gg" id="bCap">📷 FOTOGRAFAR</button>
+    <button class="b hide" id="bArq">📁 USAR CÂMERA DO CELULAR</button>
+    <button class="b" id="bCamVolta">← VOLTAR</button>
+  </div>
+  <input type="file" id="arq" accept="image/*" capture="environment" class="hide">
+</div>
+
+<!-- 3. PESO LIDO -->
+<div id="sPeso" class="tela hide">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div class="foto"><img id="pFoto" alt=""></div>
+  <div id="pLendo"><div class="spin"></div><div class="aviso">Lendo o peso…</div></div>
+  <div id="pRes" class="hide">
+    <div class="peso" id="pNum">0<small>kg</small></div>
+    <div class="aviso" id="pAv"></div>
+  </div>
+  <div class="sp"></div>
+  <div class="col">
+    <button class="b ok gg hide" id="bCerto">✔ PESO CERTO</button>
+    <div class="par">
+      <button class="b hide" id="bCorrige">✎ CORRIGIR</button>
+      <button class="b" id="bRefaz">↻ NOVA FOTO</button>
+    </div>
+    <button class="b er" id="bCancP">✕ CANCELAR</button>
+  </div>
+</div>
+
+<!-- 4. TECLADO -->
+<div id="sTec" class="tela hide">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div class="tit" style="margin-bottom:6px">Digite o peso</div>
+  <div class="disp" id="tDisp">0<small>kg</small></div>
+  <div class="pad" id="pad">
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k=",">,</button><button data-k="0">0</button><button data-k="back" style="color:var(--warn)">⌫</button>
+  </div>
+  <div class="par">
+    <button class="b" id="bTecVolta">← VOLTAR</button>
+    <button class="b ok" id="bTecOk">✔ OK</button>
+  </div>
+</div>
+
+<!-- 5. MATERIAL -->
+<div id="sMat" class="tela hide">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div class="barra" id="mBar"></div>
+  <div class="tit" style="margin:0 0 8px">Qual material?</div>
+  <div class="tiles" id="tiles"></div>
+  <div class="par">
+    <button class="b" id="bMatVolta">← VOLTAR</button>
+    <button class="b er" id="bCancM">✕ CANCELAR</button>
+  </div>
+</div>
+
+<!-- 6. CONFIRMAR -->
+<div id="sConf" class="tela hide">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div class="foto"><img id="cFoto" alt=""></div>
+  <div class="conf"><div class="m" id="cMat"></div><div class="k" id="cKg"></div></div>
+  <div class="sp"></div>
+  <div class="col">
+    <button class="b ok gg" id="bGrava">✔ GRAVAR</button>
+    <div class="par">
+      <button class="b" id="bConfVolta">← VOLTAR</button>
+      <button class="b er" id="bCancC">✕ CANCELAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7. GRAVADO -->
+<div id="sOk" class="tela hide">
+  <div class="sp"></div>
+  <div class="okg">✔</div>
+  <div class="tit" id="oTxt">Gravado</div>
+  <div class="aviso w" id="oAv"></div>
+  <div class="sp"></div>
+  <div class="col">
+    <button class="b ok gg" id="bProx">📷 PRÓXIMO FARDO</button>
+    <button class="b" id="bFim">TERMINAR</button>
+  </div>
+</div>
+
+<!-- 8. HOJE -->
+<div id="sHist" class="tela hide">
+  <div class="teste">TESTE · NÃO ALTERA O ESTOQUE</div>
+  <div class="resumo" style="margin-bottom:8px"><div class="g" id="lG"></div><div class="p" id="lP"></div></div>
+  <div id="hl"></div>
+  <button class="b" id="bHVolta">← VOLTAR</button>
+</div>
+
+<div id="mod" class="mod hide"><div class="c"><p id="mp"></p><div class="par"><button class="b" id="mn"></button><button class="b er" id="my"></button></div></div></div>
+<div id="toast" class="hide"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, getDocs, query, where, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
+  authDomain: "controle-fardos-rfid.firebaseapp.com",
+  projectId: "controle-fardos-rfid",
+  storageBucket: "controle-fardos-rfid.firebasestorage.app",
+  messagingSenderId: "811246572619",
+  appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
+});
+const db = getFirestore(app);
+/* coleções SÓ DE TESTE: não tocam estoque_atual, estoque_contagens nem nada do fluxo normal */
+const COL = "teste_pesagens", COL_F = "teste_pesagens_fotos";
+
+/* materiais que saem da prensa (mesmos nomes do ERP) */
+const MATS = [
+  ["PET cristal", "PET Cristal", "#5EAAEC"], ["PET azul", "PET Azul", "#5EAAEC"],
+  ["PET verde", "PET Verde", "#5EAAEC"], ["PET misto", "PET Misto/Cor", "#5EAAEC"],
+  ["PET óleo", "PET Óleo", "#5EAAEC"], ["PP natural", "PP Natural", "#f5b84a"],
+  ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
+  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"]
+];
+const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
+const $ = id => document.getElementById(id);
+const TELAS = ["sHome", "sCam", "sPeso", "sTec", "sMat", "sConf", "sOk", "sHist"];
+const ir = t => { TELAS.forEach(i => $(i).classList.toggle("hide", i !== t)); if (t !== "sCam") pararCam(); };
+const fmt = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const hojeBR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const horaBR = (ms) => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const vibra = () => { try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} };
+function toast(t){ const el = $("toast"); el.textContent = t; el.style.background = t.indexOf("✔") >= 0 ? "var(--ok)" : ""; el.style.color = t.indexOf("✔") >= 0 ? "#042a14" : ""; el.classList.remove("hide"); setTimeout(() => el.classList.add("hide"), 4500); }
+function pergunta(txt, no, sim){
+  return new Promise(ok => {
+    $("mp").textContent = txt; $("mn").textContent = no; $("my").textContent = sim; $("mod").classList.remove("hide");
+    const fim = v => { $("mod").classList.add("hide"); $("mn").onclick = $("my").onclick = null; ok(v); };
+    $("mn").onclick = () => fim(false); $("my").onclick = () => fim(true);
+  });
+}
+/* tela sempre acesa enquanto o app está aberto */
+let wl = null;
+async function acordado(){ try { if (navigator.wakeLock) wl = await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acordado(); });
+acordado();
+
+/* ---------- estado da pesagem em andamento ---------- */
+let cur = null;      // { foto, thumb, crop, peso, lido, conf, leitura, material }
+const novaCur = () => ({ foto: "", thumb: "", crop: null, peso: null, lido: null, conf: 0, leitura: "", material: "" });
+
+/* ---------- fila de gravação (não perde nada se cair o sinal) ---------- */
+const FILA = "pesagem_fila_v1";
+const lerFila = () => { try { return JSON.parse(localStorage.getItem(FILA) || "[]"); } catch (e) { return []; } };
+const salvarFila = f => { try { localStorage.setItem(FILA, JSON.stringify(f)); return true; } catch (e) { return false; } };
+let filaMem = null;   // se o celular estiver sem espaço, guarda só na memória
+const fila = () => filaMem || lerFila();
+function guardarFila(f){ if (!salvarFila(f)) filaMem = f; else filaMem = null; }
+async function enviarUm(it){
+  const b = writeBatch(db);
+  b.set(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }));
+  b.set(doc(db, COL_F, it.id), { foto: it.foto, data: it.d.data });
+  await Promise.race([b.commit(), new Promise((_, no) => setTimeout(() => no(new Error("sem resposta")), 20000))]);
+}
+let enviando = false;
+async function enviarFila(){
+  if (enviando) return; enviando = true;
+  try {
+    let f = fila();
+    for (const it of f.slice()){
+      try { await enviarUm(it); f = fila().filter(x => x.id !== it.id); guardarFila(f); } catch (e) { break; }
+    }
+  } finally { enviando = false; }
+  pintarHome();
+}
+
+/* ---------- início ---------- */
+let doDia = [];   // gravados hoje (do banco)
+async function carregarHoje(){
+  try {
+    const s = await Promise.race([getDocs(query(collection(db, COL), where("data", "==", hojeBR()))), new Promise((_, no) => setTimeout(() => no(1), 12000))]);
+    doDia = []; s.forEach(d => { const x = d.data(); doDia.push({ id: d.id, ms: x.criado_ms || 0, material: x.material, peso: x.peso_kg, thumb: x.thumb || "", pend: false }); });
+    doDia.sort((a, b) => b.ms - a.ms);
+  } catch (e) {}
+}
+function listaHoje(){
+  const pend = fila().filter(x => x.d.data === hojeBR()).map(x => ({ id: x.id, ms: x.d.criado_ms, material: x.d.material, peso: x.d.peso_kg, thumb: x.d.thumb, pend: true }));
+  const ids = new Set(pend.map(x => x.id));
+  return pend.concat(doDia.filter(x => !ids.has(x.id))).sort((a, b) => b.ms - a.ms);
+}
+function pintarHome(){
+  const l = listaHoje(), kg = l.reduce((t, x) => t + (Number(x.peso) || 0), 0), np = fila().length;
+  $("hG").textContent = l.length + (l.length === 1 ? " fardo" : " fardos");
+  $("hP").textContent = l.length ? fmt(kg) + " kg hoje" : "nada pesado hoje";
+  $("hPend").classList.toggle("hide", !np); $("hPend").textContent = np + (np === 1 ? " pesagem ainda não enviada" : " pesagens ainda não enviadas");
+  $("bEnviaPend").classList.toggle("hide", !np);
+}
+async function voltarInicio(){ ir("sHome"); cur = null; pintarHome(); await enviarFila(); await carregarHoje(); pintarHome(); }
+
+/* ---------- câmera ---------- */
+let stream = null;
+function pararCam(){ if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } const v = $("vid"); if (v) v.srcObject = null; }
+async function abrirCam(){
+  ir("sCam"); $("bCap").classList.remove("hide"); $("bArq").classList.add("hide"); $("vmsg").textContent = "Número dentro do quadro";
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("sem câmera");
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    $("vid").srcObject = stream; await $("vid").play().catch(() => {});
+  } catch (e) {
+    $("vmsg").textContent = "Câmera bloqueada"; $("bCap").classList.add("hide"); $("bArq").classList.remove("hide");
+  }
+}
+/* retângulo do quadro em coordenadas do vídeo (o vídeo usa object-fit: cover) */
+function quadroNoVideo(vw, vh){
+  const w = $("vwrap"), g = $("guia"), cw = w.clientWidth, ch = w.clientHeight, sc = Math.max(cw / vw, ch / vh), ox = (vw * sc - cw) / 2, oy = (vh * sc - ch) / 2;
+  return { x: (g.offsetLeft + ox) / sc, y: (g.offsetTop + oy) / sc, w: g.offsetWidth / sc, h: g.offsetHeight / sc };
+}
+function processar(src, sw, sh, q){
+  /* foto inteira reduzida + recorte do quadro (usado na leitura) + miniatura do recorte */
+  const r = Math.min(1, 1280 / Math.max(sw, sh)), cv = document.createElement("canvas"); cv.width = Math.round(sw * r); cv.height = Math.round(sh * r);
+  cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
+  const crop = document.createElement("canvas"), cw = Math.round(q.w), chh = Math.round(q.h); crop.width = cw; crop.height = chh;
+  crop.getContext("2d").drawImage(src, q.x, q.y, q.w, q.h, 0, 0, cw, chh);
+  const tw = 360, th = Math.max(1, Math.round(chh * tw / cw)), tc = document.createElement("canvas"); tc.width = tw; tc.height = th;
+  tc.getContext("2d").drawImage(crop, 0, 0, tw, th);
+  return { foto: cv.toDataURL("image/jpeg", 0.7), thumb: tc.toDataURL("image/jpeg", 0.6), crop: crop };
+}
+function fotografar(){
+  const v = $("vid"); if (!v.videoWidth){ toast("A câmera ainda não abriu."); return; }
+  vibra();
+  cur = novaCur(); const p = processar(v, v.videoWidth, v.videoHeight, quadroNoVideo(v.videoWidth, v.videoHeight));
+  Object.assign(cur, p); lerPeso();
+}
+function fotoDeArquivo(file){
+  const img = new Image(), u = URL.createObjectURL(file);
+  img.onload = () => {
+    const w = img.naturalWidth, h = img.naturalHeight, q = { x: w * .08, y: h * .38, w: w * .84, h: h * .24 };
+    cur = novaCur(); Object.assign(cur, processar(img, w, h, q)); URL.revokeObjectURL(u); lerPeso();
+  };
+  img.onerror = () => { URL.revokeObjectURL(u); toast("Foto inválida. Tire outra."); };
+  img.src = u;
+}
+
+/* ---------- leitura do número (Tesseract no próprio celular) ---------- */
+let worker = null, workerP = null;
+function pegarWorker(){
+  if (workerP) return workerP;
+  workerP = (async () => {
+    if (!window.Tesseract) throw new Error("sem leitor");
+    const w = await Tesseract.createWorker("eng");
+    await w.setParameters({ tessedit_char_whitelist: "0123456789.,", tessedit_pageseg_mode: "7" });
+    worker = w; return w;
+  })().catch(e => { workerP = null; throw e; });
+  return workerP;
+}
+setTimeout(() => { pegarWorker().catch(() => {}); }, 1500);   // já aquece o leitor
+function prep(crop, H){
+  const W = Math.min(1600, Math.round(crop.width * H / crop.height)), c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"); x.drawImage(crop, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, n = W * H, g = new Uint8Array(n);
+  for (let i = 0; i < n; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
+  return { W: W, H: H, n: n, g: g };
+}
+function otsu(a, n){
+  const h = new Array(256).fill(0); for (let i = 0; i < n; i++) h[a[i]]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * h[i];
+  let sb = 0, wb = 0, mx = 0, th = 128;
+  for (let i = 0; i < 256; i++){ wb += h[i]; if (!wb) continue; const wf = n - wb; if (!wf) break; sb += i * h[i]; const mb = sb / wb, mf = (sum - sb) / wf, v = wb * wf * (mb - mf) * (mb - mf); if (v > mx){ mx = v; th = i; } }
+  return th;
+}
+function borra3(a, W, H){ const b = new Uint8Array(a); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){ let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += a[(y + dy) * W + x + dx]; b[y * W + x] = (s / 9) | 0; } return b; }
+/* máscara: 1 = parte acesa do display (a classe minoritária depois do Otsu) */
+function mascara(p){
+  const g = borra3(p.g, p.W, p.H), th = otsu(g, p.n), m = new Uint8Array(p.n); let claros = 0;
+  for (let i = 0; i < p.n; i++){ if (g[i] > th){ m[i] = 1; claros++; } }
+  const inv = claros > p.n / 2;
+  if (inv) for (let i = 0; i < p.n; i++) m[i] = 1 - m[i];
+  return { m: m, g: g, inv: inv, W: p.W, H: p.H };
+}
+/* limiar local de um dígito (reflexo ou sombra mudam o brilho de um canto a outro do visor) */
+function mascaraLocal(M, x0, x1, y0, y1){
+  const W = M.W, vals = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) vals.push(M.g[y * W + x]);
+  const arr = new Uint8Array(vals), th = otsu(arr, arr.length), m = new Uint8Array(W * M.H);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){ const lit = M.g[y * W + x] > th; m[y * W + x] = (M.inv ? !lit : lit) ? 1 : 0; }
+  return m;
+}
+function dilata(m, W, H, r){
+  let a = m;
+  for (let k = 0; k < r; k++){ const b = new Uint8Array(W * H); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++){ const i = y * W + x; if (a[i] || a[i - 1] || a[i + 1] || a[i - W] || a[i + W] || a[i - W - 1] || a[i - W + 1] || a[i + W - 1] || a[i + W + 1]) b[i] = 1; } a = b; }
+  return a;
+}
+function componentes(m, W, H){
+  const lab = new Int32Array(W * H), comps = []; const pilha = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++){
+    const i = y * W + x; if (!m[i] || lab[i]) continue;
+    const id = comps.length + 1, c = { x0: x, x1: x, y0: y, y1: y, area: 0 }; lab[i] = id; pilha.push(i);
+    while (pilha.length){
+      const j = pilha.pop(), jx = j % W, jy = (j / W) | 0; c.area++;
+      if (jx < c.x0) c.x0 = jx; if (jx > c.x1) c.x1 = jx; if (jy < c.y0) c.y0 = jy; if (jy > c.y1) c.y1 = jy;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){ const nx = jx + dx, ny = jy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const k = ny * W + nx; if (m[k] && !lab[k]){ lab[k] = id; pilha.push(k); } }
+    }
+    comps.push(c);
+  }
+  return comps;
+}
+function cisalha(m, W, H, s){
+  if (!s) return m; const b = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++){ const off = Math.round((y - H / 2) * s); for (let x = 0; x < W; x++){ if (!m[y * W + x]) continue; const nx = x + off; if (nx >= 0 && nx < W) b[y * W + nx] = 1; } }
+  return b;
+}
+const SEG = { "abcdef": "0", "bc": "1", "abdeg": "2", "abcdg": "3", "bcfg": "4", "acdfg": "5", "acdefg": "6", "abc": "7", "abcdefg": "8", "abcdfg": "9", "abcfg": "9", "bcdeg": "", "cdefg": "6" };
+const NOMES = ["a", "b", "c", "d", "e", "f", "g"];
+function lerUma(M0, m, W, H){
+  const dil = dilata(m, W, H, 2), comps = componentes(dil, W, H).filter(c => c.area > 40);
+  if (!comps.length) return null;
+  comps.forEach(c => { c.h = c.y1 - c.y0 + 1; c.w = c.x1 - c.x0 + 1; });
+  const grandes = comps.filter(c => c.area > 400); if (!grandes.length) return null;
+  const ymin = Math.min.apply(null, grandes.map(c => c.y0)), ymax = Math.max.apply(null, grandes.map(c => c.y1)), hb = ymax - ymin + 1;
+  if (hb < H * 0.25) return null;
+  const ehPonto = c => c.h < hb * 0.3 && c.w < hb * 0.3 && c.y1 > ymin + hb * 0.72;
+  const partes = comps.filter(c => !ehPonto(c) && c.area >= 150 && c.h >= hb * 0.12).sort((a, b) => a.x0 - b.x0);
+  /* os segmentos de um mesmo dígito (inclusive as metades de cima e de baixo) ocupam as mesmas colunas */
+  const grupos = []; partes.forEach(c => { const g = grupos[grupos.length - 1]; if (g && c.x0 <= g.x1 + 3){ g.x1 = Math.max(g.x1, c.x1); g.y0 = Math.min(g.y0, c.y0); g.y1 = Math.max(g.y1, c.y1); } else grupos.push({ x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1 }); });
+  const dig = grupos.filter(g => (g.y1 - g.y0 + 1) >= hb * 0.6).map(g => ({ x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1, w: g.x1 - g.x0 + 1, h: g.y1 - g.y0 + 1 }));
+  if (!dig.length || dig.length > 8) return null;
+  const Y0 = Math.min.apply(null, dig.map(c => c.y0)), Y1 = Math.max.apply(null, dig.map(c => c.y1)), hh = Y1 - Y0 + 1;
+  const pontos = comps.filter(c => ehPonto(c) && c.x0 > dig[0].x0 && c.x1 < dig[dig.length - 1].x1);
+  const reg = (c, x0, x1, y0, y1) => { const m = c.loc || M0.m0; let on = 0, tot = 0; for (let y = Math.round(y0); y < Math.round(y1); y++) for (let x = Math.round(x0); x < Math.round(x1); x++){ tot++; if (m[y * W + x]) on++; } return tot ? on / tot : 0; };
+  const itens = [], margens = []; let hamming = 0;
+  dig.forEach(c => {
+    if (c.w / hh >= 0.33 && M0.g) c.loc = mascaraLocal(M0, Math.max(0, c.x0 - 2), Math.min(W - 1, c.x1 + 2), Math.max(0, Y0 - 2), Math.min(H - 1, Y1 + 2));
+    if (c.w / hh < 0.33){ itens.push({ x: c.x0, t: "1" }); margens.push(1); return; }
+    const w = c.w, x = c.x0, T = 0.32;
+    const r = { a: reg(c, x + .2 * w, x + .8 * w, Y0, Y0 + .16 * hh), d: reg(c, x + .2 * w, x + .8 * w, Y1 - .16 * hh, Y1), g: reg(c, x + .2 * w, x + .8 * w, Y0 + .42 * hh, Y0 + .58 * hh),
+      f: reg(c, x, x + .3 * w, Y0 + .1 * hh, Y0 + .48 * hh), b: reg(c, x + .7 * w, x + w, Y0 + .1 * hh, Y0 + .48 * hh), e: reg(c, x, x + .3 * w, Y0 + .52 * hh, Y0 + .9 * hh), c: reg(c, x + .7 * w, x + w, Y0 + .52 * hh, Y0 + .9 * hh) };
+    const pad = NOMES.filter(k => r[k] > T).join(""); let t = SEG[pad];
+    if (t == null || t === ""){
+      let melhor = null; Object.keys(SEG).forEach(k => { if (!SEG[k]) return; let dd = 0; NOMES.forEach(n => { if ((k.indexOf(n) >= 0) !== (pad.indexOf(n) >= 0)) dd++; }); if (dd === 1 && !melhor) melhor = SEG[k]; });
+      if (melhor){ t = melhor; hamming++; } else return itens.push({ x: c.x0, t: "?" });
+    }
+    itens.push({ x: c.x0, t: t });
+    NOMES.forEach(n => margens.push(Math.min(1, Math.abs(r[n] - T) / T)));
+  });
+  pontos.forEach(c => itens.push({ x: c.x0, t: "." }));
+  itens.sort((a, b) => a.x - b.x);
+  const txt = itens.map(i => i.t).join(""); if (txt.indexOf("?") >= 0) return null;
+  const conf = Math.round(100 * margens.reduce((s, v) => s + v, 0) / margens.length) - hamming * 25;
+  return { txt: txt, conf: conf, digs: dig.length };
+}
+/* leitor de display de 7 segmentos (LED/LCD), com tentativas de inclinação para dígitos itálicos */
+function lerSegmentos(crop){
+  const p = prep(crop, 160), M = mascara(p); let melhor = null; const rs = [];
+  [0, 0.2, -0.2, 0.35].forEach(sh => {
+    const m = cisalha(M.m, p.W, p.H, sh), M0 = sh ? { m0: m } : { m0: m, g: M.g, inv: M.inv, W: p.W, H: p.H };   // com inclinação usa só a máscara global
+    const r = lerUma(M0, m, p.W, p.H); if (r){ r.s = sh; rs.push(r); }
+  });
+  rs.forEach(r => { if (!melhor || r.digs > melhor.digs || (r.digs === melhor.digs && r.conf > melhor.conf)) melhor = r; });
+  if (!melhor) return null; const n = analisa(melhor.txt); return n == null ? null : { n: n, conf: melhor.conf, txt: melhor.txt };
+}
+function variantes(crop){
+  const p = prep(crop, 150), W = p.W, H = p.H, n = p.n, g = p.g, out = [];
+  const paraCanvas = a => { const cc = document.createElement("canvas"); cc.width = W; cc.height = H; const cx = cc.getContext("2d"), im = cx.createImageData(W, H); for (let i = 0; i < n; i++){ im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = a[i]; im.data[i * 4 + 3] = 255; } cx.putImageData(im, 0, 0); return cc; };
+  const binar = a => { const th = otsu(a, n), b = new Uint8Array(n); let claros = 0; for (let i = 0; i < n; i++){ b[i] = a[i] > th ? 255 : 0; if (b[i]) claros++; } if (claros < n / 2) for (let i = 0; i < n; i++) b[i] = 255 - b[i]; return b; };
+  let mn = 255, mxv = 0; for (let i = 0; i < n; i++){ if (g[i] < mn) mn = g[i]; if (g[i] > mxv) mxv = g[i]; }
+  const A = new Uint8Array(n), rg = Math.max(1, mxv - mn); for (let i = 0; i < n; i++) A[i] = ((g[i] - mn) * 255 / rg) | 0;
+  let med = 0; for (let i = 0; i < n; i++) med += A[i]; if (med / n < 110) for (let i = 0; i < n; i++) A[i] = 255 - A[i];
+  out.push(paraCanvas(A)); out.push(paraCanvas(binar(g))); out.push(paraCanvas(binar(borra3(borra3(g, W, H), W, H))));
+  return out;
+}
+function analisa(txt){
+  const m = String(txt || "").replace(/\s+/g, "").match(/\d+(?:[.,]\d+)?/g); if (!m) return null;
+  const s = m.sort((a, b) => b.length - a.length)[0].replace(",", "."), n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+async function lerNumero(crop){
+  const cand = [];
+  try { const sg = lerSegmentos(crop); if (sg) cand.push({ n: sg.n, conf: sg.conf, ok: sg.n >= 20 && sg.n <= 2000, seg: true }); } catch (e) {}
+  const forte = cand.length && cand[0].ok && cand[0].conf >= 60;
+  if (!forte){
+    try {
+      const w = await pegarWorker(), vs = variantes(crop);
+      for (const c of vs){ try { const r = await w.recognize(c), n = analisa(r.data.text); if (n != null) cand.push({ n: n, conf: r.data.confidence || 0, ok: n >= 20 && n <= 2000 }); } catch (e) {} }
+    } catch (e) {}
+  }
+  if (!cand.length) return null;
+  const votos = {}; cand.forEach(c => { votos[c.n] = (votos[c.n] || 0) + 1; });
+  cand.forEach(c => { c.s = c.conf + (c.ok ? 25 : 0) + (votos[c.n] - 1) * 20 + (c.seg ? 15 : 0); });
+  cand.sort((a, b) => b.s - a.s); return cand[0];
+}
+async function lerPeso(){
+  ir("sPeso"); $("pFoto").src = cur.thumb; $("pLendo").classList.remove("hide"); $("pRes").classList.add("hide");
+  ["bCerto", "bCorrige"].forEach(i => $(i).classList.add("hide"));
+  let r = null;
+  try { r = await Promise.race([lerNumero(cur.crop), new Promise((_, no) => setTimeout(() => no(1), 40000))]); } catch (e) { r = null; }
+  if (!cur) return;
+  $("pLendo").classList.add("hide"); $("pRes").classList.remove("hide"); $("bCorrige").classList.remove("hide");
+  if (r){
+    cur.lido = r.n; cur.peso = r.n; cur.conf = Math.round(r.conf); cur.leitura = "ocr";
+    $("pNum").innerHTML = fmt(r.n) + "<small>kg</small>";
+    const duvida = !r.ok || r.conf < 60;
+    $("pAv").className = "aviso " + (duvida ? "w" : ""); $("pAv").textContent = duvida ? "CONFIRA O NÚMERO" : "";
+    $("bCerto").classList.remove("hide");
+  } else {
+    cur.lido = null; cur.peso = null; cur.conf = 0; cur.leitura = "";
+    $("pNum").innerHTML = "?<small>kg</small>"; $("pAv").className = "aviso e"; $("pAv").textContent = "NÃO CONSEGUI LER";
+    $("bCorrige").textContent = "✎ DIGITAR";
+  }
+  if (r) $("bCorrige").textContent = "✎ CORRIGIR";
+}
+
+/* ---------- teclado ---------- */
+let digitos = "";
+function pintaTec(){ $("tDisp").innerHTML = (digitos || "0") + "<small>kg</small>"; }
+function abrirTec(){ digitos = ""; pintaTec(); ir("sTec"); }
+$("pad").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return; const k = b.dataset.k;
+  if (k === "back") digitos = digitos.slice(0, -1);
+  else if (k === ","){ if (digitos.indexOf(",") < 0) digitos += digitos ? "," : "0,"; }
+  else if (digitos.length < 7) digitos = digitos === "0" ? k : digitos + k;
+  pintaTec();
+});
+$("bTecOk").onclick = () => {
+  const n = parseFloat(digitos.replace(",", "."));
+  if (isNaN(n) || n <= 0){ toast("Digite o peso."); return; }
+  if (n > 5000){ toast("Peso alto demais. Confira."); return; }
+  cur.peso = Math.round(n * 10) / 10; cur.leitura = cur.lido != null && cur.peso === cur.lido ? "ocr" : (cur.lido != null ? "corrigido" : "digitado");
+  abrirMat();
+};
+
+/* ---------- material, confirmação, gravação ---------- */
+function abrirMat(){
+  $("mBar").textContent = fmt(cur.peso) + " kg";
+  $("tiles").innerHTML = MATS.map(m => "<button class=\"tl\" data-m=\"" + m[0] + "\" style=\"--c:" + m[2] + "\">" + m[1] + "</button>").join("");
+  ir("sMat");
+}
+$("tiles").addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; cur.material = b.dataset.m; abrirConf(); });
+function abrirConf(){
+  $("cFoto").src = cur.thumb; $("cMat").textContent = rotulo(cur.material); $("cKg").innerHTML = fmt(cur.peso) + "<small>kg</small>";
+  $("bGrava").disabled = false; ir("sConf");
+}
+async function gravar(){
+  $("bGrava").disabled = true; vibra();
+  const agora = Date.now(), id = "P" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: cur.material, material_rotulo: rotulo(cur.material), peso_kg: cur.peso,
+    peso_lido_kg: cur.lido, leitura: cur.leitura, ocr_conf: cur.conf, thumb: cur.thumb, origem: "app pesagem (teste)", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+  const it = { id: id, d: d, foto: cur.foto };
+  const f = fila(); f.push(it); guardarFila(f);           // primeiro guarda no celular, depois envia
+  let enviado = true; try { await enviarUm(it); guardarFila(fila().filter(x => x.id !== id)); } catch (e) { enviado = false; }
+  doDia.unshift({ id: id, ms: agora, material: cur.material, peso: cur.peso, thumb: cur.thumb, pend: !enviado });
+  $("oTxt").textContent = rotulo(cur.material) + " · " + fmt(cur.peso) + " kg";
+  $("oAv").textContent = enviado ? "" : "SEM SINAL: guardado no celular";
+  cur = null; ir("sOk");
+  if (enviado) setTimeout(() => { if (!$("sOk").classList.contains("hide")) $("bProx").focus(); }, 0);
+}
+
+/* ---------- cancelar em qualquer passo ---------- */
+async function cancelar(){
+  const sim = await pergunta("Descartar esta pesagem?", "NÃO", "SIM, DESCARTAR");
+  if (sim){ cur = null; voltarInicio(); }
+}
+
+/* ---------- hoje ---------- */
+function abrirHist(){
+  const l = listaHoje(), kg = l.reduce((t, x) => t + (Number(x.peso) || 0), 0);
+  $("lG").textContent = l.length + (l.length === 1 ? " fardo" : " fardos") + " · " + fmt(kg) + " kg";
+  const por = {}; l.forEach(x => { por[x.material] = (por[x.material] || 0) + 1; });
+  $("lP").textContent = Object.keys(por).map(k => rotulo(k) + " " + por[k]).join(" · ") || "nada pesado hoje";
+  $("hl").innerHTML = l.map(x => "<div class=\"hi" + (x.pend ? " pd" : "") + "\"><img src=\"" + x.thumb + "\" alt=\"\"><div class=\"t\"><b>" + rotulo(x.material) + " · " + fmt(x.peso) + " kg</b><span>" + horaBR(x.ms) + (x.pend ? " · NÃO ENVIADO" : "") + "</span></div><button data-id=\"" + x.id + "\">ANULAR</button></div>").join("");
+  ir("sHist");
+}
+$("hl").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  if (!(await pergunta("Anular este fardo?", "NÃO", "SIM, ANULAR"))) return;
+  const id = b.dataset.id;
+  guardarFila(fila().filter(x => x.id !== id));
+  try { await deleteDoc(doc(db, COL, id)); await deleteDoc(doc(db, COL_F, id)); } catch (er) { toast("Não consegui anular. Tente de novo com sinal."); return; }
+  doDia = doDia.filter(x => x.id !== id); abrirHist();
+});
+
+/* ---------- botões ---------- */
+$("bNova").onclick = abrirCam;
+$("bHist").onclick = async () => { abrirHist(); await carregarHoje(); if (!$("sHist").classList.contains("hide")) abrirHist(); };
+$("bEnviaPend").onclick = async () => { await enviarFila(); toast(fila().length ? "Ainda sem sinal." : "Tudo enviado ✔"); };
+$("bCap").onclick = fotografar;
+$("bArq").onclick = () => $("arq").click();
+$("arq").onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) fotoDeArquivo(f); };
+$("bCamVolta").onclick = voltarInicio;
+$("bCerto").onclick = abrirMat;
+$("bCorrige").onclick = abrirTec;
+$("bRefaz").onclick = abrirCam;
+$("bCancP").onclick = cancelar;
+$("bTecVolta").onclick = () => ir("sPeso");
+$("bMatVolta").onclick = () => ir("sPeso");
+$("bCancM").onclick = cancelar;
+$("bConfVolta").onclick = abrirMat;
+$("bCancC").onclick = cancelar;
+$("bGrava").onclick = gravar;
+$("bProx").onclick = abrirCam;
+$("bFim").onclick = voltarInicio;
+$("bHVolta").onclick = () => ir("sHome");
+
+window.__dbg = { lerSegmentos: lerSegmentos, lerNumero: lerNumero };
+pintarHome(); carregarHoje().then(pintarHome); enviarFila();
+</script>
+</body>
+</html>

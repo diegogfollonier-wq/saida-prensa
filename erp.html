@@ -401,6 +401,7 @@ td.err{color:var(--err);font-weight:700}
       <button data-v="expPrecos"><svg viewBox="0 0 24 24"><path d="M12 3v18M16 7.5c-.7-1.2-2.1-2-4-2-2.3 0-4 1.1-4 3 0 4.5 8 2.2 8 6.5 0 1.9-1.8 3-4 3-2 0-3.5-.9-4.2-2.3"/></svg><span><span class="lg-d">Preços</span><span class="lg-m">Preços</span></span></button>
       <button data-v="certs"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 14l2 2 4-4"/></svg><span><span class="lg-d">Certificados (MTR·NF·CDF)</span><span class="lg-m">CDF</span></span><b class="count hide" id="navCdf">0</b></button>
       <div class="nav-sep">Produção</div><button data-v="prensaV"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v16"/></svg><span><span class="lg-d">Saída da prensa (Veolia)</span><span class="lg-m">Prensa V.</span></span></button>
+      <button data-v="pesTeste"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 9V6h8v3M9 14h6"/></svg><span><span class="lg-d">Pesagens (teste)</span><span class="lg-m">Pesagens</span></span></button>
     </nav>
     <div class="side-foot">
       <div class="live"><span class="dot" id="dotLive"></span><span id="txtLive">conectando…</span></div>
@@ -547,6 +548,7 @@ td.err{color:var(--err);font-weight:700}
     <section class="view" id="v-expMateriais"></section>
     <section class="view" id="v-expPrecos"></section>
     <section class="view" id="v-prensaV"></section>
+    <section class="view" id="v-pesTeste"></section>
     <section class="view" id="v-estDia"></section>
     <section class="view" id="v-certs"></section>
     <!-- ===== CONFERÊNCIA ===== -->
@@ -606,7 +608,7 @@ td.err{color:var(--err);font-weight:700}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -3111,6 +3113,48 @@ function renderXC(){
   }).join("") || vazio(11, "—");
 }
 
+/* ---------- Pesagens (teste): app de pesagem na prensa (pesagem.html). Só leitura; não entra em nenhum cálculo do estoque ---------- */
+const COL_PES = "teste_pesagens", COL_PESF = "teste_pesagens_fotos";
+let pesDocs = [], pesErro = "", pesDia = "";
+const PES_ROT = { "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "PP natural": "PP Natural", "PP colorido": "PP Cor", "PET misto": "PET Misto/Cor" };
+const pesRot = m => PES_ROT[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : "—");
+function montarViewPesTeste(){
+  const sec = $("v-pesTeste");
+  sec.innerHTML = `<div class="page-head"><div><h1>Pesagens (teste)</h1><p>Fardos pesados na prensa pelo app de pesagem do celular (foto do visor, peso lido, material). É um teste: estes dados ficam separados e não entram no estoque, nas contagens nem nos KPIs.</p></div></div>
+    <div id="pesErro"></div>
+    <div class="toolbar"><select class="input" id="pesDiaSel" style="max-width:220px"></select><span class="muted" id="pesInfo"></span></div>
+    <div class="kpis k4" id="pesKpis"></div>
+    <h3 style="margin:14px 0 6px">Por material</h3>
+    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg médio</th><th class="num">Menor</th><th class="num">Maior</th></tr></thead><tbody id="pesResumo"></tbody></table></div>
+    <h3 style="margin:18px 0 6px">Pesagens</h3>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th>Material</th><th class="num">Peso (kg)</th><th>Visor</th><th>Leitura</th></tr></thead><tbody id="pesLista"></tbody></table></div>
+    <div id="pesFoto" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;cursor:pointer"><img id="pesFotoImg" alt="" style="max-width:100%;max-height:100%;border-radius:10px"></div>`;
+  $("pesDiaSel").addEventListener("change", e => { pesDia = e.target.value; renderPesTeste(); });
+  $("pesFoto").addEventListener("click", () => $("pesFoto").classList.add("hide"));
+  sec.addEventListener("click", async e => {
+    const im = e.target.closest("img[data-pf]"); if (!im) return;
+    $("pesFotoImg").src = im.src; $("pesFoto").classList.remove("hide");
+    try { const d = await getDoc(doc(db, COL_PESF, im.dataset.pf)); const f = d.exists() ? (d.data() || {}).foto : ""; if (f) $("pesFotoImg").src = f; } catch (x) {}
+  });
+}
+function renderPesTeste(){
+  const tb = $("pesLista"); if (!tb) return;
+  $("pesErro").innerHTML = pesErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso à coleção "${COL_PES}".</b><div class="txt mono" style="margin-top:6px">${esc(pesErro)}</div><div class="muted" style="margin-top:6px">Acrescente as regras da coleção de teste no Firestore (arquivo regras_firestore.txt) e publique.</div></div>` : "";
+  const dias = [...new Set(pesDocs.map(d => d.data).filter(Boolean))].sort().reverse(), hj = diaKey(new Date());
+  if (pesDia !== "__t" && !dias.includes(pesDia)) pesDia = dias.includes(hj) ? hj : (dias[0] || "__t");
+  const sel = $("pesDiaSel"); sel.innerHTML = ["<option value=\"__t\">Todos os dias</option>"].concat(dias.map(d => `<option value="${d}">${fmtDiaKey(d)}${d === hj ? " (hoje)" : ""}</option>`)).join(""); sel.value = pesDia;
+  const L = pesDocs.filter(d => pesDia === "__t" || d.data === pesDia), kg = L.reduce((t, d) => t + d.peso, 0);
+  const nOcr = L.filter(d => d.leitura === "ocr").length, nCor = L.filter(d => d.leitura === "corrigido").length, nDig = L.filter(d => d.leitura === "digitado").length, comLeit = L.length;
+  $("pesInfo").textContent = pesDocs.length ? fmtNum(pesDocs.length) + " pesagem(ns) no teste" : "Nenhuma pesagem ainda.";
+  $("pesKpis").innerHTML = kpi("blue", "Fardos pesados", fmtNum(L.length), pesDia === "__t" ? "todos os dias" : fmtDiaKey(pesDia)) +
+    kpi("ok", "Peso total", fmtNum(Math.round(kg)) + " kg", L.length ? "≈ " + fmt1.format(Math.round(kg / 100) / 10) + " t" : "") +
+    kpi("", "Peso médio por fardo", L.length ? fmtNum(Math.round(kg / L.length)) + " kg" : "—", "") +
+    kpi("vio", "Leitura automática certa", comLeit ? Math.round(100 * nOcr / comLeit) + "%" : "—", comLeit ? fmtNum(nOcr) + " certas · " + fmtNum(nCor) + " corrigidas · " + fmtNum(nDig) + " digitadas" : "");
+  const por = {}; L.forEach(d => { (por[d.material] ||= []).push(d.peso); });
+  $("pesResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].length - por[a].length).map(m => { const a = por[m], t = a.reduce((x, y) => x + y, 0); return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(a.length)}</td><td class="num">${fmtNum(Math.round(t))}</td><td class="num">${fmtNum(Math.round(t / a.length))}</td><td class="num">${fmtNum(Math.min.apply(null, a))}</td><td class="num">${fmtNum(Math.max.apply(null, a))}</td></tr>`; }).join("") || vazio(6, "Nenhuma pesagem neste período.");
+  const rotL = { ocr: ["b-ok", "lida"], corrigido: ["b-warn", "corrigida"], digitado: ["b-err", "digitada"] };
+  tb.innerHTML = L.map(d => { const r = rotL[d.leitura] || ["", d.leitura || "—"]; return `<tr><td>${fmtDiaKey(d.data)}</td><td>${esc(d.hora)}</td><td>${badgeMat(pesRot(d.material))}</td><td class="num"><b>${fmt1.format(d.peso)}</b></td><td>${d.thumb ? `<img data-pf="${esc(d.id)}" src="${d.thumb}" alt="visor" style="height:34px;border-radius:6px;cursor:zoom-in;background:#000">` : "—"}</td><td><span class="badge ${r[0]}">${r[1]}</span>${d.leitura === "corrigido" && d.lido != null ? ` <span class="muted">(leu ${fmt1.format(d.lido)})</span>` : ""}</td></tr>`; }).join("") || vazio(6, "Nenhuma pesagem neste período.");
+}
 function montarViewPrensaV(){
   const sec = $("v-prensaV");
   sec.innerHTML = `<div class="page-head"><div><h1>Saída da prensa (Veolia)</h1><p>Contagem oficial da planilha da Veolia (aba SAIDA_DA_PRENSA). Enquanto o RFID está sendo implantado, estes são os números de produção. Estourados são fardos que voltaram para a prensa e podem ser de outros dias, por isso não são descontados dia a dia, só no total do período.</p></div></div>
@@ -3173,7 +3217,7 @@ function renderPV(){
   }).join("") || vazio(5, "Nenhum dado neste período.");
 }
 
-montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarMenuMovel();
+montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarMenuMovel();
 // campos de busca: ficam somente-leitura até o foco, para o navegador não preencher o e-mail do login
 document.addEventListener("focusin", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined) el.removeAttribute("readonly"); });
 document.addEventListener("focusout", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined && !el.value) el.setAttribute("readonly", ""); });
@@ -3277,7 +3321,7 @@ function reorganizarMenu(){
   const MENU_GRUPOS = [
     [null, ["visao"]],
     ["Estoque", ["estoque", "estDia", "conferencia"]],
-    ["Produção", ["prensa", "prensaV"]],
+    ["Produção", ["prensa", "prensaV", "pesTeste"]],
     ["Expedição", ["carregamentos", "expPatio", "expCarga"]],
     ["Notas e documentos", ["expNotas", "expFat", "certs"]],
     ["Cadastros", ["expMateriais", "expPrecos"]],
@@ -3460,6 +3504,12 @@ function iniciarListeners(){
     renderPrecos(); agendarSync();
   }, err => { console.error("Erro " + COL_PRECOS + ":", err); expErroPrecos = err && err.message ? err.message : String(err); renderPrecos(); }));
 
+  unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
+    pesDocs = []; pesErro = "";
+    snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "" }); });
+    renderPesTeste();
+  }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
+
   unsubs.push(onSnapshot(collection(db, COL_PV), snap => {
     pvDocs = []; pvErro = "";
     snap.forEach(dc => { const d = dc.data(); pvDocs.push({ id: dc.id, data: d.data || dc.id.slice(0, 10), turno: d.turno || 0, mats: d.mats || [], est: d.est || [] }); });
@@ -3521,7 +3571,7 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
