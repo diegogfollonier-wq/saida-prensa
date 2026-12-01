@@ -66,12 +66,15 @@ input,select{font:inherit;color:var(--txt)}
 .page-head h1{font-size:26px;font-weight:700;letter-spacing:.2px}
 .page-head p{color:var(--muted);margin-top:4px;font-size:14px}
 .view{display:none}.view.on{display:block;animation:fade .25s ease}
-.ini-grp{margin:30px 0 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
-.ini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
-.ini-card{display:flex;align-items:center;gap:18px;padding:26px 24px;min-height:100px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--txt);font:inherit;font-size:19px;font-weight:700;text-align:left;cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
-.ini-card:hover{border-color:var(--blue);background:var(--card2);transform:translateY(-2px)}
-.ini-card svg{flex:none;width:38px;height:38px;fill:none;stroke:var(--blue);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:700px){.ini-grid{grid-template-columns:repeat(2,1fr);gap:14px}.ini-card{flex-direction:column;align-items:flex-start;gap:12px;padding:18px 16px;min-height:104px;font-size:17px}}
+.ini-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;align-items:start}
+.ini-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 10px}
+.ini-grp{margin:0 2px 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.ini-grid{display:flex;flex-direction:column;gap:6px}
+.ini-card{display:flex;align-items:center;gap:12px;padding:11px 12px;min-height:46px;border-radius:11px;background:var(--card2,rgba(255,255,255,.03));border:1px solid transparent;color:var(--txt);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.ini-card:hover{border-color:var(--blue);background:var(--card2)}
+.ini-card svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ini-card .cnt{margin-left:auto}
+@media(max-width:700px){.ini-wrap{grid-template-columns:1fr}.ini-card{min-height:52px;font-size:16px}}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
 /* ---------- KPIs ---------- */
@@ -3530,16 +3533,16 @@ function menuAbreGrupo(v){
 }
 function montarViewInicio(){
   const sec = $("v-inicio"), nav = $("nav"); if (!sec || !nav) return;
-  let h = `<div class="page-head"><div><h1>Início</h1><p>Escolha o que você quer abrir.</p></div></div>`, aberto = false;
-  const fecha = () => { if (aberto) h += "</div>"; aberto = false; };
-  const abre = t => { fecha(); h += `<div class="ini-grp">${esc(t)}</div><div class="ini-grid">`; aberto = true; };
+  let h = `<div class="page-head" style="margin-bottom:14px"><div><h1>Início</h1><p>Escolha o que você quer abrir.</p></div></div><div class="ini-wrap">`, aberto = false;
+  const fecha = () => { if (aberto) h += "</div></div>"; aberto = false; };
+  const abre = t => { fecha(); h += `<div class="ini-box"><div class="ini-grp">${esc(t)}</div><div class="ini-grid">`; aberto = true; };
   abre("Principal");
   Array.from(nav.children).forEach(n => {
     if (n.classList.contains("nav-sep")){ abre(n.textContent.trim()); return; }
     const v = n.dataset && n.dataset.v; if (!v || v === "inicio") return;
     h += `<button class="ini-card" data-go="${v}">${(n.querySelector("svg") || {}).outerHTML || ""}<span>${esc(((n.querySelector(".lg-d") || n).textContent || "").trim())}</span></button>`;
   });
-  fecha(); sec.innerHTML = h;
+  fecha(); sec.innerHTML = h + "</div>";
   sec.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) irPara(b.dataset.go); });
 }
 function montarMenuMovel(){

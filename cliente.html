@@ -53,6 +53,7 @@ body{min-height:100vh;min-height:100dvh}
 .ctl button{width:58px;height:58px;border-radius:14px;border:0;font-size:34px;font-weight:bold;line-height:1;cursor:pointer;background:var(--azul);color:#fff;touch-action:manipulation}
 .ctl button.mn{background:var(--fundo);color:var(--azul);border:2px solid var(--aux)}
 .ctl button:disabled{opacity:.3;cursor:default}
+.veics{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.veic{border:2px solid var(--aux);background:#fff;border-radius:12px;padding:8px 12px;font-family:inherit;text-align:left;cursor:pointer;color:var(--azul)}.veic b{display:block;font-size:17px;letter-spacing:.04em}.veic span{display:block;font-size:13px;color:var(--aux)}
 .tudo{display:block;width:100%;margin-top:10px;padding:12px 8px;border-radius:12px;border:2px solid var(--azul);background:#fff;color:var(--azul);font:bold 16px inherit;font-family:inherit;cursor:pointer;touch-action:manipulation}.tudo.lim{border-color:var(--aux);color:var(--aux)}
 .ctl .n{font-size:26px;font-weight:bold;color:var(--azul);min-width:44px;text-align:center}
 .disp{font-size:13px;color:var(--aux);margin-top:8px}
@@ -158,6 +159,8 @@ const ehDomingo = iso => new Date(iso + "T12:00:00").getDay() === 0;
 const dataMin = antec => { let m = somaDias(hojeIso(), Math.max(0, antec == null ? 1 : antec)); if (ehDomingo(m)) m = somaDias(m, 1); return m; };
 const maxPedir = (x, q, tp, cap, w1) => { const p = passo(x), porCap = w1 > 0 ? Math.floor((cap - (tp - q * w1) + 1e-6) / w1 / p) * p : 0; return Math.max(0, Math.min(livre(x), porCap)); };
 const btnTudo = (x, q, tp, cap, w1) => { const m = maxPedir(x, q, tp, cap, w1); if (q > 0 && q >= m - 1e-9) return '<button class="tudo lim" data-k="' + esc(x.k) + '" data-d="clear">Limpar</button>'; return m > 0 ? '<button class="tudo" data-k="' + esc(x.k) + '" data-d="all">Pegar tudo (' + (x.u === "t" ? f1(m) : fN(m)) + ')</button>' : ""; };
+const lerVeic = () => { try { const a = JSON.parse(localStorage.getItem("cli_veic") || "[]"); return Array.isArray(a) ? a.filter(v => v && v.p).slice(0, 8) : []; } catch (e) { return []; } };
+const gravaVeic = (p, m) => { try { const k = p.replace(/[^A-Z0-9]/g, ""); const a = lerVeic().filter(v => v.p.replace(/[^A-Z0-9]/g, "") !== k); a.unshift({ p: p, m: m }); localStorage.setItem("cli_veic", JSON.stringify(a.slice(0, 8))); } catch (e) {} };   // últimos caminhões/motoristas usados neste aparelho
 const SEM = ["dom","seg","ter","qua","qui","sex","sáb"];
 const pedTemFardo = () => { if (!D) return false; const sel = (D.itens || []).filter(x => ped[x.k] > 0); return !sel.length || sel.some(x => x.u === "fardos"); };   // carrinho vazio conta como fardos; só granel/caçamba não é bloqueado
 const ocupadas = () => { const s = new Set((D && D.ocup) || []); pedidos.forEach(p => { if ((p.status === "novo" || p.status === "aceito") && (p.itens || []).some(x => x.u === "fardos")) s.add(p.data_confirmada || p.data_coleta); }); return s; };   // dias em que já há coleta de fardos agendada (de qualquer cliente)
@@ -240,12 +243,13 @@ $("bRev").addEventListener("click", () => {
   $("modal").innerHTML = '<h2>Confirme o seu pedido</h2>' + its.map(x => '<div class="li"><span>' + esc(x.r) + '</span><b>' + (x.u === "t" ? f1(ped[x.k]) + " t" : ped[x.k] + " " + unTxt(x.u, ped[x.k])) + '</b></div>').join("") +
     '<div class="tot"><span>Peso aproximado</span><span>' + fT(tp) + ' t</span></div><div class="li"><span>Coleta em</span><b>' + fData($("pData").value) + '</b></div>' +
     '<div style="font-size:13px;color:var(--aux);margin-top:6px">O peso final é o da nota fiscal. O pedido fica aguardando a confirmação da Ecotriagem.</div>' +
-    '<label>Placa do caminhão</label><input id="fPlaca" maxlength="8" autocapitalize="characters"><label>Motorista</label><input id="fMot" maxlength="60"><label>Observação (opcional)</label><textarea id="fObs" rows="2" maxlength="200"></textarea>' +
+    '' + (lerVeic().length ? '<label>Usados antes (toque para preencher)</label><div class="veics">' + lerVeic().map((v, i) => '<button type="button" class="veic" data-i="' + i + '"><b>' + esc(v.p) + '</b><span>' + esc(v.m) + '</span></button>').join("") + '</div>' : '') + '<label>Placa do caminhão</label><input id="fPlaca" maxlength="8" autocapitalize="characters"><label>Motorista</label><input id="fMot" maxlength="60"><label>Observação (opcional)</label><textarea id="fObs" rows="2" maxlength="200"></textarea>' +
     '<div id="errM" style="color:#b0452f;font-weight:bold;margin-top:8px"></div><div class="bt"><button id="bVolta">Voltar</button><button id="bOk">Confirmar pedido</button></div>';
   $("fundoM").classList.remove("hide");
 });
 $("modal").addEventListener("click", async e => {
   if (e.target.id === "bVolta"){ $("fundoM").classList.add("hide"); return; }
+  const vb = e.target.closest(".veic"); if (vb){ const v = lerVeic()[Number(vb.dataset.i)]; if (v){ $("fPlaca").value = v.p; $("fMot").value = v.m; $("errM").textContent = ""; } return; }
   if (e.target.id !== "bOk" || !D) return;
   if (pedTemFardo() && ocupadas().has($("pData").value)){ alert("Esta data acabou de ser agendada. Escolha outra data."); $("fundoM").classList.add("hide"); desenha(D); return; }
   const plc = ($("fPlaca").value || "").replace(/[^A-Za-z0-9]/g, ""), mot = ($("fMot").value || "").trim();
@@ -257,6 +261,7 @@ $("modal").addEventListener("click", async e => {
   const id = "P" + Date.now() + Math.random().toString(36).slice(2, 6), agora = Date.now();
   try {
     await Promise.race([setDoc(doc(db, "portal_estoque", codAtual, "pedidos", id), { cliente: D.nome || "", data_coleta: $("pData").value, itens: its, peso_kg: peso, placa: ($("fPlaca").value || "").toUpperCase().trim(), motorista: ($("fMot").value || "").trim(), obs: ($("fObs").value || "").trim(), status: "novo", criado_ms: agora, atualizado_ms: agora }), new Promise((_, no) => setTimeout(() => no(1), 15000))]);
+    gravaVeic(($("fPlaca").value || "").toUpperCase().trim(), ($("fMot").value || "").trim());
     ped = {}; $("fundoM").classList.add("hide"); desenha(D);
     $("ok").textContent = "Pedido enviado! Aguarde a confirmação da Ecotriagem."; $("ok").classList.remove("hide"); setTimeout(() => $("ok").classList.add("hide"), 9000); window.scrollTo(0, 0);
   } catch (x){ $("bOk").disabled = false; $("bOk").textContent = "Confirmar pedido"; alert("Não foi possível enviar o pedido. Confira a internet e tente de novo."); }
