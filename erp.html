@@ -3195,8 +3195,9 @@ async function portalPublicar(){
   await setDoc(doc(db, COL_PPESO, "atual"), { pm, atualizado_em: serverTimestamp() });   // o app de contagem usa estes pesos para publicar sozinho
   const ativos = portalCli.filter(c => c.ativo !== false); let n = 0;
   for (const c of ativos){
+    const hoje = diaKey(new Date()), ocup = [...new Set(portalPed.filter(p => (p.status === "novo" || p.status === "aceito") && (p.itens || []).some(x => x.u === "fardos")).map(p => p.data_confirmada || p.data_coleta).filter(d => d && d >= hoje))].sort();   // dias com coleta de fardos já agendada (caçamba/granel não conta)
     const res = {}; portalPed.forEach(p => { if (p.codigo === c.id || (p.status !== "novo" && p.status !== "aceito")) return; (p.itens || []).forEach(x => { res[x.k] = Math.round(((res[x.k] || 0) + Number(x.q || 0)) * 10) / 10; }); });
-    await setDoc(doc(db, COL_PEST, c.id), { nome: c.nome, data: ult.data, itens: portalItens(ult.v, pm, c.materiais || []), res, cap_t: c.capacidade_t || 18, antec: c.antec_dias == null ? 1 : c.antec_dias, pedidos: c.pedidos !== false, publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: (auth.currentUser || {}).email || "" });
+    await setDoc(doc(db, COL_PEST, c.id), { nome: c.nome, data: ult.data, itens: portalItens(ult.v, pm, c.materiais || []), res, ocup, cap_t: c.capacidade_t || 18, antec: c.antec_dias == null ? 1 : c.antec_dias, pedidos: c.pedidos !== false, publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: (auth.currentUser || {}).email || "" });
     n++;
   }
   return { n, data: ult.data };
@@ -3710,6 +3711,7 @@ function iniciarListeners(){
   if (ehAdmin){ pedInit = false; unsubs.push(onSnapshot(collectionGroup(db, "pedidos"), snap => {
     portalPed = []; snap.forEach(dc => { const d = dc.data(); portalPed.push({ id: dc.id, codigo: dc.ref.parent.parent.id, cliente: d.cliente || "", data_coleta: d.data_coleta || "", data_confirmada: d.data_confirmada || "", itens: d.itens || [], peso_kg: Number(d.peso_kg) || 0, placa: d.placa || "", motorista: d.motorista || "", obs: d.obs || "", status: d.status || "novo", resposta: d.resposta || "", criado_ms: d.criado_ms || 0 }); });
     if (pedInit) snap.docChanges().forEach(ch => { if (ch.type === "added" && (ch.doc.data().status || "novo") === "novo") aviso("Novo pedido do portal: " + (ch.doc.data().cliente || "cliente")); });
+    if (pedInit && snap.docChanges().length){ clearTimeout(window.__pubT); window.__pubT = setTimeout(() => { portalPublicar().catch(e => console.warn(e)); }, 2500); }
     pedInit = true; renderPedidos();
   }, err => console.warn("Erro pedidos:", err))); }
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {

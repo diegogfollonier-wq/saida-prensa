@@ -21,7 +21,7 @@ body{min-height:100vh;min-height:100dvh}
 #bEntra:disabled{opacity:.6}
 #erro{margin-top:16px;color:#B3392F;font-weight:bold;font-size:17px;min-height:24px}
 /* painel */
-#tPainel{max-width:980px;margin:0 auto;padding:0 0 40px}
+#tPainel{max-width:1180px;margin:0 auto;padding:0 0 40px}
 .topo{background:var(--azul);color:#fff;padding:18px 20px 22px;border-radius:0 0 24px 24px}
 .topo .lin{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .topo .nome{font-size:15px;letter-spacing:.12em;text-transform:uppercase;opacity:.85;font-weight:bold}
@@ -57,11 +57,11 @@ body{min-height:100vh;min-height:100dvh}
 .disp{font-size:13px;color:var(--aux);margin-top:8px}
 .cart.sel{outline:3px solid var(--claro)}
 #barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--azul);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -6px 20px rgba(15,76,106,.15)}
-#barra .in{max-width:980px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#barra .in{max-width:1180px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 #barra .pe{flex:1 1 220px}
 #barra .pe b{font-size:26px;color:var(--azul)}#barra .pe span{font-size:15px;color:var(--aux)}
 .trilho{height:10px;border-radius:6px;background:var(--fundo);margin-top:6px;overflow:hidden}.trilho i{display:block;height:100%;background:var(--claro);transition:width .3s}.trilho i.cheio{background:var(--azul)}
-#barra .dt{display:flex;flex-direction:column;font-size:13px;color:var(--aux);font-weight:bold}
+#barra .dtw{order:5;flex:1 0 100%;font-size:13px;color:var(--aux);font-weight:bold}#dias{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px;-webkit-overflow-scrolling:touch}.dia{flex:0 0 auto;min-width:74px;border:2px solid var(--aux);background:#fff;color:var(--azul);border-radius:12px;padding:7px 8px;font:bold 16px inherit;font-family:inherit;line-height:1.2;text-align:center}.dia i{display:block;font-style:normal;font-size:12px;text-transform:uppercase;color:var(--aux)}.dia.sel{background:var(--azul);border-color:var(--azul);color:#fff}.dia.sel i{color:#cfe3ee}.dia.oc{background:#f1ece1;border-color:#e2dac8;color:#9aa7ad;text-decoration:line-through}.dia em{display:block;font-style:normal;font-size:11px;text-decoration:none;color:#b0452f}#barra .dt{display:flex;flex-direction:column;font-size:13px;color:var(--aux);font-weight:bold}
 #barra input[type=date]{font-size:20px;font-weight:bold;color:var(--azul);border:2px solid var(--aux);border-radius:12px;padding:10px;background:#fff;font-family:inherit;min-width:160px}
 #bRev{flex:1 1 180px;font-size:20px;font-weight:bold;padding:16px;border:0;border-radius:14px;background:var(--azul);color:#fff;cursor:pointer}
 #bRev:disabled{opacity:.35}
@@ -87,6 +87,7 @@ body{min-height:100vh;min-height:100dvh}
 .ped button{margin-top:10px;font-size:15px;font-weight:bold;padding:10px 14px;border-radius:10px;border:2px solid #B3392F;background:#fff;color:#B3392F;cursor:pointer}
 .sec{margin:20px 14px 8px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--aux);font-weight:bold}
 #ok{margin:14px 14px 0;background:var(--azul);color:#fff;border-radius:14px;padding:14px 16px;font-size:17px;font-weight:bold}
+@media(min-width:900px){.grade{grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:10px}.cart .q{font-size:38px}}
 @media(min-width:700px){.total .n{font-size:80px}.cart .q{font-size:46px}}
 </style></head><body>
 
@@ -116,8 +117,9 @@ body{min-height:100vh;min-height:100dvh}
 
 <div id="barra" class="hide"><div class="in">
   <div class="pe"><b id="pPeso">0 t</b> <span id="pDe"></span><div class="trilho"><i id="pTr" style="width:0"></i></div></div>
-  <div class="dt">Coleta em<input type="date" id="pData"></div>
+  <input type="date" id="pData" style="display:none">
   <button id="bRev" disabled>Revisar pedido</button>
+  <div class="dtw">Coleta em<div id="dias"></div></div>
   <div id="msgDt"></div>
 </div></div>
 <div id="fundoM" class="hide"><div id="modal"></div></div>
@@ -153,6 +155,9 @@ const hojeIso = () => { const d = new Date(); return d.getFullYear() + "-" + Str
 const somaDias = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const ehDomingo = iso => new Date(iso + "T12:00:00").getDay() === 0;
 const dataMin = antec => { let m = somaDias(hojeIso(), Math.max(0, antec == null ? 1 : antec)); if (ehDomingo(m)) m = somaDias(m, 1); return m; };
+const SEM = ["dom","seg","ter","qua","qui","sex","sáb"];
+const pedTemFardo = () => { if (!D) return false; const sel = (D.itens || []).filter(x => ped[x.k] > 0); return !sel.length || sel.some(x => x.u === "fardos"); };   // carrinho vazio conta como fardos; só granel/caçamba não é bloqueado
+const ocupadas = () => { const s = new Set((D && D.ocup) || []); pedidos.forEach(p => { if ((p.status === "novo" || p.status === "aceito") && (p.itens || []).some(x => x.u === "fardos")) s.add(p.data_confirmada || p.data_coleta); }); return s; };   // dias em que já há coleta de fardos agendada (de qualquer cliente)
 const fData = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
 /* por unidade: kg de 1 fardo (ou 1000 por tonelada); passo do botão; quanto ainda está livre para pedir */
 const kgUn = x => x.u === "t" ? 1000 : (x.kg > 0 && x.q > 0 ? x.kg / x.q : 0);
@@ -176,6 +181,7 @@ function desenha(d){
   $("cCap").classList.toggle("hide", !pode); $("cCap").textContent = "Capacidade de coleta: " + f1(d.cap_t || 18) + " ton";
   itens.forEach(x => { if (ped[x.k] > livre(x)) ped[x.k] = livre(x); if (!(ped[x.k] > 0)) delete ped[x.k]; });   // o estoque mudou: ajusta o que já estava marcado
   const cap = capKg(); let tp = pesoPed();
+  $("grade").style.setProperty("--n", Math.max(1, itens.length));
   $("grade").innerHTML = itens.length ? itens.map(x => {
     const pct = totKg && x.kg > 0 ? Math.round(100 * x.kg / totKg) : 0, w1 = kgUn(x), q = ped[x.k] || 0;
     const qs = x.u === "t" ? f1(x.q) : fN(x.q), kg = x.u === "t" ? "" : (x.kg > 0 ? '<div class="k">≈ ' + fN(Math.round(x.kg)) + ' kg</div>' : '<div class="k nd">peso em apuração</div>');
@@ -199,9 +205,13 @@ function atualizaBarra(){
   const tp = pesoPed(), cap = capKg();
   $("pPeso").textContent = fT(tp) + " t"; $("pDe").textContent = "de " + f1(cap / 1000) + " t do caminhão";
   $("pTr").style.width = Math.min(100, Math.round(100 * tp / cap)) + "%"; $("pTr").classList.toggle("cheio", tp >= cap - 1e-6);
-  const min = dataMin(D.antec);
-  $("pData").min = min; if (!$("pData").value || $("pData").value < min || ehDomingo($("pData").value)) $("pData").value = min;
-  $("bRev").disabled = !(tp > 0);
+  const min = dataMin(D.antec), oc = pedTemFardo() ? ocupadas() : new Set(), dias = [];
+  for (let d = min, n = 0; n < 21; d = somaDias(d, 1)){ if (ehDomingo(d)) continue; dias.push(d); n++; }
+  let v = $("pData").value; if (!v || v < min || ehDomingo(v) || oc.has(v)){ v = dias.find(d => !oc.has(d)) || ""; $("pData").value = v; }
+  $("pData").min = min; const sc = $("dias").scrollLeft;
+  $("dias").innerHTML = dias.map(d => '<button class="dia' + (d === v ? " sel" : "") + (oc.has(d) ? " oc" : "") + '" data-d="' + d + '"' + (oc.has(d) ? " disabled" : "") + '><i>' + SEM[new Date(d + "T12:00:00").getDay()] + '</i>' + d.slice(8, 10) + "/" + d.slice(5, 7) + (oc.has(d) ? "<em>já agendado</em>" : "") + '</button>').join("");
+  $("dias").scrollLeft = sc;
+  $("bRev").disabled = !(tp > 0) || !v;
 }
 $("grade").addEventListener("click", e => {
   const b = e.target.closest("button[data-k]"); if (!b || b.disabled || !D) return;
@@ -210,6 +220,7 @@ $("grade").addEventListener("click", e => {
   if (n <= 0) delete ped[k]; else ped[k] = n;
   const y = window.scrollY; desenha(D); window.scrollTo(0, y);
 });
+$("dias").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (!b || b.disabled) return; $("pData").value = b.dataset.d; $("msgDt").textContent = ""; if (D) desenha(D); });
 $("pData").addEventListener("change", () => {
   const v = $("pData").value, min = dataMin(D ? D.antec : 1);
   if (!v || v < min) { $("msgDt").textContent = "Escolha uma data a partir de " + fData(min) + "."; $("pData").value = min; }
@@ -230,6 +241,7 @@ $("bRev").addEventListener("click", () => {
 $("modal").addEventListener("click", async e => {
   if (e.target.id === "bVolta"){ $("fundoM").classList.add("hide"); return; }
   if (e.target.id !== "bOk" || !D) return;
+  if (pedTemFardo() && ocupadas().has($("pData").value)){ alert("Esta data acabou de ser agendada. Escolha outra data."); $("fundoM").classList.add("hide"); desenha(D); return; }
   const its = (D.itens || []).filter(x => ped[x.k] > 0).map(x => ({ k: x.k, r: x.r, u: x.u, q: ped[x.k], kg: Math.round(ped[x.k] * kgUn(x)) }));
   const peso = its.reduce((t, x) => t + x.kg, 0); if (!its.length || peso <= 0 || peso > capKg() + 1) return;
   $("bOk").disabled = true; $("bOk").textContent = "Enviando…";
