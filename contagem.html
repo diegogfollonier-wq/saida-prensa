@@ -120,7 +120,7 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, getDocs, getDoc, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -260,6 +260,28 @@ function abrirLista(){
   $("bEnv").textContent = admin ? "Enviar para o ERP" : "Seu usuário só pode consultar";
   $("lista").classList.remove("hide");
 }
+/* Portal do cliente: depois de enviar a contagem, atualiza sozinho o estoque que cada cliente vê (só usuário administrador) */
+const PORTAL_MAT = [["PET cristal","PET Cristal","fardos"],["PET verde","PET Verde","fardos"],["PET azul","PET Azul","fardos"],["PET misto","PET Misto/Cor","fardos"],["PET óleo","PET Óleo","fardos"],
+  ["PP natural","PP Natural","fardos"],["PET natural","PET Natural","fardos"],["PEAD natural","PEAD Branco","fardos"],["PEAD colorido","PEAD Cor","fardos"],["PP colorido","PP Cor","fardos"],["Latas","Latas","fardos"],["Flexíveis","Flexíveis","fardos"],
+  ["Eletr. bag","Eletrônicos","bags"],["Alum. bag","Bags Alumínio","bags"],["Aero. bag","Bags Aerosol","bags"],["Ferroso","Ferrosos","t"],["Papelão","Papelão","t"],["PEBD cristal","PEBD Cristal","t"],["PEBD cor","PEBD Cor","t"],["PP vol","PP Volumoso","t"],["PEAD vol","PEAD Volumoso","t"]];
+async function publicarPortal(v, data){
+  if (!admin) return 0;
+  const cl = await getDocs(collection(db, "portal_clientes")), lista = [];
+  cl.forEach(d => { const x = d.data(); if (x.ativo !== false) lista.push({ id: d.id, nome: x.nome || "", materiais: x.materiais || [] }); });
+  if (!lista.length) return 0;
+  let pm = {}; try { const p = await getDoc(doc(db, "portal_pesos", "atual")); if (p.exists()) pm = p.data().pm || {}; } catch (e) {}
+  let n = 0;
+  for (const c of lista){
+    try { const ex = await getDoc(doc(db, "portal_estoque", c.id)); if (ex.exists() && (ex.data().data || "") > data) continue; } catch (e) {}   // não troca um estoque mais novo por uma contagem de data antiga
+    const itens = c.materiais.map(k => {
+      const d = PORTAL_MAT.find(x => x[0] === k); if (!d || v[k] == null) return null; const q = Number(v[k]), u = d[2];
+      return { k: k, r: d[1], u: u, q: u === "t" ? Math.round(q * 10) / 10 : q, kg: u === "t" ? Math.round(q * 1000) : (pm[k] > 0 ? Math.round(q * pm[k]) : null) };
+    }).filter(Boolean);
+    await setDoc(doc(db, "portal_estoque", c.id), { nome: c.nome, data: data, itens: itens, publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: userEmail });
+    n++;
+  }
+  return n;
+}
 async function enviar(){
   const falta = L.filter(x => !tem(x.k)), ok = L.length - falta.length;
   if (!ok){ toast("Nenhum material contado ainda.", true); return; }
@@ -280,7 +302,8 @@ async function enviar(){
     $("bEnv").disabled = false; $("bEnv").textContent = "Enviar para o ERP";
     toast(e && e.message ? e.message : "Não consegui enviar.", true); return;
   }
-  toast("Contagem de " + fd(dataSel) + " enviada ao ERP ✔");
+  let np = 0; try { np = await publicarPortal(v, dataSel); } catch (e) { console.warn("portal", e); }
+  toast("Contagem de " + fd(dataSel) + " enviada ao ERP ✔" + (np ? " · portal dos clientes atualizado" : ""));
   await lerContagens(); refDatas();
   $("bEnv").disabled = false; $("bEnv").textContent = "Enviar para o ERP";
   desenharGrade();

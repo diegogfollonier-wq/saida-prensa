@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Estoque · Ecotriagem</title>
+<style>
+:root{--azul:#0F4C6A;--claro:#5EAAEC;--aux:#7E9AA6;--fundo:#F4F0E6;--texto:#4A4A4A}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font-family:Calibri,Arial,sans-serif}
+body{min-height:100vh;min-height:100dvh}
+.hide{display:none!important}
+/* entrada */
+#tLogin{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center}
+.marca{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--aux);font-weight:bold}
+#tLogin h1{margin:10px 0 6px;font-size:34px;color:var(--azul)}
+#tLogin p{margin:0 0 26px;color:var(--aux);font-size:17px}
+#senha{width:100%;max-width:340px;font-size:26px;letter-spacing:.18em;text-align:center;text-transform:uppercase;padding:16px;border-radius:14px;border:2px solid var(--aux);background:#fff;color:var(--azul);font-family:Consolas,monospace;font-weight:bold}
+#senha:focus{outline:none;border-color:var(--claro)}
+#bEntra{margin-top:16px;width:100%;max-width:340px;font-size:22px;font-weight:bold;padding:16px;border:0;border-radius:14px;background:var(--azul);color:#fff;cursor:pointer}
+#bEntra:disabled{opacity:.6}
+#erro{margin-top:16px;color:#B3392F;font-weight:bold;font-size:17px;min-height:24px}
+/* painel */
+#tPainel{max-width:980px;margin:0 auto;padding:0 0 40px}
+.topo{background:var(--azul);color:#fff;padding:18px 20px 22px;border-radius:0 0 24px 24px}
+.topo .lin{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.topo .nome{font-size:15px;letter-spacing:.12em;text-transform:uppercase;opacity:.85;font-weight:bold}
+#bSai{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:15px;cursor:pointer}
+.topo .dia{margin-top:14px;font-size:18px;opacity:.92}
+.total{margin-top:6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.total .n{font-size:64px;font-weight:bold;line-height:1}
+.total .u{font-size:28px;font-weight:bold;opacity:.95}
+.topo .sub{margin-top:6px;font-size:17px;opacity:.85}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;padding:18px 14px 6px}
+.cart{background:#fff;border-radius:18px;padding:16px 14px 14px;box-shadow:0 1px 0 rgba(15,76,106,.08),0 6px 18px rgba(15,76,106,.07);border-top:6px solid var(--claro);display:flex;flex-direction:column;gap:2px}
+.cart.f1{border-top-color:var(--azul)}.cart.f2{border-top-color:var(--claro)}.cart.f3{border-top-color:var(--aux)}
+.cart .m{font-size:17px;font-weight:bold;color:var(--azul);min-height:42px;display:flex;align-items:center}
+.cart .q{font-size:42px;font-weight:bold;line-height:1.05;color:var(--azul)}
+.cart .q small{font-size:19px;font-weight:bold;color:var(--aux);margin-left:5px}
+.cart .k{font-size:19px;color:var(--texto);margin-top:2px}
+.cart .k.nd{color:var(--aux);font-size:15px}
+.barra{height:8px;border-radius:6px;background:var(--fundo);margin-top:12px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--claro);border-radius:6px;transition:width .6s}
+.pct{font-size:13px;color:var(--aux);margin-top:5px}
+.rod{padding:14px 20px;text-align:center;color:var(--aux);font-size:14px;line-height:1.5}
+.vivo{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5EAAEC;margin-right:6px;vertical-align:middle}
+.pisca{animation:pisca 1.2s ease}
+@keyframes pisca{0%{background:#cfe6fb}100%{background:transparent}}
+.vazio{padding:50px 24px;text-align:center;color:var(--aux);font-size:19px}
+@media(min-width:700px){.total .n{font-size:80px}.cart .q{font-size:46px}}
+</style></head><body>
+
+<div id="tLogin">
+  <div class="marca">Ecotriagem</div>
+  <h1>Seu estoque</h1>
+  <p>Digite a senha de acesso</p>
+  <input id="senha" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••-••••-••••" maxlength="20">
+  <button id="bEntra">Entrar</button>
+  <div id="erro"></div>
+</div>
+
+<div id="tPainel" class="hide">
+  <div class="topo">
+    <div class="lin"><div class="nome" id="cNome">—</div><button id="bSai">Sair</button></div>
+    <div class="dia" id="cDia"></div>
+    <div class="total"><span class="n" id="cTot">—</span><span class="u" id="cTotU">t</span></div>
+    <div class="sub" id="cSub"></div>
+  </div>
+  <div class="grade" id="grade"></div>
+  <div class="rod" id="rod"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app = initializeApp({
+  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
+  storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
+});
+const db = getFirestore(app);
+const $ = i => document.getElementById(i);
+const fN = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+const f1 = n => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+const SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+let parar = null, ultimoMs = 0;
+const norm = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const guarda = v => { try { if (v) localStorage.setItem("portal_senha", v); else localStorage.removeItem("portal_senha"); } catch (e) {} };
+const lembra = () => { try { return localStorage.getItem("portal_senha") || ""; } catch (e) { return ""; } };
+
+function dataExt(iso){
+  if (!iso) return "";
+  const d = new Date(iso + "T12:00:00"); if (isNaN(d)) return iso;
+  return SEMANA[d.getDay()] + ", " + iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+}
+function unTxt(u, n){ return u === "t" ? "t" : u === "bags" ? (n === 1 ? "bag" : "bags") : (n === 1 ? "fardo" : "fardos"); }
+function familia(r){ r = String(r || "").toUpperCase(); return r.indexOf("PET") === 0 ? "f1" : (r.indexOf("PP") === 0 || r.indexOf("PEAD") === 0 || r.indexOf("PEBD") === 0) ? "f2" : "f3"; }
+
+function desenha(d){
+  const itens = (d.itens || []).filter(x => x && x.q != null && x.q > 0);
+  const totKg = itens.reduce((t, x) => t + (x.kg > 0 ? x.kg : 0), 0);
+  $("cNome").textContent = d.nome || "Cliente";
+  $("cDia").textContent = d.data ? "Estoque de " + dataExt(d.data) : "";
+  const t = totKg / 1000;
+  $("cTot").textContent = totKg ? (t >= 10 ? fN(Math.round(t)) : f1(Math.round(t * 10) / 10)) : "—";
+  $("cTotU").textContent = totKg ? "toneladas" : "";
+  $("cSub").textContent = totKg ? "aproximadamente · " + fN(Math.round(totKg)) + " kg" : "";
+  $("grade").innerHTML = itens.length ? itens.map(x => {
+    const pct = totKg && x.kg > 0 ? Math.round(100 * x.kg / totKg) : 0;
+    const q = x.u === "t" ? f1(x.q) : fN(x.q);
+    const kg = x.u === "t" ? "" : (x.kg > 0 ? '<div class="k">≈ ' + fN(Math.round(x.kg)) + ' kg</div>' : '<div class="k nd">peso em apuração</div>');
+    return '<div class="cart ' + familia(x.r) + '"><div class="m">' + esc(x.r) + '</div><div class="q">' + q + '<small>' + unTxt(x.u, x.q) + '</small></div>' + kg +
+      (x.kg > 0 ? '<div class="barra"><i style="width:' + Math.max(3, pct) + '%"></i></div><div class="pct">' + pct + '% do total</div>' : '') + '</div>';
+  }).join("") : '<div class="vazio" style="grid-column:1/-1">Sem estoque informado hoje.</div>';
+  const ms = d.publicado_ms || 0, dt = ms ? new Date(ms) : null;
+  $("rod").innerHTML = '<span class="vivo"></span>Atualizado ' + (dt ? "em " + String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + " às " + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") : "agora") +
+    '<br>Valores aproximados, calculados pelo peso médio dos fardos.';
+  if (ultimoMs && ms !== ultimoMs) { $("grade").classList.remove("pisca"); void $("grade").offsetWidth; $("grade").classList.add("pisca"); }
+  ultimoMs = ms;
+}
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function entrar(cod, auto){
+  const c = norm(cod);
+  if (c.length < 8){ $("erro").textContent = "Digite a senha completa."; return; }
+  $("erro").textContent = ""; $("bEntra").disabled = true; $("bEntra").textContent = "Entrando…";
+  if (parar) parar();
+  let primeira = true;
+  parar = onSnapshot(doc(db, "portal_estoque", c), snap => {
+    $("bEntra").disabled = false; $("bEntra").textContent = "Entrar";
+    if (!snap.exists()){
+      if (primeira){ $("erro").textContent = auto ? "" : "Senha não encontrada ou acesso desativado."; guarda(""); volta(); }
+      else { $("erro").textContent = "Acesso desativado."; guarda(""); volta(); }
+      primeira = false; return;
+    }
+    primeira = false; guarda(c);
+    $("tLogin").classList.add("hide"); $("tPainel").classList.remove("hide");
+    desenha(snap.data());
+  }, err => {
+    $("bEntra").disabled = false; $("bEntra").textContent = "Entrar";
+    $("erro").textContent = "Sem conexão. Tente de novo."; volta();
+  });
+}
+function volta(){ if (parar){ parar(); parar = null; } ultimoMs = 0; $("tPainel").classList.add("hide"); $("tLogin").classList.remove("hide"); }
+$("bEntra").addEventListener("click", () => entrar($("senha").value, false));
+$("senha").addEventListener("keydown", e => { if (e.key === "Enter") entrar($("senha").value, false); });
+$("bSai").addEventListener("click", () => { guarda(""); $("senha").value = ""; $("erro").textContent = ""; volta(); });
+
+/* link com a senha (?s=...) ou senha lembrada neste aparelho */
+const q = new URLSearchParams(location.search).get("s") || lembra();
+if (q){ $("senha").value = q; entrar(q, true); }
+</script></body></html>

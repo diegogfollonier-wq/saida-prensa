@@ -402,6 +402,7 @@ td.err{color:var(--err);font-weight:700}
       <button data-v="certs"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 14l2 2 4-4"/></svg><span><span class="lg-d">Certificados (MTR·NF·CDF)</span><span class="lg-m">CDF</span></span><b class="count hide" id="navCdf">0</b></button>
       <div class="nav-sep">Produção</div><button data-v="prensaV"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v16"/></svg><span><span class="lg-d">Saída da prensa (Veolia)</span><span class="lg-m">Prensa V.</span></span></button>
       <button data-v="pesTeste"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 9V6h8v3M9 14h6"/></svg><span><span class="lg-d">Pesagens (teste)</span><span class="lg-m">Pesagens</span></span></button>
+      <button data-v="portal"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><span><span class="lg-d">Portal do cliente</span><span class="lg-m">Portal</span></span></button>
     </nav>
     <div class="side-foot">
       <div class="live"><span class="dot" id="dotLive"></span><span id="txtLive">conectando…</span></div>
@@ -549,6 +550,7 @@ td.err{color:var(--err);font-weight:700}
     <section class="view" id="v-expPrecos"></section>
     <section class="view" id="v-prensaV"></section>
     <section class="view" id="v-pesTeste"></section>
+    <section class="view" id="v-portal"></section>
     <section class="view" id="v-estDia"></section>
     <section class="view" id="v-certs"></section>
     <!-- ===== CONFERÊNCIA ===== -->
@@ -3004,6 +3006,7 @@ async function lancarContagem(){
   if (!v.length) throw new Error("Preencha ao menos um material.");
   await setDoc(doc(db, COL_EC, r.data), { data: r.data, v, origem: "lançado no ERP", atualizado_em: serverTimestamp(), atualizado_por: (auth.currentUser || {}).email || "" });
   aviso("Contagem de " + fmtDiaKey(r.data) + " gravada ✔");
+  if (portalCli.some(c => c.ativo !== false)) setTimeout(() => { portalPublicar().catch(e => console.warn("portal", e)); }, 1500);   // dá tempo da série do estoque atualizar
 }
 async function definirLimites(){
   const campo = (m, i) => `<div style="display:grid;grid-template-columns:1fr 80px 80px;gap:8px;align-items:center;margin-top:6px"><span>${esc(rotMat(m))}</span><input class="input" type="text" inputmode="decimal" placeholder="mín." data-mf="mn${i}" value="${edLim[m] && edLim[m].min != null ? edLim[m].min : ""}"><input class="input" type="text" inputmode="decimal" placeholder="máx." data-mf="mx${i}" value="${edLim[m] && edLim[m].max != null ? edLim[m].max : ""}"></div>`;
@@ -3155,6 +3158,111 @@ function renderPesTeste(){
   const rotL = { ocr: ["b-ok", "lida"], corrigido: ["b-warn", "corrigida"], digitado: ["b-err", "digitada"] };
   tb.innerHTML = L.map(d => { const r = rotL[d.leitura] || ["", d.leitura || "—"]; return `<tr><td>${fmtDiaKey(d.data)}</td><td>${esc(d.hora)}</td><td>${badgeMat(pesRot(d.material))}</td><td class="num"><b>${fmt1.format(d.peso)}</b></td><td>${d.thumb ? `<img data-pf="${esc(d.id)}" src="${d.thumb}" alt="visor" style="height:34px;border-radius:6px;cursor:zoom-in;background:#000">` : "—"}</td><td><span class="badge ${r[0]}">${r[1]}</span>${d.leitura === "corrigido" && d.lido != null ? ` <span class="muted">(leu ${fmt1.format(d.lido)})</span>` : ""}</td></tr>`; }).join("") || vazio(6, "Nenhuma pesagem neste período.");
 }
+
+/* ---------- Portal do cliente: cada cliente entra em cliente.html com uma senha única e vê só o estoque do dia dos materiais dele ---------- */
+const COL_PCLI = "portal_clientes", COL_PEST = "portal_estoque", COL_PPESO = "portal_pesos";
+const PORTAL_MAT = [["PET cristal","PET Cristal","fardos"],["PET verde","PET Verde","fardos"],["PET azul","PET Azul","fardos"],["PET misto","PET Misto/Cor","fardos"],["PET óleo","PET Óleo","fardos"],
+  ["PP natural","PP Natural","fardos"],["PET natural","PET Natural","fardos"],["PEAD natural","PEAD Branco","fardos"],["PEAD colorido","PEAD Cor","fardos"],["PP colorido","PP Cor","fardos"],["Latas","Latas","fardos"],["Flexíveis","Flexíveis","fardos"],
+  ["Eletr. bag","Eletrônicos","bags"],["Alum. bag","Bags Alumínio","bags"],["Aero. bag","Bags Aerosol","bags"],["Ferroso","Ferrosos","t"],["Papelão","Papelão","t"],["PEBD cristal","PEBD Cristal","t"],["PEBD cor","PEBD Cor","t"],["PP vol","PP Volumoso","t"],["PEAD vol","PEAD Volumoso","t"]];
+let portalCli = [], portalPub = {}, portalErro = "";
+const portalCod = () => { const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(12); crypto.getRandomValues(b); return Array.from(b, x => al[x % al.length]).join(""); };
+const portalEspera = () => new Promise(r => setTimeout(r, 900));   // espera a lista de clientes chegar do banco antes de publicar
+const portalFmt = c => String(c || "").replace(/(.{4})(?=.)/g, "$1-");
+const portalLink = () => new URL("cliente.html", location.href).href;
+function portalItens(v, pm, mats){
+  return mats.map(k => {
+    const d = PORTAL_MAT.find(x => x[0] === k); if (!d || v[k] == null || isNaN(Number(v[k]))) return null;
+    const q = Number(v[k]), u = d[2]; let kg = null;
+    if (u === "t") kg = Math.round(q * 1000); else if (pm[k] > 0) kg = Math.round(q * pm[k]);
+    return { k, r: d[1], u, q: u === "t" ? Math.round(q * 10) / 10 : q, kg };
+  }).filter(Boolean);
+}
+async function portalPublicar(){
+  const S = edSerie(), ult = S[S.length - 1]; if (!ult) throw new Error("Ainda não há contagem de estoque.");
+  const PMX = pesoMedios(), pm = {};
+  PORTAL_MAT.forEach(([k, , u]) => { if (u !== "t"){ const x = pmDe(k, PMX); if (x && x.med > 0) pm[k] = Math.round(x.med * 10) / 10; } });
+  await setDoc(doc(db, COL_PPESO, "atual"), { pm, atualizado_em: serverTimestamp() });   // o app de contagem usa estes pesos para publicar sozinho
+  const ativos = portalCli.filter(c => c.ativo !== false); let n = 0;
+  for (const c of ativos){
+    await setDoc(doc(db, COL_PEST, c.id), { nome: c.nome, data: ult.data, itens: portalItens(ult.v, pm, c.materiais || []), publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: (auth.currentUser || {}).email || "" });
+    n++;
+  }
+  return { n, data: ult.data };
+}
+function montarViewPortal(){
+  const sec = $("v-portal");
+  sec.innerHTML = `<div class="page-head"><div><h1>Portal do cliente</h1><p>Cada cliente abre o link, digita a senha dele e vê só o estoque do dia dos materiais que você liberou. A página se atualiza sozinha quando o estoque é publicado.</p></div></div>
+    <div id="ptErro"></div>
+    <div class="toolbar"><button class="btn sm pri" data-pt="novo" data-eadm="1">+ Novo cliente</button><button class="btn sm" data-pt="publicar" data-eadm="1">Publicar estoque agora</button><span class="muted" id="ptInfo"></span></div>
+    <div class="panel" style="margin-bottom:14px"><div class="txt">Link para os clientes: <b class="mono" id="ptLink"></b> <button class="btn sm" data-pt="copiarlink">Copiar link</button></div><div class="txt muted" style="margin-top:6px">O estoque é publicado sozinho quando a contagem é enviada pelo app do celular (usuário administrador). Para contagem lançada ou importada no ERP, use "Publicar estoque agora".</div></div>
+    <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Materiais</th><th>Situação</th><th>Último estoque publicado</th><th></th></tr></thead><tbody id="ptLista"></tbody></table></div>`;
+  $("ptLink").textContent = portalLink();
+  sec.addEventListener("click", e => {
+    const b = e.target.closest("[data-pt]"); if (!b) return; const k = b.dataset.pt, id = b.dataset.id;
+    if (k === "copiarlink") portalCopiar(portalLink(), "Link copiado.");
+    else if (k === "novo") run(() => portalEditar(null));
+    else if (k === "publicar") run(async () => { const r = await portalPublicar(); aviso("Estoque de " + fmtDiaKey(r.data) + " publicado para " + r.n + " cliente(s) ✔"); });
+    else if (k === "acesso"){ const c = portalCli.find(x => x.id === id); if (c) portalCopiar("Olá! Acompanhe o seu estoque aqui:\n" + portalLink() + "\nSenha: " + portalFmt(c.id), "Link e senha copiados."); }
+    else if (k === "editar") run(() => portalEditar(portalCli.find(x => x.id === id)));
+    else if (k === "onoff") run(() => portalOnOff(portalCli.find(x => x.id === id)));
+    else if (k === "nova") run(() => portalNovaSenha(portalCli.find(x => x.id === id)));
+    else if (k === "excluir") run(() => portalExcluir(portalCli.find(x => x.id === id)));
+  });
+}
+function portalCopiar(t, msg){
+  const ok = () => aviso(msg);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => window.prompt("Copie:", t));
+  else window.prompt("Copie:", t);
+}
+function renderPortal(){
+  const tb = $("ptLista"); if (!tb) return;
+  $("ptErro").innerHTML = portalErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso às coleções do portal.</b><div class="txt mono" style="margin-top:6px">${esc(portalErro)}</div><div class="muted" style="margin-top:6px">Publique as regras novas do Firestore (arquivo regras_firestore.txt) e atualize a página.</div></div>` : "";
+  $("ptInfo").textContent = portalCli.length ? portalCli.length + " cliente(s)" : "Nenhum cliente cadastrado ainda.";
+  tb.innerHTML = portalCli.map(c => {
+    const p = portalPub[c.id], ms = p && p.ms ? new Date(p.ms) : null, hr = ms ? " · " + String(ms.getHours()).padStart(2, "0") + ":" + String(ms.getMinutes()).padStart(2, "0") : "";
+    const mats = (c.materiais || []).map(k => (PORTAL_MAT.find(x => x[0] === k) || [k, k])[1]);
+    const on = c.ativo !== false;
+    return `<tr><td><b>${esc(c.nome)}</b><div class="muted mono" style="font-size:12px">${esc(portalFmt(c.id))}</div></td><td>${esc(mats.slice(0, 4).join(", "))}${mats.length > 4 ? " +" + (mats.length - 4) : ""}</td><td><span class="badge ${on ? "b-ok" : "b-warn"}">${on ? "ativo" : "desativado"}</span></td><td>${p && p.data ? fmtDiaKey(p.data) + hr : "—"}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-pt="acesso" data-id="${c.id}">Copiar link e senha</button> <button class="btn sm" data-pt="editar" data-id="${c.id}" data-eadm="1">Editar</button> <button class="btn sm" data-pt="onoff" data-id="${c.id}" data-eadm="1">${on ? "Desativar" : "Ativar"}</button> <button class="btn sm" data-pt="nova" data-id="${c.id}" data-eadm="1">Nova senha</button> <button class="btn sm danger" data-pt="excluir" data-id="${c.id}" data-eadm="1">Excluir</button></td></tr>`;
+  }).join("") || vazio(5, "Clique em “+ Novo cliente” para liberar o primeiro acesso.");
+}
+async function portalEditar(c){
+  const sel = new Set(c ? c.materiais || [] : []);
+  const r = await abrirModal({ titulo: c ? "Editar cliente do portal" : "Novo cliente do portal", ok: "Gravar",
+    html: `<label>Nome do cliente</label><input class="input" type="text" data-mf="nome" value="${esc(c ? c.nome : "")}"><div class="txt" style="margin:10px 0 4px">Materiais que ele pode ver:</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px">${PORTAL_MAT.map((m, i) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-mf="m${i}" ${sel.has(m[0]) ? "checked" : ""}> ${esc(m[1])}</label>`).join("")}</div>`,
+    validar: d => !String(d.nome).trim() ? "Informe o nome do cliente." : !PORTAL_MAT.some((m, i) => d["m" + i]) ? "Marque ao menos um material." : "" });
+  if (!r) return;
+  const materiais = PORTAL_MAT.filter((m, i) => r["m" + i]).map(m => m[0]), id = c ? c.id : portalCod();
+  await setDoc(doc(db, COL_PCLI, id), { nome: String(r.nome).trim(), materiais, ativo: c ? c.ativo !== false : true, criado_ms: c ? c.criado_ms || Date.now() : Date.now() });
+  aviso(c ? "Cliente atualizado ✔" : "Cliente criado ✔ Use “Copiar link e senha” para enviar o acesso.");
+  await portalEspera();
+  try { await portalPublicar(); } catch (e) { console.warn(e); }
+}
+async function portalOnOff(c){
+  if (!c) return; const on = c.ativo !== false;
+  const r = await abrirModal({ titulo: (on ? "Desativar" : "Ativar") + " acesso", ok: on ? "Desativar" : "Ativar", perigo: on, html: `<div class="txt">${on ? "O cliente <b>" + esc(c.nome) + "</b> deixa de ver o estoque imediatamente." : "O cliente <b>" + esc(c.nome) + "</b> volta a ver o estoque do dia."}</div>` });
+  if (!r) return;
+  await setDoc(doc(db, COL_PCLI, c.id), { nome: c.nome, materiais: c.materiais || [], ativo: !on, criado_ms: c.criado_ms || Date.now() });
+  if (on) await deleteDoc(doc(db, COL_PEST, c.id)); else { await portalEspera(); await portalPublicar(); }
+  aviso(on ? "Acesso desativado." : "Acesso ativado ✔");
+}
+async function portalNovaSenha(c){
+  if (!c) return;
+  const r = await abrirModal({ titulo: "Gerar nova senha", ok: "Gerar nova senha", perigo: true, html: `<div class="txt">A senha atual de <b>${esc(c.nome)}</b> deixa de funcionar. Depois, use “Copiar link e senha” e envie a nova.</div>` });
+  if (!r) return;
+  const novo = portalCod();
+  await setDoc(doc(db, COL_PCLI, novo), { nome: c.nome, materiais: c.materiais || [], ativo: c.ativo !== false, criado_ms: c.criado_ms || Date.now() });
+  await deleteDoc(doc(db, COL_PCLI, c.id)); await deleteDoc(doc(db, COL_PEST, c.id));
+  aviso("Nova senha gerada ✔");
+  await portalEspera();
+  try { await portalPublicar(); } catch (e) { console.warn(e); }
+}
+async function portalExcluir(c){
+  if (!c) return;
+  const r = await abrirModal({ titulo: "Excluir cliente do portal", ok: "Excluir", perigo: true, html: `<div class="txt">Excluir o acesso de <b>${esc(c.nome)}</b>? A senha deixa de funcionar e não dá para desfazer.</div>` });
+  if (!r) return;
+  await deleteDoc(doc(db, COL_PCLI, c.id)); await deleteDoc(doc(db, COL_PEST, c.id)); aviso("Cliente excluído.");
+}
 function montarViewPrensaV(){
   const sec = $("v-prensaV");
   sec.innerHTML = `<div class="page-head"><div><h1>Saída da prensa (Veolia)</h1><p>Contagem oficial da planilha da Veolia (aba SAIDA_DA_PRENSA). Enquanto o RFID está sendo implantado, estes são os números de produção. Estourados são fardos que voltaram para a prensa e podem ser de outros dias, por isso não são descontados dia a dia, só no total do período.</p></div></div>
@@ -3217,7 +3325,7 @@ function renderPV(){
   }).join("") || vazio(5, "Nenhum dado neste período.");
 }
 
-montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarMenuMovel();
+montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewPortal(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarMenuMovel();
 // campos de busca: ficam somente-leitura até o foco, para o navegador não preencher o e-mail do login
 document.addEventListener("focusin", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined) el.removeAttribute("readonly"); });
 document.addEventListener("focusout", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined && !el.value) el.setAttribute("readonly", ""); });
@@ -3324,7 +3432,7 @@ function reorganizarMenu(){
     ["Produção", ["prensa", "prensaV", "pesTeste"]],
     ["Expedição", ["carregamentos", "expPatio", "expCarga"]],
     ["Notas e documentos", ["expNotas", "expFat", "certs"]],
-    ["Cadastros", ["expMateriais", "expPrecos"]],
+    ["Cadastros", ["expMateriais", "expPrecos", "portal"]],
     ["Controle", ["log", "historico"]]
   ];
 
@@ -3504,6 +3612,16 @@ function iniciarListeners(){
     renderPrecos(); agendarSync();
   }, err => { console.error("Erro " + COL_PRECOS + ":", err); expErroPrecos = err && err.message ? err.message : String(err); renderPrecos(); }));
 
+
+  unsubs.push(onSnapshot(collection(db, COL_PCLI), snap => {
+    portalCli = []; portalErro = "";
+    snap.forEach(dc => { const d = dc.data(); portalCli.push({ id: dc.id, nome: d.nome || "", materiais: d.materiais || [], ativo: d.ativo !== false, criado_ms: d.criado_ms || 0 }); });
+    portalCli.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); renderPortal();
+  }, err => { console.error("Erro " + COL_PCLI + ":", err); portalErro = err && err.message ? err.message : String(err); renderPortal(); }));
+  if (ehAdmin) unsubs.push(onSnapshot(collection(db, COL_PEST), snap => {
+    portalPub = {}; snap.forEach(dc => { const d = dc.data(); portalPub[dc.id] = { data: d.data || "", ms: d.publicado_ms || 0 }; }); renderPortal();
+  }, err => console.warn("Erro " + COL_PEST + ":", err)));
+
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocs = []; pesErro = "";
     snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "" }); });
@@ -3571,7 +3689,7 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; portalCli = []; portalPub = {}; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
