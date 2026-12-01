@@ -47,6 +47,46 @@ body{min-height:100vh;min-height:100dvh}
 .pisca{animation:pisca 1.2s ease}
 @keyframes pisca{0%{background:#cfe6fb}100%{background:transparent}}
 .vazio{padding:50px 24px;text-align:center;color:var(--aux);font-size:19px}
+/* pedido */
+.cap{margin-top:12px;display:inline-block;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 14px;font-size:16px;font-weight:bold}
+.ctl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.ctl button{width:58px;height:58px;border-radius:14px;border:0;font-size:34px;font-weight:bold;line-height:1;cursor:pointer;background:var(--azul);color:#fff;touch-action:manipulation}
+.ctl button.mn{background:var(--fundo);color:var(--azul);border:2px solid var(--aux)}
+.ctl button:disabled{opacity:.3;cursor:default}
+.ctl .n{font-size:26px;font-weight:bold;color:var(--azul);min-width:44px;text-align:center}
+.disp{font-size:13px;color:var(--aux);margin-top:8px}
+.cart.sel{outline:3px solid var(--claro)}
+#barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--azul);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -6px 20px rgba(15,76,106,.15)}
+#barra .in{max-width:980px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#barra .pe{flex:1 1 220px}
+#barra .pe b{font-size:26px;color:var(--azul)}#barra .pe span{font-size:15px;color:var(--aux)}
+.trilho{height:10px;border-radius:6px;background:var(--fundo);margin-top:6px;overflow:hidden}.trilho i{display:block;height:100%;background:var(--claro);transition:width .3s}.trilho i.cheio{background:var(--azul)}
+#barra .dt{display:flex;flex-direction:column;font-size:13px;color:var(--aux);font-weight:bold}
+#barra input[type=date]{font-size:20px;font-weight:bold;color:var(--azul);border:2px solid var(--aux);border-radius:12px;padding:10px;background:#fff;font-family:inherit;min-width:160px}
+#bRev{flex:1 1 180px;font-size:20px;font-weight:bold;padding:16px;border:0;border-radius:14px;background:var(--azul);color:#fff;cursor:pointer}
+#bRev:disabled{opacity:.35}
+#msgDt{width:100%;font-size:14px;color:#B3392F;font-weight:bold;min-height:0}
+#fundoM{position:fixed;inset:0;background:rgba(15,76,106,.6);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+#modal{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+#modal h2{margin:0 0 10px;color:var(--azul);font-size:24px}
+#modal .li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--fundo);font-size:17px}
+#modal .li b{color:var(--azul)}
+#modal .tot{display:flex;justify-content:space-between;font-size:20px;font-weight:bold;color:var(--azul);padding:12px 0 4px}
+#modal label{display:block;font-size:13px;font-weight:bold;color:var(--aux);margin:12px 0 4px}
+#modal input,#modal textarea{width:100%;font:inherit;font-size:18px;padding:12px;border:2px solid var(--fundo);border-radius:12px;background:var(--fundo);color:var(--texto)}
+#modal .bt{display:flex;gap:10px;margin-top:18px}
+#modal .bt button{flex:1;font-size:19px;font-weight:bold;padding:16px;border-radius:14px;border:0;cursor:pointer}
+#bOk{background:var(--azul);color:#fff}#bVolta{background:var(--fundo);color:var(--azul)}
+#bOk:disabled{opacity:.5}
+.ped{margin:6px 14px 0;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 1px 0 rgba(15,76,106,.08)}
+.ped .l1{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:bold;color:var(--azul);font-size:17px}
+.ped .l2{font-size:14px;color:var(--texto);margin-top:6px}
+.ped .l3{font-size:14px;color:var(--aux);margin-top:4px}
+.chip{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:bold;white-space:nowrap}
+.chip.novo{background:var(--fundo);color:var(--azul)}.chip.aceito{background:var(--azul);color:#fff}.chip.recusado{background:#F1D9D6;color:#B3392F}.chip.cancelado{background:var(--fundo);color:var(--aux)}.chip.coletado{background:var(--claro);color:#fff}
+.ped button{margin-top:10px;font-size:15px;font-weight:bold;padding:10px 14px;border-radius:10px;border:2px solid #B3392F;background:#fff;color:#B3392F;cursor:pointer}
+.sec{margin:20px 14px 8px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--aux);font-weight:bold}
+#ok{margin:14px 14px 0;background:var(--azul);color:#fff;border-radius:14px;padding:14px 16px;font-size:17px;font-weight:bold}
 @media(min-width:700px){.total .n{font-size:80px}.cart .q{font-size:46px}}
 </style></head><body>
 
@@ -65,14 +105,26 @@ body{min-height:100vh;min-height:100dvh}
     <div class="dia" id="cDia"></div>
     <div class="total"><span class="n" id="cTot">—</span><span class="u" id="cTotU">t</span></div>
     <div class="sub" id="cSub"></div>
+    <div class="cap hide" id="cCap"></div>
   </div>
+  <div id="ok" class="hide"></div>
   <div class="grade" id="grade"></div>
+  <div class="sec hide" id="secPed">Meus pedidos</div><div id="listaPed"></div>
   <div class="rod" id="rod"></div>
+  <div style="height:150px" id="espaco"></div>
 </div>
+
+<div id="barra" class="hide"><div class="in">
+  <div class="pe"><b id="pPeso">0 t</b> <span id="pDe"></span><div class="trilho"><i id="pTr" style="width:0"></i></div></div>
+  <div class="dt">Coleta em<input type="date" id="pData"></div>
+  <button id="bRev" disabled>Revisar pedido</button>
+  <div id="msgDt"></div>
+</div></div>
+<div id="fundoM" class="hide"><div id="modal"></div></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, onSnapshot, setDoc, updateDoc, collection, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
   storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
@@ -95,7 +147,23 @@ function dataExt(iso){
 function unTxt(u, n){ return u === "t" ? "t" : u === "bags" ? (n === 1 ? "bag" : "bags") : (n === 1 ? "fardo" : "fardos"); }
 function familia(r){ r = String(r || "").toUpperCase(); return r.indexOf("PET") === 0 ? "f1" : (r.indexOf("PP") === 0 || r.indexOf("PEAD") === 0 || r.indexOf("PEBD") === 0) ? "f2" : "f3"; }
 
+let D = null, ped = {}, codAtual = "", pararPed = null, pedidos = [], armado = "";
+const fT = kg => (kg / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const hojeIso = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const somaDias = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const ehDomingo = iso => new Date(iso + "T12:00:00").getDay() === 0;
+const dataMin = antec => { let m = somaDias(hojeIso(), Math.max(0, antec == null ? 1 : antec)); if (ehDomingo(m)) m = somaDias(m, 1); return m; };
+const fData = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+/* por unidade: kg de 1 fardo (ou 1000 por tonelada); passo do botão; quanto ainda está livre para pedir */
+const kgUn = x => x.u === "t" ? 1000 : (x.kg > 0 && x.q > 0 ? x.kg / x.q : 0);
+const passo = x => x.u === "t" ? 0.5 : 1;
+const livre = x => { const r = (D && D.res && D.res[x.k]) || 0, v = Math.max(0, x.q - r); return x.u === "t" ? Math.floor(v * 2) / 2 : Math.floor(v); };
+const podePedir = () => D && D.pedidos !== false;
+const pesoPed = () => (D ? D.itens || [] : []).reduce((t, x) => t + (ped[x.k] || 0) * kgUn(x), 0);
+const capKg = () => ((D && D.cap_t) || 18) * 1000;
+
 function desenha(d){
+  D = d;
   const itens = (d.itens || []).filter(x => x && x.q != null && x.q > 0);
   const totKg = itens.reduce((t, x) => t + (x.kg > 0 ? x.kg : 0), 0);
   $("cNome").textContent = d.nome || "Cliente";
@@ -104,19 +172,88 @@ function desenha(d){
   $("cTot").textContent = totKg ? (t >= 10 ? fN(Math.round(t)) : f1(Math.round(t * 10) / 10)) : "—";
   $("cTotU").textContent = totKg ? "toneladas" : "";
   $("cSub").textContent = totKg ? "aproximadamente · " + fN(Math.round(totKg)) + " kg" : "";
+  const pode = podePedir();
+  $("cCap").classList.toggle("hide", !pode); $("cCap").textContent = "Capacidade de coleta: " + f1(d.cap_t || 18) + " ton";
+  itens.forEach(x => { if (ped[x.k] > livre(x)) ped[x.k] = livre(x); if (!(ped[x.k] > 0)) delete ped[x.k]; });   // o estoque mudou: ajusta o que já estava marcado
+  const cap = capKg(); let tp = pesoPed();
   $("grade").innerHTML = itens.length ? itens.map(x => {
-    const pct = totKg && x.kg > 0 ? Math.round(100 * x.kg / totKg) : 0;
-    const q = x.u === "t" ? f1(x.q) : fN(x.q);
-    const kg = x.u === "t" ? "" : (x.kg > 0 ? '<div class="k">≈ ' + fN(Math.round(x.kg)) + ' kg</div>' : '<div class="k nd">peso em apuração</div>');
-    return '<div class="cart ' + familia(x.r) + '"><div class="m">' + esc(x.r) + '</div><div class="q">' + q + '<small>' + unTxt(x.u, x.q) + '</small></div>' + kg +
-      (x.kg > 0 ? '<div class="barra"><i style="width:' + Math.max(3, pct) + '%"></i></div><div class="pct">' + pct + '% do total</div>' : '') + '</div>';
+    const pct = totKg && x.kg > 0 ? Math.round(100 * x.kg / totKg) : 0, w1 = kgUn(x), q = ped[x.k] || 0;
+    const qs = x.u === "t" ? f1(x.q) : fN(x.q), kg = x.u === "t" ? "" : (x.kg > 0 ? '<div class="k">≈ ' + fN(Math.round(x.kg)) + ' kg</div>' : '<div class="k nd">peso em apuração</div>');
+    let ctl = "";
+    if (pode && w1 > 0){
+      const mais = q + passo(x) <= livre(x) + 1e-9 && tp + passo(x) * w1 <= cap + 1e-6, menos = q > 0;
+      ctl = '<div class="ctl"><button class="mn" data-k="' + esc(x.k) + '" data-d="-1"' + (menos ? "" : " disabled") + '>−</button><span class="n">' + (q ? (x.u === "t" ? f1(q) : q) : "0") + '</span><button data-k="' + esc(x.k) + '" data-d="1"' + (mais ? "" : " disabled") + '>+</button></div><div class="disp">disponível: ' + (x.u === "t" ? f1(livre(x)) : fN(livre(x))) + ' ' + unTxt(x.u, 2) + '</div>';
+    }
+    return '<div class="cart ' + familia(x.r) + (q ? " sel" : "") + '"><div class="m">' + esc(x.r) + '</div><div class="q">' + qs + '<small>' + unTxt(x.u, x.q) + '</small></div>' + kg +
+      (x.kg > 0 ? '<div class="barra"><i style="width:' + Math.max(3, pct) + '%"></i></div><div class="pct">' + pct + '% do total</div>' : '') + ctl + '</div>';
   }).join("") : '<div class="vazio" style="grid-column:1/-1">Sem estoque informado hoje.</div>';
+  atualizaBarra();
   const ms = d.publicado_ms || 0, dt = ms ? new Date(ms) : null;
   $("rod").innerHTML = '<span class="vivo"></span>Atualizado ' + (dt ? "em " + String(dt.getDate()).padStart(2, "0") + "/" + String(dt.getMonth() + 1).padStart(2, "0") + " às " + String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0") : "agora") +
     '<br>Valores aproximados, calculados pelo peso médio dos fardos.';
   if (ultimoMs && ms !== ultimoMs) { $("grade").classList.remove("pisca"); void $("grade").offsetWidth; $("grade").classList.add("pisca"); }
   ultimoMs = ms;
 }
+function atualizaBarra(){
+  const pode = podePedir(); $("barra").classList.toggle("hide", !pode); $("espaco").style.display = pode ? "block" : "none"; if (!pode) return;
+  const tp = pesoPed(), cap = capKg();
+  $("pPeso").textContent = fT(tp) + " t"; $("pDe").textContent = "de " + f1(cap / 1000) + " t do caminhão";
+  $("pTr").style.width = Math.min(100, Math.round(100 * tp / cap)) + "%"; $("pTr").classList.toggle("cheio", tp >= cap - 1e-6);
+  const min = dataMin(D.antec);
+  $("pData").min = min; if (!$("pData").value || $("pData").value < min || ehDomingo($("pData").value)) $("pData").value = min;
+  $("bRev").disabled = !(tp > 0);
+}
+$("grade").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if (!b || b.disabled || !D) return;
+  const k = b.dataset.k, x = (D.itens || []).find(i => i.k === k); if (!x) return;
+  const n = Math.round(((ped[k] || 0) + Number(b.dataset.d) * passo(x)) * 2) / 2;
+  if (n <= 0) delete ped[k]; else ped[k] = n;
+  const y = window.scrollY; desenha(D); window.scrollTo(0, y);
+});
+$("pData").addEventListener("change", () => {
+  const v = $("pData").value, min = dataMin(D ? D.antec : 1);
+  if (!v || v < min) { $("msgDt").textContent = "Escolha uma data a partir de " + fData(min) + "."; $("pData").value = min; }
+  else if (ehDomingo(v)) { $("msgDt").textContent = "Não coletamos aos domingos."; $("pData").value = somaDias(v, 1); }
+  else $("msgDt").textContent = "";
+});
+/* revisão e envio do pedido */
+$("bRev").addEventListener("click", () => {
+  if (!D) return;
+  const its = (D.itens || []).filter(x => ped[x.k] > 0), tp = pesoPed();
+  $("modal").innerHTML = '<h2>Confirme o seu pedido</h2>' + its.map(x => '<div class="li"><span>' + esc(x.r) + '</span><b>' + (x.u === "t" ? f1(ped[x.k]) + " t" : ped[x.k] + " " + unTxt(x.u, ped[x.k])) + '</b></div>').join("") +
+    '<div class="tot"><span>Peso aproximado</span><span>' + fT(tp) + ' t</span></div><div class="li"><span>Coleta em</span><b>' + fData($("pData").value) + '</b></div>' +
+    '<div style="font-size:13px;color:var(--aux);margin-top:6px">O peso final é o da nota fiscal. O pedido fica aguardando a confirmação da Ecotriagem.</div>' +
+    '<label>Placa do caminhão (opcional)</label><input id="fPlaca" maxlength="8" autocapitalize="characters"><label>Motorista (opcional)</label><input id="fMot" maxlength="60"><label>Observação (opcional)</label><textarea id="fObs" rows="2" maxlength="200"></textarea>' +
+    '<div class="bt"><button id="bVolta">Voltar</button><button id="bOk">Confirmar pedido</button></div>';
+  $("fundoM").classList.remove("hide");
+});
+$("modal").addEventListener("click", async e => {
+  if (e.target.id === "bVolta"){ $("fundoM").classList.add("hide"); return; }
+  if (e.target.id !== "bOk" || !D) return;
+  const its = (D.itens || []).filter(x => ped[x.k] > 0).map(x => ({ k: x.k, r: x.r, u: x.u, q: ped[x.k], kg: Math.round(ped[x.k] * kgUn(x)) }));
+  const peso = its.reduce((t, x) => t + x.kg, 0); if (!its.length || peso <= 0 || peso > capKg() + 1) return;
+  $("bOk").disabled = true; $("bOk").textContent = "Enviando…";
+  const id = "P" + Date.now() + Math.random().toString(36).slice(2, 6), agora = Date.now();
+  try {
+    await Promise.race([setDoc(doc(db, "portal_estoque", codAtual, "pedidos", id), { cliente: D.nome || "", data_coleta: $("pData").value, itens: its, peso_kg: peso, placa: ($("fPlaca").value || "").toUpperCase().trim(), motorista: ($("fMot").value || "").trim(), obs: ($("fObs").value || "").trim(), status: "novo", criado_ms: agora, atualizado_ms: agora }), new Promise((_, no) => setTimeout(() => no(1), 15000))]);
+    ped = {}; $("fundoM").classList.add("hide"); desenha(D);
+    $("ok").textContent = "Pedido enviado! Aguarde a confirmação da Ecotriagem."; $("ok").classList.remove("hide"); setTimeout(() => $("ok").classList.add("hide"), 9000); window.scrollTo(0, 0);
+  } catch (x){ $("bOk").disabled = false; $("bOk").textContent = "Confirmar pedido"; alert("Não foi possível enviar o pedido. Confira a internet e tente de novo."); }
+});
+const ROT_ST = { novo: "Aguardando confirmação", aceito: "Aceito", recusado: "Recusado", cancelado: "Cancelado", coletado: "Coletado" };
+function desenhaPedidos(){
+  $("secPed").classList.toggle("hide", !pedidos.length);
+  $("listaPed").innerHTML = pedidos.map(p => {
+    const its = (p.itens || []).map(x => esc(x.r) + " " + (x.u === "t" ? f1(x.q) + " t" : x.q)).join(" · "), dc = p.data_confirmada && p.data_confirmada !== p.data_coleta;
+    return '<div class="ped"><div class="l1"><span>Coleta ' + fData(dc ? p.data_confirmada : p.data_coleta) + '</span><span class="chip ' + esc(p.status) + '">' + esc(ROT_ST[p.status] || p.status) + '</span></div><div class="l2">' + its + '</div><div class="l3">' + fT(p.peso_kg || 0) + ' t aproximadas' + (dc ? ' · você pediu ' + fData(p.data_coleta) : "") + (p.resposta ? '<br>' + esc(p.resposta) : "") + '</div>' +
+      (p.status === "novo" ? '<button data-cp="' + esc(p.id) + '">' + (armado === p.id ? "Toque de novo para cancelar" : "Cancelar pedido") + '</button>' : "") + '</div>';
+  }).join("");
+}
+$("listaPed").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-cp]"); if (!b) return; const id = b.dataset.cp;
+  if (armado !== id){ armado = id; desenhaPedidos(); setTimeout(() => { if (armado === id){ armado = ""; desenhaPedidos(); } }, 5000); return; }
+  armado = ""; try { await updateDoc(doc(db, "portal_estoque", codAtual, "pedidos", id), { status: "cancelado", atualizado_ms: Date.now() }); } catch (x){ alert("Não foi possível cancelar. Tente de novo."); }
+});
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function entrar(cod, auto){
@@ -124,7 +261,7 @@ function entrar(cod, auto){
   if (c.length < 8){ $("erro").textContent = "Digite a senha completa."; return; }
   $("erro").textContent = ""; $("bEntra").disabled = true; $("bEntra").textContent = "Entrando…";
   if (parar) parar();
-  let primeira = true;
+  let primeira = true; codAtual = c; ped = {};
   parar = onSnapshot(doc(db, "portal_estoque", c), snap => {
     $("bEntra").disabled = false; $("bEntra").textContent = "Entrar";
     if (!snap.exists()){
@@ -132,15 +269,20 @@ function entrar(cod, auto){
       else { $("erro").textContent = "Acesso desativado."; guarda(""); volta(); }
       primeira = false; return;
     }
-    primeira = false; guarda(c);
+    const novo = primeira; primeira = false; guarda(c);
     $("tLogin").classList.add("hide"); $("tPainel").classList.remove("hide");
     desenha(snap.data());
+    if (novo) escutaPedidos(c);
   }, err => {
     $("bEntra").disabled = false; $("bEntra").textContent = "Entrar";
     $("erro").textContent = "Sem conexão. Tente de novo."; volta();
   });
 }
-function volta(){ if (parar){ parar(); parar = null; } ultimoMs = 0; $("tPainel").classList.add("hide"); $("tLogin").classList.remove("hide"); }
+function escutaPedidos(c){
+  if (pararPed) pararPed();
+  pararPed = onSnapshot(query(collection(db, "portal_estoque", c, "pedidos"), orderBy("criado_ms", "desc"), limit(15)), snap => { pedidos = []; snap.forEach(d => pedidos.push({ id: d.id, ...d.data() })); desenhaPedidos(); }, () => {});
+}
+function volta(){ if (pararPed){ pararPed(); pararPed = null; } pedidos = []; ped = {}; D = null; $("barra").classList.add("hide"); $("fundoM").classList.add("hide"); if (parar){ parar(); parar = null; } ultimoMs = 0; $("tPainel").classList.add("hide"); $("tLogin").classList.remove("hide"); }
 $("bEntra").addEventListener("click", () => entrar($("senha").value, false));
 $("senha").addEventListener("keydown", e => { if (e.key === "Enter") entrar($("senha").value, false); });
 $("bSai").addEventListener("click", () => { guarda(""); $("senha").value = ""; $("erro").textContent = ""; volta(); });

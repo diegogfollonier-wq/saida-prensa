@@ -120,7 +120,7 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, getDocs, getDoc, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collectionGroup, getFirestore, collection, getDocs, getDoc, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -267,17 +267,19 @@ const PORTAL_MAT = [["PET cristal","PET Cristal","fardos"],["PET verde","PET Ver
 async function publicarPortal(v, data){
   if (!admin) return 0;
   const cl = await getDocs(collection(db, "portal_clientes")), lista = [];
-  cl.forEach(d => { const x = d.data(); if (x.ativo !== false) lista.push({ id: d.id, nome: x.nome || "", materiais: x.materiais || [] }); });
+  cl.forEach(d => { const x = d.data(); if (x.ativo !== false) lista.push({ id: d.id, nome: x.nome || "", materiais: x.materiais || [], cap: Number(x.capacidade_t) || 18, ant: x.antec_dias == null ? 1 : Number(x.antec_dias), ped: x.pedidos !== false }); });
   if (!lista.length) return 0;
   let pm = {}; try { const p = await getDoc(doc(db, "portal_pesos", "atual")); if (p.exists()) pm = p.data().pm || {}; } catch (e) {}
+  let peds = []; try { const ps = await getDocs(collectionGroup(db, "pedidos")); ps.forEach(d => { const x = d.data(); peds.push({ cod: d.ref.parent.parent.id, st: x.status, itens: x.itens || [] }); }); } catch (e) {}
   let n = 0;
   for (const c of lista){
+    const res = {}; peds.forEach(p => { if (p.cod === c.id || (p.st !== "novo" && p.st !== "aceito")) return; p.itens.forEach(x => { res[x.k] = Math.round(((res[x.k] || 0) + Number(x.q || 0)) * 10) / 10; }); });
     try { const ex = await getDoc(doc(db, "portal_estoque", c.id)); if (ex.exists() && (ex.data().data || "") > data) continue; } catch (e) {}   // não troca um estoque mais novo por uma contagem de data antiga
     const itens = c.materiais.map(k => {
       const d = PORTAL_MAT.find(x => x[0] === k); if (!d || v[k] == null) return null; const q = Number(v[k]), u = d[2];
       return { k: k, r: d[1], u: u, q: u === "t" ? Math.round(q * 10) / 10 : q, kg: u === "t" ? Math.round(q * 1000) : (pm[k] > 0 ? Math.round(q * pm[k]) : null) };
     }).filter(Boolean);
-    await setDoc(doc(db, "portal_estoque", c.id), { nome: c.nome, data: data, itens: itens, publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: userEmail });
+    await setDoc(doc(db, "portal_estoque", c.id), { nome: c.nome, data: data, itens: itens, res: res, cap_t: c.cap, antec: c.ant, pedidos: c.ped, publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: userEmail });
     n++;
   }
   return n;

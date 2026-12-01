@@ -66,6 +66,12 @@ input,select{font:inherit;color:var(--txt)}
 .page-head h1{font-size:26px;font-weight:700;letter-spacing:.2px}
 .page-head p{color:var(--muted);margin-top:4px;font-size:14px}
 .view{display:none}.view.on{display:block;animation:fade .25s ease}
+.ini-grp{margin:30px 0 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.ini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.ini-card{display:flex;align-items:center;gap:18px;padding:26px 24px;min-height:100px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--txt);font:inherit;font-size:19px;font-weight:700;text-align:left;cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
+.ini-card:hover{border-color:var(--blue);background:var(--card2);transform:translateY(-2px)}
+.ini-card svg{flex:none;width:38px;height:38px;fill:none;stroke:var(--blue);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:700px){.ini-grid{grid-template-columns:repeat(2,1fr);gap:14px}.ini-card{flex-direction:column;align-items:flex-start;gap:12px;padding:18px 16px;min-height:104px;font-size:17px}}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
 /* ---------- KPIs ---------- */
@@ -387,7 +393,8 @@ td.err{color:var(--err);font-weight:700}
       <div><b>ERP Cloud</b><span>Fardos RFID</span></div>
     </div>
     <nav class="nav" id="nav">
-      <button data-v="visao" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/></svg><span><span class="lg-d">Visão geral</span><span class="lg-m">Geral</span></span></button>
+      <button data-v="inicio" class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span><span class="lg-d">Início</span><span class="lg-m">Início</span></span></button>
+      <button data-v="visao"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/></svg><span><span class="lg-d">Visão geral</span><span class="lg-m">Geral</span></span></button>
       <button data-v="estoque"><svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg><span>Estoque</span></button>
       <button data-v="estDia"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span><span class="lg-d">Estoque diário</span><span class="lg-m">Diário</span></span><b class="count hide" id="navEd">0</b></button>
       <button data-v="carregamentos"><svg viewBox="0 0 24 24"><path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4.2l3 3.2V16h-7.2z"/><circle cx="7" cy="17.8" r="1.8"/><circle cx="17.2" cy="17.8" r="1.8"/></svg><span><span class="lg-d">Carregamentos</span><span class="lg-m">Cargas</span></span></button>
@@ -402,6 +409,7 @@ td.err{color:var(--err);font-weight:700}
       <button data-v="certs"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 14l2 2 4-4"/></svg><span><span class="lg-d">Certificados (MTR·NF·CDF)</span><span class="lg-m">CDF</span></span><b class="count hide" id="navCdf">0</b></button>
       <div class="nav-sep">Produção</div><button data-v="prensaV"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v16"/></svg><span><span class="lg-d">Saída da prensa (Veolia)</span><span class="lg-m">Prensa V.</span></span></button>
       <button data-v="pesTeste"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 9V6h8v3M9 14h6"/></svg><span><span class="lg-d">Pesagens (teste)</span><span class="lg-m">Pesagens</span></span></button>
+      <button data-v="pedidos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/></svg><span><span class="lg-d">Pedidos do portal</span><span class="lg-m">Pedidos</span></span><b class="count hide" id="cntPed"></b></button>
       <button data-v="portal"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><span><span class="lg-d">Portal do cliente</span><span class="lg-m">Portal</span></span></button>
     </nav>
     <div class="side-foot">
@@ -415,7 +423,8 @@ td.err{color:var(--err);font-weight:700}
     <div class="topbar-m"><span><span class="dot" id="dotLiveM" style="display:inline-block;margin-right:6px"></span><span id="txtLiveM">conectando…</span></span><button class="btn" id="btnSairM">Sair</button></div>
 
     <!-- ===== VISÃO GERAL ===== -->
-    <section class="view on" id="v-visao">
+    <section class="view on" id="v-inicio"></section>
+    <section class="view" id="v-visao">
       <div class="page-head"><div><h1>Visão geral da operação</h1><p>Estoque em tempo real, produção na Prensa e saídas no Carregamento.</p></div></div>
       <div class="kpis">
         <div class="kpi ok"><div class="l">Fardos em estoque (atual)</div><div class="v" id="kQtd">0</div><div class="s" id="kQtdS">&nbsp;</div></div>
@@ -551,6 +560,7 @@ td.err{color:var(--err);font-weight:700}
     <section class="view" id="v-prensaV"></section>
     <section class="view" id="v-pesTeste"></section>
     <section class="view" id="v-portal"></section>
+    <section class="view" id="v-pedidos"></section>
     <section class="view" id="v-estDia"></section>
     <section class="view" id="v-certs"></section>
     <!-- ===== CONFERÊNCIA ===== -->
@@ -610,7 +620,7 @@ td.err{color:var(--err);font-weight:700}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, collectionGroup, query, orderBy, limit, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -646,7 +656,7 @@ let confIdsAnteriores = new Set();
 let diaConf = "";
 let ultimaConfId;          // id da conferência mais recente já exibida
 let avisoTimer;
-let viewAtual = "visao";
+let viewAtual = "inicio";
 let confTab = "resumo", confMat = "";   // aba e filtro de material da Conferência
 let cargasMovs = [];       // saídas (CARREGAMENTO) para a aba Carregamentos
 let diaCarga = "";
@@ -3164,8 +3174,9 @@ const COL_PCLI = "portal_clientes", COL_PEST = "portal_estoque", COL_PPESO = "po
 const PORTAL_MAT = [["PET cristal","PET Cristal","fardos"],["PET verde","PET Verde","fardos"],["PET azul","PET Azul","fardos"],["PET misto","PET Misto/Cor","fardos"],["PET óleo","PET Óleo","fardos"],
   ["PP natural","PP Natural","fardos"],["PET natural","PET Natural","fardos"],["PEAD natural","PEAD Branco","fardos"],["PEAD colorido","PEAD Cor","fardos"],["PP colorido","PP Cor","fardos"],["Latas","Latas","fardos"],["Flexíveis","Flexíveis","fardos"],
   ["Eletr. bag","Eletrônicos","bags"],["Alum. bag","Bags Alumínio","bags"],["Aero. bag","Bags Aerosol","bags"],["Ferroso","Ferrosos","t"],["Papelão","Papelão","t"],["PEBD cristal","PEBD Cristal","t"],["PEBD cor","PEBD Cor","t"],["PP vol","PP Volumoso","t"],["PEAD vol","PEAD Volumoso","t"]];
-let portalCli = [], portalPub = {}, portalErro = "";
+let portalCli = [], portalPub = {}, portalErro = "", portalPed = [], pedInit = false, pedFiltro = "novo";
 const portalCod = () => { const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(12); crypto.getRandomValues(b); return Array.from(b, x => al[x % al.length]).join(""); };
+const portalCfg = (c, o) => Object.assign({ nome: c.nome, materiais: c.materiais || [], ativo: c.ativo !== false, criado_ms: c.criado_ms || Date.now(), capacidade_t: c.capacidade_t || 18, antec_dias: c.antec_dias == null ? 1 : c.antec_dias, pedidos: c.pedidos !== false }, o || {});
 const portalEspera = () => new Promise(r => setTimeout(r, 900));   // espera a lista de clientes chegar do banco antes de publicar
 const portalFmt = c => String(c || "").replace(/(.{4})(?=.)/g, "$1-");
 const portalLink = () => new URL("cliente.html", location.href).href;
@@ -3184,7 +3195,8 @@ async function portalPublicar(){
   await setDoc(doc(db, COL_PPESO, "atual"), { pm, atualizado_em: serverTimestamp() });   // o app de contagem usa estes pesos para publicar sozinho
   const ativos = portalCli.filter(c => c.ativo !== false); let n = 0;
   for (const c of ativos){
-    await setDoc(doc(db, COL_PEST, c.id), { nome: c.nome, data: ult.data, itens: portalItens(ult.v, pm, c.materiais || []), publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: (auth.currentUser || {}).email || "" });
+    const res = {}; portalPed.forEach(p => { if (p.codigo === c.id || (p.status !== "novo" && p.status !== "aceito")) return; (p.itens || []).forEach(x => { res[x.k] = Math.round(((res[x.k] || 0) + Number(x.q || 0)) * 10) / 10; }); });
+    await setDoc(doc(db, COL_PEST, c.id), { nome: c.nome, data: ult.data, itens: portalItens(ult.v, pm, c.materiais || []), res, cap_t: c.capacidade_t || 18, antec: c.antec_dias == null ? 1 : c.antec_dias, pedidos: c.pedidos !== false, publicado_em: serverTimestamp(), publicado_ms: Date.now(), publicado_por: (auth.currentUser || {}).email || "" });
     n++;
   }
   return { n, data: ult.data };
@@ -3229,11 +3241,11 @@ function renderPortal(){
 async function portalEditar(c){
   const sel = new Set(c ? c.materiais || [] : []);
   const r = await abrirModal({ titulo: c ? "Editar cliente do portal" : "Novo cliente do portal", ok: "Gravar",
-    html: `<label>Nome do cliente</label><input class="input" type="text" data-mf="nome" value="${esc(c ? c.nome : "")}"><div class="txt" style="margin:10px 0 4px">Materiais que ele pode ver:</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px">${PORTAL_MAT.map((m, i) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-mf="m${i}" ${sel.has(m[0]) ? "checked" : ""}> ${esc(m[1])}</label>`).join("")}</div>`,
-    validar: d => !String(d.nome).trim() ? "Informe o nome do cliente." : !PORTAL_MAT.some((m, i) => d["m" + i]) ? "Marque ao menos um material." : "" });
+    html: `<label>Nome do cliente</label><input class="input" type="text" data-mf="nome" value="${esc(c ? c.nome : "")}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><div><label>Capacidade do caminhão (t)</label><input class="input" type="text" inputmode="decimal" data-mf="cap" value="${c ? c.capacidade_t : 18}"></div><div><label>Antecedência mínima (dias)</label><input class="input" type="text" inputmode="numeric" data-mf="ant" value="${c ? c.antec_dias : 1}"></div></div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-mf="ped" ${!c || c.pedidos ? "checked" : ""}> Pode fazer pedidos pelo portal</label><div class="txt" style="margin:10px 0 4px">Materiais que ele pode ver:</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px">${PORTAL_MAT.map((m, i) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-mf="m${i}" ${sel.has(m[0]) ? "checked" : ""}> ${esc(m[1])}</label>`).join("")}</div>`,
+    validar: d => !String(d.nome).trim() ? "Informe o nome do cliente." : !(lerNum(d.cap) > 0) ? "Informe a capacidade do caminhão em toneladas." : isNaN(Number(String(d.ant).trim() || "1")) ? "Antecedência inválida." : !PORTAL_MAT.some((m, i) => d["m" + i]) ? "Marque ao menos um material." : "" });
   if (!r) return;
   const materiais = PORTAL_MAT.filter((m, i) => r["m" + i]).map(m => m[0]), id = c ? c.id : portalCod();
-  await setDoc(doc(db, COL_PCLI, id), { nome: String(r.nome).trim(), materiais, ativo: c ? c.ativo !== false : true, criado_ms: c ? c.criado_ms || Date.now() : Date.now() });
+  await setDoc(doc(db, COL_PCLI, id), { nome: String(r.nome).trim(), materiais, ativo: c ? c.ativo !== false : true, criado_ms: c ? c.criado_ms || Date.now() : Date.now(), capacidade_t: lerNum(r.cap), antec_dias: Math.max(0, Math.round(Number(String(r.ant).trim() || "1"))), pedidos: !!r.ped });
   aviso(c ? "Cliente atualizado ✔" : "Cliente criado ✔ Use “Copiar link e senha” para enviar o acesso.");
   await portalEspera();
   try { await portalPublicar(); } catch (e) { console.warn(e); }
@@ -3242,7 +3254,7 @@ async function portalOnOff(c){
   if (!c) return; const on = c.ativo !== false;
   const r = await abrirModal({ titulo: (on ? "Desativar" : "Ativar") + " acesso", ok: on ? "Desativar" : "Ativar", perigo: on, html: `<div class="txt">${on ? "O cliente <b>" + esc(c.nome) + "</b> deixa de ver o estoque imediatamente." : "O cliente <b>" + esc(c.nome) + "</b> volta a ver o estoque do dia."}</div>` });
   if (!r) return;
-  await setDoc(doc(db, COL_PCLI, c.id), { nome: c.nome, materiais: c.materiais || [], ativo: !on, criado_ms: c.criado_ms || Date.now() });
+  await setDoc(doc(db, COL_PCLI, c.id), portalCfg(c, { ativo: !on }));
   if (on) await deleteDoc(doc(db, COL_PEST, c.id)); else { await portalEspera(); await portalPublicar(); }
   aviso(on ? "Acesso desativado." : "Acesso ativado ✔");
 }
@@ -3251,7 +3263,7 @@ async function portalNovaSenha(c){
   const r = await abrirModal({ titulo: "Gerar nova senha", ok: "Gerar nova senha", perigo: true, html: `<div class="txt">A senha atual de <b>${esc(c.nome)}</b> deixa de funcionar. Depois, use “Copiar link e senha” e envie a nova.</div>` });
   if (!r) return;
   const novo = portalCod();
-  await setDoc(doc(db, COL_PCLI, novo), { nome: c.nome, materiais: c.materiais || [], ativo: c.ativo !== false, criado_ms: c.criado_ms || Date.now() });
+  await setDoc(doc(db, COL_PCLI, novo), portalCfg(c));
   await deleteDoc(doc(db, COL_PCLI, c.id)); await deleteDoc(doc(db, COL_PEST, c.id));
   aviso("Nova senha gerada ✔");
   await portalEspera();
@@ -3263,6 +3275,65 @@ async function portalExcluir(c){
   if (!r) return;
   await deleteDoc(doc(db, COL_PCLI, c.id)); await deleteDoc(doc(db, COL_PEST, c.id)); aviso("Cliente excluído.");
 }
+/* ---------- Pedidos do portal: o que os clientes pedem em cliente.html. Aceitar reserva o estoque para os outros clientes ---------- */
+const PED_ROT = { novo: ["b-warn", "novo"], aceito: ["b-ok", "aceito"], recusado: ["b-err", "recusado"], cancelado: ["", "cancelado pelo cliente"], coletado: ["b-blue", "coletado"] };
+const pedRef = p => doc(db, COL_PEST, p.codigo, "pedidos", p.id);
+const pedItens = p => (p.itens || []).map(x => (x.r || x.k) + " " + (x.u === "t" ? fmt1.format(x.q) + " t" : fmtNum(x.q))).join(" · ");
+function montarViewPedidos(){
+  const sec = $("v-pedidos");
+  sec.innerHTML = `<div class="page-head"><div><h1>Pedidos do portal</h1><p>Pedidos de coleta feitos pelos clientes. Ao aceitar, o estoque pedido fica reservado e deixa de aparecer como disponível para os outros clientes.</p></div></div>
+    <div class="kpis k4" id="pdKpis"></div>
+    <div class="toolbar"><select class="input" id="pdFiltro" style="max-width:240px"><option value="novo">Novos (aguardando)</option><option value="aceito">Aceitos (agenda de coletas)</option><option value="todos">Todos</option></select><span class="muted" id="pdInfo"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>Coleta</th><th>Cliente</th><th>Materiais</th><th class="num">Peso (t)</th><th>Situação</th><th>Caminhão</th><th></th></tr></thead><tbody id="pdLista"></tbody></table></div>`;
+  $("pdFiltro").addEventListener("change", e => { pedFiltro = e.target.value; renderPedidos(); });
+  sec.addEventListener("click", e => {
+    const b = e.target.closest("[data-pd]"); if (!b) return; const p = portalPed.find(x => x.id === b.dataset.id); if (p) run(() => pedAcao(b.dataset.pd, p));
+  });
+}
+async function pedAcao(k, p){
+  const dt = p.data_confirmada || p.data_coleta;
+  if (k === "aceitar" || k === "data"){
+    const r = await abrirModal({ titulo: k === "aceitar" ? "Aceitar pedido de " + p.cliente : "Alterar a data da coleta", ok: k === "aceitar" ? "Aceitar" : "Gravar",
+      html: `<div class="txt">${esc(pedItens(p))} · ${fmt1.format(p.peso_kg / 1000)} t</div><label>Data da coleta</label><input class="input" type="date" data-mf="data" value="${esc(dt)}"><label>Mensagem para o cliente (opcional)</label><input class="input" type="text" data-mf="msg" value="${esc(p.resposta || "")}">`,
+      validar: d => !d.data ? "Informe a data." : "" });
+    if (!r) return;
+    await updateDoc(pedRef(p), { status: "aceito", data_confirmada: r.data, resposta: String(r.msg || "").trim(), atualizado_ms: Date.now() });
+    aviso(k === "aceitar" ? "Pedido aceito ✔" : "Data alterada ✔");
+  } else if (k === "recusar"){
+    const r = await abrirModal({ titulo: "Recusar pedido de " + p.cliente, ok: "Recusar", perigo: true, html: `<label>Motivo (o cliente vê esta mensagem)</label><input class="input" type="text" data-mf="msg" value="">`, validar: d => !String(d.msg).trim() ? "Escreva o motivo." : "" });
+    if (!r) return;
+    await updateDoc(pedRef(p), { status: "recusado", resposta: String(r.msg).trim(), atualizado_ms: Date.now() }); aviso("Pedido recusado.");
+  } else if (k === "coletado"){
+    const r = await abrirModal({ titulo: "Marcar como coletado", ok: "Marcar coletado", html: `<div class="txt">O pedido de <b>${esc(p.cliente)}</b> foi coletado. A reserva de estoque é liberada; o estoque baixa na próxima contagem.</div>` });
+    if (!r) return;
+    await updateDoc(pedRef(p), { status: "coletado", atualizado_ms: Date.now() }); aviso("Marcado como coletado ✔");
+  } else if (k === "excluir"){
+    const r = await abrirModal({ titulo: "Excluir pedido", ok: "Excluir", perigo: true, html: `<div class="txt">Excluir o pedido de <b>${esc(p.cliente)}</b>? Não dá para desfazer.</div>` });
+    if (!r) return;
+    await deleteDoc(pedRef(p)); aviso("Pedido excluído.");
+  }
+  await portalEspera(); try { await portalPublicar(); } catch (e) { console.warn(e); }
+}
+function renderPedidos(){
+  const tb = $("pdLista"); if (!tb) return;
+  const novos = portalPed.filter(p => p.status === "novo"), aceitos = portalPed.filter(p => p.status === "aceito");
+  const nb = $("cntPed"); if (nb){ nb.textContent = novos.length; nb.classList.toggle("hide", !novos.length); }
+  const hj = diaKey(new Date()), dtP = p => p.data_confirmada || p.data_coleta, prox = aceitos.filter(p => dtP(p) >= hj).sort((a, b) => dtP(a) < dtP(b) ? -1 : 1)[0];
+  $("pdKpis").innerHTML = kpi("warn", "Novos pedidos", fmtNum(novos.length), novos.length ? fmt1.format(novos.reduce((t, p) => t + p.peso_kg, 0) / 1000) + " t aguardando" : "nenhum aguardando") +
+    kpi("ok", "Coletas aceitas", fmtNum(aceitos.length), fmt1.format(aceitos.reduce((t, p) => t + p.peso_kg, 0) / 1000) + " t reservadas") +
+    kpi("vio", "Próxima coleta", prox ? fmtDiaKey(dtP(prox)) : "—", prox ? esc(prox.cliente) : "") + kpi("", "Pedidos no total", fmtNum(portalPed.length), "");
+  const L = portalPed.filter(p => pedFiltro === "todos" || p.status === pedFiltro).sort((a, b) => pedFiltro === "aceito" ? (dtP(a) < dtP(b) ? -1 : 1) : (b.criado_ms - a.criado_ms));
+  $("pdInfo").textContent = L.length + " pedido(s)";
+  tb.innerHTML = L.map(p => {
+    const st = PED_ROT[p.status] || ["", p.status], dc = p.data_confirmada && p.data_confirmada !== p.data_coleta, ac = [];
+    if (p.status === "novo") ac.push(["aceitar", "Aceitar", "pri"], ["recusar", "Recusar", "danger"], ["data", "Alterar data", ""]);
+    if (p.status === "aceito") ac.push(["data", "Alterar data", ""], ["coletado", "Marcar coletado", "pri"], ["recusar", "Cancelar", "danger"]);
+    ac.push(["excluir", "Excluir", "danger"]);
+    const cam = [p.placa, p.motorista].filter(Boolean).join(" · ");
+    return `<tr><td>${fmtDiaKey(dtP(p))}${dc ? `<div class="muted" style="font-size:12px">pediu ${fmtDiaKey(p.data_coleta)}</div>` : ""}</td><td><b>${esc(p.cliente)}</b><div class="muted" style="font-size:12px">recebido ${new Date(p.criado_ms).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div></td><td>${esc(pedItens(p))}${p.obs ? `<div class="muted" style="font-size:12px">obs: ${esc(p.obs)}</div>` : ""}</td><td class="num"><b>${fmt1.format(p.peso_kg / 1000)}</b></td><td><span class="badge ${st[0]}">${esc(st[1])}</span>${p.resposta ? `<div class="muted" style="font-size:12px">${esc(p.resposta)}</div>` : ""}</td><td>${esc(cam) || "—"}</td><td style="white-space:nowrap">${ac.map(a => `<button class="btn sm ${a[2]}" data-pd="${a[0]}" data-id="${p.id}">${a[1]}</button>`).join(" ")}</td></tr>`;
+  }).join("") || vazio(7, pedFiltro === "novo" ? "Nenhum pedido novo." : "Nenhum pedido.");
+}
+
 function montarViewPrensaV(){
   const sec = $("v-prensaV");
   sec.innerHTML = `<div class="page-head"><div><h1>Saída da prensa (Veolia)</h1><p>Contagem oficial da planilha da Veolia (aba SAIDA_DA_PRENSA). Enquanto o RFID está sendo implantado, estes são os números de produção. Estourados são fardos que voltaram para a prensa e podem ser de outros dias, por isso não são descontados dia a dia, só no total do período.</p></div></div>
@@ -3325,7 +3396,7 @@ function renderPV(){
   }).join("") || vazio(5, "Nenhum dado neste período.");
 }
 
-montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewPortal(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarMenuMovel();
+montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewPortal(); montarViewPedidos(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarViewInicio(); montarMenuMovel();
 // campos de busca: ficam somente-leitura até o foco, para o navegador não preencher o e-mail do login
 document.addEventListener("focusin", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined) el.removeAttribute("readonly"); });
 document.addEventListener("focusout", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined && !el.value) el.setAttribute("readonly", ""); });
@@ -3345,7 +3416,7 @@ function irPara(v){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.querySelectorAll("#mbar button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.querySelectorAll("#msBody .ms-btn").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  const mm = $("mMenuBtn"); if (mm) mm.classList.toggle("on", !["visao", "estDia", "carregamentos", "expNotas"].includes(v));
+  const mm = $("mMenuBtn"); if (mm) mm.classList.toggle("on", !["inicio", "estDia", "carregamentos", "expNotas"].includes(v));
   window.scrollTo({ top: 0 });
   if (v === "visao") requestAnimationFrame(desenharGraficos);
 }
@@ -3427,10 +3498,10 @@ document.addEventListener("click", e => { const el = e.target; if (el && el.tagN
 function reorganizarMenu(){
   const nav = $("nav"); if (!nav) return;
   const MENU_GRUPOS = [
-    [null, ["visao"]],
+    [null, ["inicio", "visao"]],
     ["Estoque", ["estoque", "estDia", "conferencia"]],
     ["Produção", ["prensa", "prensaV", "pesTeste"]],
-    ["Expedição", ["carregamentos", "expPatio", "expCarga"]],
+    ["Expedição", ["pedidos", "carregamentos", "expPatio", "expCarga"]],
     ["Notas e documentos", ["expNotas", "expFat", "certs"]],
     ["Cadastros", ["expMateriais", "expPrecos", "portal"]],
     ["Controle", ["log", "historico"]]
@@ -3456,10 +3527,24 @@ function menuAbreGrupo(v){
   const b = document.querySelector('#nav button[data-v="' + v + '"]'); if (!b || !b.classList.contains("grp-off")) return;
   const sep = document.querySelector('#nav .nav-sep[data-grp="' + b.dataset.grp + '"]'); if (sep) sep.click();
 }
+function montarViewInicio(){
+  const sec = $("v-inicio"), nav = $("nav"); if (!sec || !nav) return;
+  let h = `<div class="page-head"><div><h1>Início</h1><p>Escolha o que você quer abrir.</p></div></div>`, aberto = false;
+  const fecha = () => { if (aberto) h += "</div>"; aberto = false; };
+  const abre = t => { fecha(); h += `<div class="ini-grp">${esc(t)}</div><div class="ini-grid">`; aberto = true; };
+  abre("Principal");
+  Array.from(nav.children).forEach(n => {
+    if (n.classList.contains("nav-sep")){ abre(n.textContent.trim()); return; }
+    const v = n.dataset && n.dataset.v; if (!v || v === "inicio") return;
+    h += `<button class="ini-card" data-go="${v}">${(n.querySelector("svg") || {}).outerHTML || ""}<span>${esc(((n.querySelector(".lg-d") || n).textContent || "").trim())}</span></button>`;
+  });
+  fecha(); sec.innerHTML = h;
+  sec.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) irPara(b.dataset.go); });
+}
 function montarMenuMovel(){
   const bar = $("mbar"), body = $("msBody"); if (!bar || !body) return;
   const ico = v => { const n = document.querySelector('#nav button[data-v="' + v + '"]'); return n ? { svg: (n.querySelector("svg") || {}).outerHTML || "", rot: ((n.querySelector(".lg-m") || {}).textContent || n.textContent).trim() } : null; };
-  bar.innerHTML = ["visao", "estDia", "carregamentos", "expNotas"].map(v => { const i = ico(v); return i ? `<button data-v="${v}">${i.svg}<span>${esc(i.rot)}</span></button>` : ""; }).join("") +
+  bar.innerHTML = ["inicio", "estDia", "carregamentos", "expNotas"].map(v => { const i = ico(v); return i ? `<button data-v="${v}">${i.svg}<span>${esc(i.rot)}</span></button>` : ""; }).join("") +
     `<button id="mMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>`;
   let h = `<div class="ms-sep" style="margin-top:4px">Principal</div><div class="ms-grid">`;
   document.querySelectorAll("#nav > *").forEach(n => {
@@ -3615,13 +3700,18 @@ function iniciarListeners(){
 
   unsubs.push(onSnapshot(collection(db, COL_PCLI), snap => {
     portalCli = []; portalErro = "";
-    snap.forEach(dc => { const d = dc.data(); portalCli.push({ id: dc.id, nome: d.nome || "", materiais: d.materiais || [], ativo: d.ativo !== false, criado_ms: d.criado_ms || 0 }); });
+    snap.forEach(dc => { const d = dc.data(); portalCli.push({ id: dc.id, nome: d.nome || "", materiais: d.materiais || [], ativo: d.ativo !== false, criado_ms: d.criado_ms || 0, capacidade_t: Number(d.capacidade_t) || 18, antec_dias: d.antec_dias == null ? 1 : Number(d.antec_dias), pedidos: d.pedidos !== false }); });
     portalCli.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")); renderPortal();
   }, err => { console.error("Erro " + COL_PCLI + ":", err); portalErro = err && err.message ? err.message : String(err); renderPortal(); }));
   if (ehAdmin) unsubs.push(onSnapshot(collection(db, COL_PEST), snap => {
     portalPub = {}; snap.forEach(dc => { const d = dc.data(); portalPub[dc.id] = { data: d.data || "", ms: d.publicado_ms || 0 }; }); renderPortal();
   }, err => console.warn("Erro " + COL_PEST + ":", err)));
 
+  if (ehAdmin){ pedInit = false; unsubs.push(onSnapshot(collectionGroup(db, "pedidos"), snap => {
+    portalPed = []; snap.forEach(dc => { const d = dc.data(); portalPed.push({ id: dc.id, codigo: dc.ref.parent.parent.id, cliente: d.cliente || "", data_coleta: d.data_coleta || "", data_confirmada: d.data_confirmada || "", itens: d.itens || [], peso_kg: Number(d.peso_kg) || 0, placa: d.placa || "", motorista: d.motorista || "", obs: d.obs || "", status: d.status || "novo", resposta: d.resposta || "", criado_ms: d.criado_ms || 0 }); });
+    if (pedInit) snap.docChanges().forEach(ch => { if (ch.type === "added" && (ch.doc.data().status || "novo") === "novo") aviso("Novo pedido do portal: " + (ch.doc.data().cliente || "cliente")); });
+    pedInit = true; renderPedidos();
+  }, err => console.warn("Erro pedidos:", err))); }
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocs = []; pesErro = "";
     snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "" }); });
@@ -3689,7 +3779,7 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; portalCli = []; portalPub = {}; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
