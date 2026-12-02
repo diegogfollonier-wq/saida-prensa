@@ -152,6 +152,26 @@
     .btn-neutro { background: #475569; color: #fff; }
     .btn-acao:disabled { opacity: 0.5; cursor: not-allowed; }
   </style>
+  <script>
+    /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
+       Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
+    var VERSAO_PAGINA="2026-12-02-c";
+    (function () {
+      try {
+        var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
+        fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.text(); })
+          .then(function (t) {
+            var m = t.match(/VERSAO_PAGINA="([^"]+)"/);
+            if (!m || m[1] === VERSAO_PAGINA) { sessionStorage.removeItem("recargaVersao"); return; }
+            if (tent >= 2) return;                      // trava contra laço de recarga
+            sessionStorage.setItem("recargaVersao", String(tent + 1));
+            location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
+          })
+          .catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <script>

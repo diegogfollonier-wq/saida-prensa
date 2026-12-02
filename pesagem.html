@@ -82,6 +82,26 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .mod .c p{margin:4px 0 16px;font-size:26px;font-weight:800;text-align:center;line-height:1.2}
 #toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:20;background:var(--err);color:#2a0606;font-weight:800;font-size:20px;border-radius:14px;padding:14px;text-align:center}
 </style>
+<script>
+/* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o celular deixa de ficar preso no cache).
+   Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
+var VERSAO_PAGINA="2026-12-02-c";
+(function () {
+  try {
+    var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
+    fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var m = t.match(/VERSAO_PAGINA="([^"]+)"/);
+        if (!m || m[1] === VERSAO_PAGINA) { sessionStorage.removeItem("recargaVersao"); return; }
+        if (tent >= 2) return;
+        sessionStorage.setItem("recargaVersao", String(tent + 1));
+        location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 
