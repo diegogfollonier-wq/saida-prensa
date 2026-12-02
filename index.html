@@ -1545,6 +1545,33 @@
     const PESO_MAX_KG = 999;
     let pesoDigitos = "";
 
+    // ===== PESO DA BALANÇA (ponte no computador da prensa -> nuvem -> coletor) =====
+    let bal = null, travaBalCol = false, origemBal = false, eventoBal = "";
+    function balOk() { return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
+    function htmlBalanca() {
+      if (!balOk()) return '<div class="peso-status" style="color:#94a3b8;">Balança sem sinal: digite o peso</div>';
+      if (travaBalCol) return '<button class="btn-acao btn-neutro" style="padding:8px; font-size:0.95rem;" disabled>⚖ TIRE O FARDO ANTERIOR DA BALANÇA</button>';
+      const pronto = bal.est && Math.round(bal.kg) >= PESO_MIN_KG && Math.round(bal.kg) <= PESO_MAX_KG;
+      return `<button class="btn-acao btn-confirmar" style="padding:8px; font-size:1rem;" onclick="usarPesoBalanca()" ${pronto ? "" : "disabled"}>⚖ USAR BALANÇA · ${Math.round(bal.kg)} kg${bal.est ? "" : " (aguarde)"}</button>`;
+    }
+    function atualizarBlocoBalanca() { const el = document.getElementById("blocoBalanca"); if (el) el.innerHTML = htmlBalanca(); }
+    try {
+      onSnapshot(doc(db, "teste_balanca", "atual"), snap => {
+        const d = snap.data(); if (!d) return;
+        bal = { kg: Number(d.kg), est: d.estavel === true, evento: d.evento || "", t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() };
+        if (bal.kg < 20) travaBalCol = false;   // balança vazia: libera o próximo fardo
+        atualizarBlocoBalanca();
+      }, () => {});
+    } catch (e) {}
+    setInterval(atualizarBlocoBalanca, 1000);
+    window.usarPesoBalanca = function() {
+      if (!balOk() || !bal.est || travaBalCol) return;
+      const v = Math.round(bal.kg);
+      if (!(v >= PESO_MIN_KG && v <= PESO_MAX_KG) || fardosValidados.length === 0) return;
+      origemBal = true; eventoBal = bal.evento || ""; pesoDigitos = String(v);
+      window.confirmarPesoDigitado();
+    };
+
     function atualizarEstadoPeso(texto, cor) {
       const el = document.getElementById("pesoStatus");
       if (el) { el.textContent = texto || ""; el.style.color = cor || "#94a3b8"; }
@@ -1563,6 +1590,7 @@
       area.innerHTML = `
         <div class="peso-tela">
           ${cabecalhoFardoPrensa()}
+          <div id="blocoBalanca">${htmlBalanca()}</div>
           <div class="peso-display">${pesoDigitos === "" ? '<span style="color:#475569;">---</span>' : pesoDigitos}<small> kg</small></div>
           <div class="teclado">
             ${teclas}
@@ -1599,6 +1627,9 @@
       const v = Number(pesoDigitos);
       if (!(v >= PESO_MIN_KG && v <= PESO_MAX_KG) || fardosValidados.length === 0) return;
       fardosValidados[0].peso_kg = v;
+      fardosValidados[0].peso_origem = origemBal ? "BALANCA" : "TECLADO";
+      fardosValidados[0].evento_balanca = origemBal ? eventoBal : "";
+      origemBal = false;
       document.body.classList.add("modo-peso");
       const area = document.getElementById("areaConteudo");
       area.innerHTML = `
@@ -1640,7 +1671,8 @@
           operacao: "PRENSA",
           material: item.material,
           peso_kg: item.peso_kg,
-          peso_origem: "TECLADO",
+          peso_origem: item.peso_origem || "TECLADO",
+          evento_balanca: item.evento_balanca || "",
           dispositivo: "Bluebird-EF401",
           criado_em: serverTimestamp()
         });
@@ -1653,6 +1685,7 @@
           item.peso_kg
         );
 
+        if (item.peso_origem === "BALANCA") travaBalCol = true;
         const voltarConsulta = voltarParaConsulta;
         document.getElementById("areaConteudo").innerHTML = `
           <div class="alerta-ok">

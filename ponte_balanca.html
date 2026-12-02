@@ -32,6 +32,8 @@ const REF = doc(db, "teste_balanca", "atual");
 const $ = i => document.getElementById(i);
 let port = null, reader = null, lendo = false, buf = new Uint8Array(0), tmr = null;
 let atual = null, ultRecebido = 0, ultEnvio = 0, ultEnviado = null, seq = 0;
+const MIN_LOG = 20;                     // abaixo disso a balança é considerada vazia (mínimo da balança)
+let armado = null, ultKg = null, evento = "";   // armado: vazia e pronta para registrar o próximo peso
 
 /* linha da balança: "ST,GS,+   97 kg" (ST = estável, US = instável) */
 function acha(s){
@@ -41,18 +43,32 @@ function acha(s){
   return { kg: n, est: est };
 }
 async function envia(r){
-  ultEnvio = Date.now(); ultEnviado = r.kg + "|" + r.est;
+  ultEnvio = Date.now(); ultEnviado = r.kg + "|" + r.est + "|" + evento;
   try {
-    await setDoc(REF, { kg: r.kg, estavel: r.est === true, n: ++seq, t: serverTimestamp(), ms: Date.now(), unidade: "kg" });
+    await setDoc(REF, { kg: r.kg, estavel: r.est === true, evento: evento, n: ++seq, t: serverTimestamp(), ms: Date.now(), unidade: "kg" });
     $("nuvem").className = "s ok"; $("nuvem").textContent = "Nuvem: enviado às " + new Date().toLocaleTimeString("pt-BR");
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Nuvem: ERRO ao enviar (" + (e.code || e.message) + ")"; }
+}
+/* registra cada peso estável (>= mínimo) no histórico: dia, hora e kg. Um novo registro só nasce depois que a balança esvaziar ou o peso mudar 5 kg ou mais */
+async function registra(kg){
+  const ms = Date.now(), id = "B" + ms, d = new Date(ms);
+  evento = id; ultKg = kg;
+  try {
+    await setDoc(doc(db, "balanca_eventos", id), { kg: kg, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte" });
+  } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
+}
+async function aoLer(r){
+  if (r.kg < MIN_LOG){ armado = true; ultKg = null; evento = ""; return; }
+  if (armado === null){ armado = false; ultKg = r.kg; return; }      // já havia peso quando a página abriu: não registra de novo
+  if (r.est === true && (armado || (ultKg != null && Math.abs(r.kg - ultKg) >= 5))){ armado = false; await registra(r.kg); ultEnviado = null; }
 }
 function linha(txt){
   const r = acha(txt); if (!r) return;
   atual = r; ultRecebido = Date.now();
+  aoLer(r).then(() => { if ((r.kg + "|" + r.est + "|" + evento) !== ultEnviado) { /* o envio normal abaixo cuida */ } });
   $("peso").innerHTML = r.kg.toLocaleString("pt-BR") + "<small> kg</small>";
   $("est").className = r.est ? "ok" : "warn"; $("est").textContent = r.est === true ? "estável" : r.est === false ? "instável" : "";
-  if ((r.kg + "|" + r.est) !== ultEnviado && Date.now() - ultEnvio > 300) envia(r);
+  if ((r.kg + "|" + r.est + "|" + evento) !== ultEnviado && Date.now() - ultEnvio > 300) envia(r);
 }
 /* pulso a cada 2 s enquanto a balança estiver falando: o celular sabe que a ponte está viva */
 setInterval(() => { if (lendo && atual && Date.now() - ultRecebido < 5000 && Date.now() - ultEnvio > 1800) envia(atual); }, 1000);

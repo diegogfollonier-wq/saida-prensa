@@ -412,6 +412,7 @@ td.err{color:var(--err);font-weight:700}
       <button data-v="certs"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 14l2 2 4-4"/></svg><span><span class="lg-d">Certificados (MTR·NF·CDF)</span><span class="lg-m">CDF</span></span><b class="count hide" id="navCdf">0</b></button>
       <div class="nav-sep">Produção</div><button data-v="prensaV"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 4v16"/></svg><span><span class="lg-d">Saída da prensa (Veolia)</span><span class="lg-m">Prensa V.</span></span></button>
       <button data-v="pesTeste"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="10" rx="2"/><path d="M8 9V6h8v3M9 14h6"/></svg><span><span class="lg-d">Pesagens (teste)</span><span class="lg-m">Pesagens</span></span></button>
+      <button data-v="balanca"><svg viewBox="0 0 24 24"><path d="M12 4v16M6 20h12M5 8h14"/><path d="M5 8l-2.5 6a3 3 0 0 0 5 0zM19 8l-2.5 6a3 3 0 0 0 5 0z"/></svg><span><span class="lg-d">Balança da prensa</span><span class="lg-m">Balança</span></span></button>
       <button data-v="pedidos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/></svg><span><span class="lg-d">Pedidos do portal</span><span class="lg-m">Pedidos</span></span><b class="count hide" id="cntPed"></b></button>
       <button data-v="portal"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><span><span class="lg-d">Portal do cliente</span><span class="lg-m">Portal</span></span></button>
     </nav>
@@ -562,6 +563,7 @@ td.err{color:var(--err);font-weight:700}
     <section class="view" id="v-expPrecos"></section>
     <section class="view" id="v-prensaV"></section>
     <section class="view" id="v-pesTeste"></section>
+    <section class="view" id="v-balanca"></section>
     <section class="view" id="v-portal"></section>
     <section class="view" id="v-pedidos"></section>
     <section class="view" id="v-estDia"></section>
@@ -3154,6 +3156,7 @@ function montarViewPesTeste(){
   });
 }
 function renderPesTeste(){
+  renderBalanca();
   const tb = $("pesLista"); if (!tb) return;
   $("pesErro").innerHTML = pesErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso à coleção "${COL_PES}".</b><div class="txt mono" style="margin-top:6px">${esc(pesErro)}</div><div class="muted" style="margin-top:6px">Acrescente as regras da coleção de teste no Firestore (arquivo regras_firestore.txt) e publique.</div></div>` : "";
   const dias = [...new Set(pesDocs.map(d => d.data).filter(Boolean))].sort().reverse(), hj = diaKey(new Date());
@@ -3170,6 +3173,79 @@ function renderPesTeste(){
   $("pesResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].length - por[a].length).map(m => { const a = por[m], t = a.reduce((x, y) => x + y, 0); return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(a.length)}</td><td class="num">${fmtNum(Math.round(t))}</td><td class="num">${fmtNum(Math.round(t / a.length))}</td><td class="num">${fmtNum(Math.min.apply(null, a))}</td><td class="num">${fmtNum(Math.max.apply(null, a))}</td></tr>`; }).join("") || vazio(6, "Nenhuma pesagem neste período.");
   const rotL = { ocr: ["b-ok", "lida"], corrigido: ["b-warn", "corrigida"], digitado: ["b-err", "digitada"] };
   tb.innerHTML = L.map(d => { const r = rotL[d.leitura] || ["", d.leitura || "—"]; return `<tr><td>${fmtDiaKey(d.data)}</td><td>${esc(d.hora)}</td><td>${badgeMat(pesRot(d.material))}</td><td class="num"><b>${fmt1.format(d.peso)}</b></td><td>${d.thumb ? `<img data-pf="${esc(d.id)}" src="${d.thumb}" alt="visor" style="height:34px;border-radius:6px;cursor:zoom-in;background:#000">` : "—"}</td><td><span class="badge ${r[0]}">${r[1]}</span>${d.leitura === "corrigido" && d.lido != null ? ` <span class="muted">(leu ${fmt1.format(d.lido)})</span>` : ""}</td></tr>`; }).join("") || vazio(6, "Nenhuma pesagem neste período.");
+}
+
+/* ---------- Balança da prensa: todo peso estável lido pela ponte + o que o operador gravou; aprovação (por enquanto só marca, não mexe no estoque) ---------- */
+const COL_BEV = "balanca_eventos", COL_APR = "pesagens_aprovadas";
+let balEv = [], balApr = {}, balErro = "", balDia = "", balSt = "";
+const BAL_ST = { pesou: ["", "só pesou"], pend: ["b-warn", "gravado · pendente"], aprov: ["b-ok", "aprovado"] };
+function balLinhas(){
+  const porEv = {}; pesDocs.forEach(p => { if (p.evento) porEv[p.evento] = p; });
+  const linhas = [], usados = new Set();
+  balEv.forEach(e => { const p = porEv[e.id]; if (p) usados.add(p.id); linhas.push({ k: e.id, data: e.data, hora: e.hora, ms: e.ms, kg: e.kg, p }); });
+  pesDocs.forEach(p => { if (usados.has(p.id) || p.leitura !== "balanca") return; linhas.push({ k: p.id, data: p.data, hora: p.hora, ms: p.ms, kg: p.peso, p }); });
+  linhas.forEach(l => { l.st = !l.p ? "pesou" : (balApr[l.p.id] ? "aprov" : "pend"); });
+  return linhas.sort((a, b) => b.ms - a.ms);
+}
+function montarViewBalanca(){
+  const sec = $("v-balanca");
+  sec.innerHTML = `<div class="page-head"><div><h1>Balança da prensa</h1><p>Todo peso que ficou estável na balança (dia e hora), e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; por enquanto isso ainda não altera o estoque.</p></div></div>
+    <div id="balErro"></div>
+    <div class="toolbar"><select class="input" id="balDiaSel" style="max-width:200px"></select>
+      <select class="input" id="balStSel" style="max-width:220px"><option value="">Todas as situações</option><option value="pesou">Só pesou</option><option value="pend">Gravado · pendente</option><option value="aprov">Aprovado</option></select>
+      <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button><span class="muted" id="balInfo"></span></div>
+    <div class="kpis k4" id="balKpis"></div>
+    <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
+    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div>
+    <h3 style="margin:18px 0 6px">Pesos estáveis</h3>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div>`;
+  $("balDiaSel").addEventListener("change", e => { balDia = e.target.value; renderBalanca(); });
+  $("balStSel").addEventListener("change", e => { balSt = e.target.value; renderBalanca(); });
+  sec.addEventListener("click", e => {
+    const b = e.target.closest("button[data-bal]"); if (!b) return; const a = b.dataset.bal;
+    if (a === "apr") run(() => balAprovar([b.dataset.id]));
+    else if (a === "des") run(() => balDesfazer(b.dataset.id));
+    else if (a === "todos") run(() => balAprovar(balLinhas().filter(l => l.st === "pend" && (balDia === "__t" || l.data === balDia)).map(l => l.p.id)));
+  });
+}
+function renderBalanca(){
+  const tb = $("balLista"); if (!tb) return;
+  $("balErro").innerHTML = balErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso a "${COL_BEV}" ou "${COL_APR}".</b><div class="txt mono" style="margin-top:6px">${esc(balErro)}</div><div class="muted" style="margin-top:6px">Acrescente as regras novas no Firestore (arquivo regras_firestore.txt) e publique.</div></div>` : "";
+  const todas = balLinhas(), hj = diaKey(new Date());
+  const dias = [...new Set(todas.map(l => l.data).filter(Boolean))].sort().reverse();
+  if (balDia !== "__t" && !dias.includes(balDia)) balDia = dias.includes(hj) ? hj : (dias[0] || "__t");
+  const sel = $("balDiaSel"), opt = ["<option value=\"__t\">Todos os dias</option>"].concat(dias.map(d => `<option value="${d}">${fmtDiaKey(d)}${d === hj ? " (hoje)" : ""}</option>`)).join("");
+  if (sel.dataset.o !== opt){ sel.innerHTML = opt; sel.dataset.o = opt; }
+  sel.value = balDia; $("balStSel").value = balSt;
+  const D = todas.filter(l => balDia === "__t" || l.data === balDia), L = D.filter(l => !balSt || l.st === balSt);
+  const soma = a => a.reduce((t, l) => t + l.kg, 0), G = D.filter(l => l.p), P = D.filter(l => l.st === "pend"), A = D.filter(l => l.st === "aprov");
+  $("balInfo").textContent = todas.length ? fmtNum(todas.length) + " peso(s) estável(is) registrado(s)" : "Nenhum peso registrado ainda.";
+  $("balTodos").textContent = "Aprovar pendentes (" + fmtNum(P.length) + ")"; $("balTodos").disabled = !P.length;
+  $("balKpis").innerHTML = kpi("blue", "Pesos estáveis", fmtNum(D.length), fmtNum(Math.round(soma(D))) + " kg") +
+    kpi("ok", "Gravados com material", fmtNum(G.length), fmtNum(Math.round(soma(G))) + " kg") +
+    kpi("vio", "Pendentes de aprovação", fmtNum(P.length), fmtNum(Math.round(soma(P))) + " kg") +
+    kpi("", "Aprovados", fmtNum(A.length), fmtNum(Math.round(soma(A))) + " kg");
+  const por = {}; G.forEach(l => { const o = (por[l.p.material] ||= { n: 0, kg: 0, ap: 0, pe: 0 }); o.n++; o.kg += l.kg; if (l.st === "aprov") o.ap += l.kg; else o.pe += l.kg; });
+  $("balResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].n - por[a].n).map(m => { const o = por[m]; return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(o.n)}</td><td class="num">${fmtNum(Math.round(o.kg))}</td><td class="num">${fmtNum(Math.round(o.ap))}</td><td class="num">${fmtNum(Math.round(o.pe))}</td></tr>`; }).join("") || vazio(5, "Nenhum fardo gravado neste período.");
+  tb.innerHTML = L.map(l => {
+    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p.id)}">Desfazer</button>` : "";
+    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b></td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}</td></tr>`;
+  }).join("") || vazio(6, "Nenhum peso neste período.");
+}
+async function balAprovar(ids){
+  const P = {}; pesDocs.forEach(p => { P[p.id] = p; });
+  ids = ids.filter(i => P[i]); if (!ids.length){ aviso("Nada pendente para aprovar."); return; }
+  const kg = ids.reduce((t, i) => t + P[i].peso, 0);
+  const r = await abrirModal({ titulo: "Aprovar pesagens", html: `<p>Aprovar <b>${fmtNum(ids.length)}</b> fardo(s), <b>${fmtNum(Math.round(kg))} kg</b>?</p><p class="muted">Por enquanto a aprovação só marca como conferido. Ainda não altera o estoque.</p>`, ok: "Aprovar" });
+  if (!r) return;
+  const por = (auth.currentUser || {}).email || "";
+  await gravarLote(ids, (b, i) => { const p = P[i]; b.set(doc(db, COL_APR, i), { pesagem_id: i, evento: p.evento || "", material: p.material, peso_kg: p.peso, data: p.data, hora: p.hora, aprovado_ms: Date.now(), aprovado_por: por }); });
+  aviso("Aprovado ✔");
+}
+async function balDesfazer(id){
+  const r = await abrirModal({ titulo: "Desfazer aprovação", html: "<p>Voltar este fardo para pendente?</p>", ok: "Desfazer" });
+  if (!r) return;
+  await deleteDoc(doc(db, COL_APR, id)); aviso("Aprovação desfeita.");
 }
 
 /* ---------- Portal do cliente: cada cliente entra em cliente.html com uma senha única e vê só o estoque do dia dos materiais dele ---------- */
@@ -3400,7 +3476,7 @@ function renderPV(){
   }).join("") || vazio(5, "Nenhum dado neste período.");
 }
 
-montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewPortal(); montarViewPedidos(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarViewInicio(); montarMenuMovel();
+montarViewsExp(); montarViewPrecos(); montarViewMateriais(); montarViewPrensaV(); montarViewPesTeste(); montarViewBalanca(); montarViewPortal(); montarViewPedidos(); montarViewCerts(); montarViewEstDia(); reorganizarMenu(); montarViewInicio(); montarMenuMovel();
 // campos de busca: ficam somente-leitura até o foco, para o navegador não preencher o e-mail do login
 document.addEventListener("focusin", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined) el.removeAttribute("readonly"); });
 document.addEventListener("focusout", e => { const el = e.target; if (el && el.dataset && el.dataset.ro !== undefined && !el.value) el.setAttribute("readonly", ""); });
@@ -3504,7 +3580,7 @@ function reorganizarMenu(){
   const MENU_GRUPOS = [
     [null, ["inicio", "visao"]],
     ["Estoque", ["estoque", "estDia", "conferencia"]],
-    ["Produção", ["prensa", "prensaV", "pesTeste"]],
+    ["Produção", ["prensa", "prensaV", "balanca", "pesTeste"]],
     ["Expedição", ["pedidos", "carregamentos", "expPatio", "expCarga"]],
     ["Notas e documentos", ["expNotas", "expFat", "certs"]],
     ["Cadastros", ["expMateriais", "expPrecos", "portal"]],
@@ -3719,9 +3795,17 @@ function iniciarListeners(){
   }, err => console.warn("Erro pedidos:", err))); }
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocs = []; pesErro = "";
-    snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "" }); });
+    snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "" }); });
     renderPesTeste();
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
+  unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
+    balEv = []; balErro = "";
+    snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0 }); });
+    renderBalanca();
+  }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
+  unsubs.push(onSnapshot(collection(db, COL_APR), snap => {
+    balApr = {}; snap.forEach(dc => { balApr[dc.id] = dc.data(); }); renderBalanca();
+  }, err => { console.error("Erro " + COL_APR + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
 
   unsubs.push(onSnapshot(collection(db, COL_PV), snap => {
     pvDocs = []; pvErro = "";
@@ -3784,7 +3868,7 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
