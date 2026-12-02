@@ -1546,30 +1546,44 @@
     let pesoDigitos = "";
 
     // ===== PESO DA BALANÇA (ponte no computador da prensa -> nuvem -> coletor) =====
-    let bal = null, travaBalCol = false, origemBal = false, eventoBal = "";
+    // Sem teclado: o peso vem só da balança e o botão GRAVAR só libera com o peso estável.
+    const BAL_MIN_KG = 20;   // abaixo disso a balança é considerada vazia
+    let bal = null, travaBalCol = false, gravandoBal = false;
     function balOk() { return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
-    function htmlBalanca() {
-      if (!balOk()) return '<div class="peso-status" style="color:#94a3b8;">Balança sem sinal: digite o peso</div>';
-      if (travaBalCol) return '<button class="btn-acao btn-neutro" style="padding:8px; font-size:0.95rem;" disabled>⚖ TIRE O FARDO ANTERIOR DA BALANÇA</button>';
-      const pronto = bal.est && Math.round(bal.kg) >= PESO_MIN_KG && Math.round(bal.kg) <= PESO_MAX_KG;
-      return `<button class="btn-acao btn-confirmar" style="padding:8px; font-size:1rem;" onclick="usarPesoBalanca()" ${pronto ? "" : "disabled"}>⚖ USAR BALANÇA · ${Math.round(bal.kg)} kg${bal.est ? "" : " (aguarde)"}</button>`;
+    function estadoBalanca() {
+      if (!balOk()) return { kg: null, msg: "SEM SINAL DA BALANÇA", cor: "#f87171", pronto: false };
+      const v = Math.round(bal.kg);
+      if (travaBalCol) return { kg: v, msg: "TIRE O FARDO ANTERIOR", cor: "#fb923c", pronto: false };
+      if (v < BAL_MIN_KG) return { kg: v, msg: "COLOQUE O FARDO NA BALANÇA", cor: "#facc15", pronto: false };
+      if (v > PESO_MAX_KG) return { kg: v, msg: "PESO ACIMA DO LIMITE", cor: "#f87171", pronto: false };
+      if (!bal.est) return { kg: v, msg: "AGUARDE ESTABILIZAR…", cor: "#facc15", pronto: false };
+      return { kg: v, msg: "✔ ESTÁVEL · PODE GRAVAR", cor: "#4ade80", pronto: true };
     }
-    function atualizarBlocoBalanca() { const el = document.getElementById("blocoBalanca"); if (el) el.innerHTML = htmlBalanca(); }
+    function htmlBalanca() {
+      const e = estadoBalanca();
+      return `<div class="peso-grande" style="color:${e.kg == null ? "#475569" : "#facc15"}; font-size:26vw; line-height:1;">${e.kg == null ? "---" : e.kg}<small style="font-size:9vw;">kg</small></div>
+        <div style="text-align:center; font-weight:900; font-size:1.25rem; line-height:1.2; color:${e.cor}; padding:6px 4px;">${e.msg}</div>`;
+    }
+    function atualizarBlocoBalanca() {
+      const el = document.getElementById("blocoBalanca"); if (el) el.innerHTML = htmlBalanca();
+      const bt = document.getElementById("btnGravarBal"); if (bt) bt.disabled = gravandoBal || !estadoBalanca().pronto;
+    }
     try {
       onSnapshot(doc(db, "teste_balanca", "atual"), snap => {
         const d = snap.data(); if (!d) return;
         bal = { kg: Number(d.kg), est: d.estavel === true, evento: d.evento || "", t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() };
-        if (bal.kg < 20) travaBalCol = false;   // balança vazia: libera o próximo fardo
+        if (bal.kg < BAL_MIN_KG) travaBalCol = false;   // balança vazia: libera o próximo fardo
         atualizarBlocoBalanca();
       }, () => {});
     } catch (e) {}
     setInterval(atualizarBlocoBalanca, 1000);
-    window.usarPesoBalanca = function() {
-      if (!balOk() || !bal.est || travaBalCol) return;
-      const v = Math.round(bal.kg);
-      if (!(v >= PESO_MIN_KG && v <= PESO_MAX_KG) || fardosValidados.length === 0) return;
-      origemBal = true; eventoBal = bal.evento || ""; pesoDigitos = String(v);
-      window.confirmarPesoDigitado();
+    window.usarPesoBalanca = async function() {
+      const e = estadoBalanca();
+      if (!e.pronto || fardosValidados.length === 0 || gravandoBal) return;
+      gravandoBal = true;
+      const bt = document.getElementById("btnGravarBal"); if (bt) bt.disabled = true;
+      const it = fardosValidados[0]; it.peso_kg = e.kg; it.peso_origem = "BALANCA"; it.evento_balanca = bal.evento || "";
+      try { await window.confirmarPrensa(); } finally { gravandoBal = false; atualizarBlocoBalanca(); }
     };
 
     function atualizarEstadoPeso(texto, cor) {
@@ -1585,22 +1599,14 @@
     function renderTecladoPeso() {
       document.body.classList.add("modo-peso");
       const area = document.getElementById("areaConteudo");
-      const teclas = ["1","2","3","4","5","6","7","8","9"].map(d => `<button class="tecla" onclick="teclaPeso('${d}')">${d}</button>`).join("");
-      const pronto = pesoDigitos.length > 0 && Number(pesoDigitos) >= PESO_MIN_KG;
+      const e = estadoBalanca();
       area.innerHTML = `
         <div class="peso-tela">
           ${cabecalhoFardoPrensa()}
-          <div id="blocoBalanca">${htmlBalanca()}</div>
-          <div class="peso-display">${pesoDigitos === "" ? '<span style="color:#475569;">---</span>' : pesoDigitos}<small> kg</small></div>
-          <div class="teclado">
-            ${teclas}
-            <button class="tecla limpar" onclick="limparPeso()">LIMPAR</button>
-            <button class="tecla" onclick="teclaPeso('0')">0</button>
-            <button class="tecla apagar" onclick="apagarPeso()">⌫</button>
-          </div>
-          <div class="acoes-grid" style="flex-direction:row; gap:6px; margin-top:0;">
-            <button id="btnConfirmarPeso" class="btn-acao btn-confirmar" style="flex:2;" onclick="confirmarPesoDigitado()" ${pronto ? "" : "disabled"}>CONFIRMAR</button>
-            <button class="btn-acao btn-refazer" style="flex:1;" onclick="cancelarPrensa()">CANCELAR</button>
+          <div id="blocoBalanca" style="flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center; align-items:center;">${htmlBalanca()}</div>
+          <div class="acoes-grid" style="flex-direction:column; gap:8px; margin-top:0;">
+            <button id="btnGravarBal" class="btn-acao btn-confirmar" style="padding:22px 6px; font-size:1.5rem; font-weight:900;" onclick="usarPesoBalanca()" ${e.pronto ? "" : "disabled"}>GRAVAR FARDO</button>
+            <button class="btn-acao btn-refazer" style="padding:12px 6px; font-size:1rem;" onclick="cancelarPrensa()">CANCELAR</button>
           </div>
         </div>
       `;
@@ -1627,9 +1633,7 @@
       const v = Number(pesoDigitos);
       if (!(v >= PESO_MIN_KG && v <= PESO_MAX_KG) || fardosValidados.length === 0) return;
       fardosValidados[0].peso_kg = v;
-      fardosValidados[0].peso_origem = origemBal ? "BALANCA" : "TECLADO";
-      fardosValidados[0].evento_balanca = origemBal ? eventoBal : "";
-      origemBal = false;
+      fardosValidados[0].peso_origem = fardosValidados[0].peso_origem || "TECLADO";
       document.body.classList.add("modo-peso");
       const area = document.getElementById("areaConteudo");
       area.innerHTML = `
