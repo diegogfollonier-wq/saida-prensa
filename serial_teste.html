@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste da balança (serial)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1d2b;color:#e8eef2;font-family:Arial,Calibri,sans-serif;padding:20px;max-width:900px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}p.s{color:#7E9AA6;margin:0 0 16px;font-size:14px}
+.box{background:#10293a;border:1px solid #1d4a63;border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{font-size:13px;color:#7E9AA6;display:flex;flex-direction:column;gap:4px}
+select,button{font-size:15px;padding:9px 12px;border-radius:8px;border:1px solid #1d4a63;background:#0a1d2b;color:#e8eef2}
+button{cursor:pointer;font-weight:bold}button.p{background:#5EAAEC;color:#04202f;border:0}button.r{background:#3a1d26;border-color:#c0505e;color:#ffb3b8}
+#peso{font-size:84px;font-weight:bold;line-height:1;color:#fff}#peso small{font-size:28px;color:#7E9AA6}
+#est{font-size:14px;color:#7E9AA6;margin-top:6px}#st{font-size:14px;margin-top:8px}
+#log{background:#06141e;border:1px solid #1d4a63;border-radius:8px;height:300px;overflow:auto;padding:8px;font:13px Consolas,monospace;white-space:pre-wrap}
+.ln{border-bottom:1px solid #12303f;padding:2px 0}.ln b{color:#5EAAEC}.ln i{color:#7E9AA6;font-style:normal}
+.warn{color:#f6b84a}.ok{color:#4ade80}.er{color:#ff7b86}
+</style></head><body>
+<h1>Teste da balança WT3000-i · porta serial</h1>
+<p class="s">Abra no Chrome ou Edge do computador (não funciona no iPhone). Ligue o cabo serial/adaptador USB, escolha a velocidade e toque em Conectar.</p>
+<div class="box"><div class="row">
+ <label>Velocidade (baud)<select id="baud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label>
+ <label>Bits<select id="bits"><option>8</option><option>7</option></select></label>
+ <label>Paridade<select id="par"><option value="none">nenhuma</option><option value="even">par</option><option value="odd">ímpar</option></select></label>
+ <label>Stop<select id="stop"><option>1</option><option>2</option></select></label>
+ <button class="p" id="bCon">Conectar</button><button class="r" id="bDes" disabled>Desconectar</button>
+</div><div id="st" class="warn">Desconectado.</div></div>
+<div class="box"><div id="peso">—<small> kg</small></div><div id="est"></div></div>
+<div class="box"><div class="row" style="margin-bottom:8px"><b>O que a balança está enviando</b><span style="flex:1"></span><button id="bLimpa">Limpar</button><button id="bSalva">Salvar log (.txt)</button></div><div id="log"></div></div>
+<p class="s">Se nada aparecer: confira a velocidade e os pinos TX/RX/GND do cabo, e no menu da balança se a saída está ativada (modo contínuo ou ao apertar IMPRIME). Para testar o envio, aperte a tecla IMPRIME (M+) no indicador.</p>
+<script>
+const $ = i => document.getElementById(i);
+let port = null, reader = null, lendo = false, buf = new Uint8Array(0), linhas = [];
+function hex(u){ return Array.from(u).map(b => b.toString(16).padStart(2, "0")).join(" "); }
+function txt(u){ return Array.from(u).map(b => b === 13 ? "␍" : b === 10 ? "␊" : b === 2 ? "␂" : b === 3 ? "␃" : (b < 32 || b > 126) ? "·" : String.fromCharCode(b)).join(""); }
+/* acha o peso numa linha: primeiro número com ou sem ponto/vírgula (aceita sinal, espaços e a unidade kg/g) */
+function acha(s){
+  const m = s.match(/([+-]?)\s*(\d+(?:[.,]\d+)?)\s*(kg|g|t)?/i); if (!m) return null;
+  let n = Number(m[2].replace(",", ".")); if (m[1] === "-") n = -n; const u = (m[3] || "").toLowerCase(); if (u === "g") n /= 1000; if (u === "t") n *= 1000;
+  return { n: n, estavel: /(^|[^A-Z])(ST|S)([^A-Z]|$)/.test(s) ? true : /(^|[^A-Z])(US|U)([^A-Z]|$)/.test(s) ? false : null };
+}
+function log(u){
+  const d = document.createElement("div"); d.className = "ln"; const t = new Date().toLocaleTimeString("pt-BR") + "." + String(Date.now() % 1000).padStart(3, "0");
+  d.innerHTML = "<i>" + t + "</i> <b>" + txt(u).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</b>  <i>[" + hex(u) + "]</i>";
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight; linhas.push(t + "  " + txt(u) + "  [" + hex(u) + "]");
+  if (linhas.length > 5000) linhas.shift();
+  const r = acha(txt(u)); if (r){ $("peso").innerHTML = r.n.toLocaleString("pt-BR") + "<small> kg</small>"; $("est").textContent = r.estavel === true ? "estável" : r.estavel === false ? "instável" : ""; }
+}
+/* separa por fim de linha (CR/LF) ou, se a balança não manda fim de linha, por pausa entre os blocos */
+let tmr = null;
+function recebe(u){
+  const nb = new Uint8Array(buf.length + u.length); nb.set(buf); nb.set(u, buf.length); buf = nb;
+  let i; while ((i = buf.findIndex(b => b === 10 || b === 13)) >= 0){ const l = buf.slice(0, i); let j = i; while (j < buf.length && (buf[j] === 10 || buf[j] === 13)) j++; buf = buf.slice(j); if (l.length) log(l); }
+  clearTimeout(tmr); tmr = setTimeout(() => { if (buf.length){ log(buf); buf = new Uint8Array(0); } }, 250);
+}
+async function loop(){
+  while (port && port.readable && lendo){
+    reader = port.readable.getReader();
+    try { for (;;){ const r = await reader.read(); if (r.done) break; if (r.value) recebe(r.value); } } catch (e) { if (lendo) { $("st").className = "er"; $("st").textContent = "Erro de leitura: " + e.message; } } finally { reader.releaseLock(); }
+  }
+}
+$("bCon").onclick = async () => {
+  if (!("serial" in navigator)){ $("st").className = "er"; $("st").textContent = "Este navegador não tem Web Serial. Use o Chrome ou o Edge no computador."; return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: Number($("baud").value), dataBits: Number($("bits").value), parity: $("par").value, stopBits: Number($("stop").value) });
+    lendo = true; $("bCon").disabled = true; $("bDes").disabled = false; $("st").className = "ok";
+    $("st").textContent = "Conectado a " + $("baud").value + " baud. Aguardando dados da balança…"; loop();
+  } catch (e) { $("st").className = "er"; $("st").textContent = "Não conectou: " + e.message; }
+};
+$("bDes").onclick = async () => {
+  lendo = false; try { if (reader) await reader.cancel(); } catch (e) {} try { if (port) await port.close(); } catch (e) {}
+  port = null; $("bCon").disabled = false; $("bDes").disabled = true; $("st").className = "warn"; $("st").textContent = "Desconectado.";
+};
+$("bLimpa").onclick = () => { $("log").innerHTML = ""; linhas = []; };
+$("bSalva").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([linhas.join("\n")], { type: "text/plain" })); a.download = "balanca_log.txt"; a.click(); };
+</script></body></html>

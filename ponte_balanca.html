@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ponte da balança · prensa</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1d2b;color:#e8eef2;font-family:Arial,Calibri,sans-serif;padding:20px;max-width:760px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px}p.s{color:#7E9AA6;font-size:14px;margin:4px 0 12px}
+.box{background:#12303f;border:1px solid #1f4a60;border-radius:12px;padding:14px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{font-size:13px;color:#7E9AA6;display:flex;flex-direction:column;gap:4px}
+select,button{font-size:16px;padding:10px 14px;border-radius:8px;border:1px solid #2b5c75;background:#0a1d2b;color:#e8eef2}
+button.p{background:#5EAAEC;color:#04202f;font-weight:700;border:0}button.r{background:#7a2a2a;border:0}
+button:disabled{opacity:.4}
+#peso{font-size:84px;font-weight:800;line-height:1}#peso small{font-size:30px;color:#7E9AA6}
+#est{font-size:18px;margin-top:4px}.ok{color:#5be08b}.er{color:#ff8a8a}.warn{color:#f5b84a}
+</style></head><body>
+<h1>Ponte da balança · prensa</h1>
+<p class="s">Deixe esta página aberta neste computador (com o USR-VCOM aberto e a COM1 conectada). Ela lê o peso da balança e envia para o app de pesagem do celular. TESTE: não altera o estoque.</p>
+<div class="box"><div class="row">
+ <label>Velocidade<select id="baud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option></select></label>
+ <button class="p" id="bCon">Conectar</button><button class="r" id="bDes" disabled>Desconectar</button>
+</div><div id="st" class="warn" style="margin-top:10px">Desconectado.</div></div>
+<div class="box"><div id="peso">—<small> kg</small></div><div id="est"></div><div id="nuvem" class="s" style="margin-top:10px">Nuvem: aguardando…</div></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app = initializeApp({
+  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
+  storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
+});
+const db = getFirestore(app);
+const REF = doc(db, "teste_balanca", "atual");
+const $ = i => document.getElementById(i);
+let port = null, reader = null, lendo = false, buf = new Uint8Array(0), tmr = null;
+let atual = null, ultRecebido = 0, ultEnvio = 0, ultEnviado = null, seq = 0;
+
+/* linha da balança: "ST,GS,+   97 kg" (ST = estável, US = instável) */
+function acha(s){
+  const m = s.match(/([+-]?)\s*(\d+(?:[.,]\d+)?)\s*(kg|g|t)?/i); if (!m) return null;
+  let n = Number(m[2].replace(",", ".")); if (m[1] === "-") n = -n; const u = (m[3] || "").toLowerCase(); if (u === "g") n /= 1000; if (u === "t") n *= 1000;
+  const est = /(^|[^A-Z])ST([^A-Z]|$)/.test(s) ? true : /(^|[^A-Z])US([^A-Z]|$)/.test(s) ? false : null;
+  return { kg: n, est: est };
+}
+async function envia(r){
+  ultEnvio = Date.now(); ultEnviado = r.kg + "|" + r.est;
+  try {
+    await setDoc(REF, { kg: r.kg, estavel: r.est === true, n: ++seq, t: serverTimestamp(), ms: Date.now(), unidade: "kg" });
+    $("nuvem").className = "s ok"; $("nuvem").textContent = "Nuvem: enviado às " + new Date().toLocaleTimeString("pt-BR");
+  } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Nuvem: ERRO ao enviar (" + (e.code || e.message) + ")"; }
+}
+function linha(txt){
+  const r = acha(txt); if (!r) return;
+  atual = r; ultRecebido = Date.now();
+  $("peso").innerHTML = r.kg.toLocaleString("pt-BR") + "<small> kg</small>";
+  $("est").className = r.est ? "ok" : "warn"; $("est").textContent = r.est === true ? "estável" : r.est === false ? "instável" : "";
+  if ((r.kg + "|" + r.est) !== ultEnviado && Date.now() - ultEnvio > 300) envia(r);
+}
+/* pulso a cada 2 s enquanto a balança estiver falando: o celular sabe que a ponte está viva */
+setInterval(() => { if (lendo && atual && Date.now() - ultRecebido < 5000 && Date.now() - ultEnvio > 1800) envia(atual); }, 1000);
+setInterval(() => { if (lendo && Date.now() - ultRecebido > 6000){ $("st").className = "warn"; $("st").textContent = "Conectado, mas a balança não está enviando dados."; } }, 2000);
+
+function recebe(u){
+  const nb = new Uint8Array(buf.length + u.length); nb.set(buf); nb.set(u, buf.length); buf = nb;
+  let i; while ((i = buf.findIndex(b => b === 10 || b === 13)) >= 0){ const l = buf.slice(0, i); let j = i; while (j < buf.length && (buf[j] === 10 || buf[j] === 13)) j++; buf = buf.slice(j); if (l.length) linha(new TextDecoder().decode(l)); }
+  clearTimeout(tmr); tmr = setTimeout(() => { if (buf.length){ linha(new TextDecoder().decode(buf)); buf = new Uint8Array(0); } }, 250);
+}
+async function loop(){
+  while (port && port.readable && lendo){
+    reader = port.readable.getReader();
+    try { for (;;){ const r = await reader.read(); if (r.done) break; if (r.value) recebe(r.value); } }
+    catch (e) { if (lendo){ $("st").className = "er"; $("st").textContent = "Erro de leitura: " + e.message; } }
+    finally { reader.releaseLock(); }
+  }
+}
+async function abre(p){
+  await p.open({ baudRate: Number($("baud").value), dataBits: 8, parity: "none", stopBits: 1 });
+  port = p; lendo = true; ultRecebido = Date.now(); $("bCon").disabled = true; $("bDes").disabled = false;
+  $("st").className = "ok"; $("st").textContent = "Conectado a " + $("baud").value + " baud. Lendo a balança…"; loop();
+}
+$("bCon").onclick = async () => {
+  if (!("serial" in navigator)){ $("st").className = "er"; $("st").textContent = "Use o Chrome ou o Edge no computador."; return; }
+  try { await abre(await navigator.serial.requestPort()); } catch (e) { $("st").className = "er"; $("st").textContent = "Não conectou: " + e.message; }
+};
+$("bDes").onclick = async () => {
+  lendo = false; try { if (reader) await reader.cancel(); } catch (e) {} try { if (port) await port.close(); } catch (e) {}
+  port = null; $("bCon").disabled = false; $("bDes").disabled = true; $("st").className = "warn"; $("st").textContent = "Desconectado.";
+};
+/* reconecta sozinho na porta já autorizada antes */
+if ("serial" in navigator){
+  navigator.serial.getPorts().then(l => { if (l.length) abre(l[0]).catch(e => { $("st").className = "er"; $("st").textContent = "Não reconectou sozinho: " + e.message + ". Clique em Conectar."; }); }).catch(() => {});
+  navigator.serial.addEventListener("disconnect", () => { lendo = false; port = null; $("bCon").disabled = false; $("bDes").disabled = true; $("st").className = "er"; $("st").textContent = "Porta desconectada."; });
+}
+try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
+</script></body></html>
