@@ -93,6 +93,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
   <div class="pend hide" id="hPend"></div>
   <div class="sp"></div>
   <div class="col">
+    <button class="b az gg hide" id="bBal" disabled>⚖ PESAR NA BALANÇA</button>
     <button class="b ok gg" id="bNova">📷 NOVA PESAGEM</button>
     <button class="b" id="bHist">📋 HOJE</button>
     <button class="b az hide" id="bEnviaPend">⟳ ENVIAR PENDENTES</button>
@@ -203,7 +204,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, getDocs, query, where, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDocs, query, where, deleteDoc, writeBatch, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -648,6 +649,29 @@ $("hl").addEventListener("click", async e => {
 });
 
 /* ---------- botões ---------- */
+/* ---------- peso direto da balança (ponte_balanca.html no computador da prensa) ---------- */
+let bal = null;
+const BAL_FOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#0F4C6A"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#fff">&#9878;</text></svg>');
+function balOk(){ return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
+function pintarBal(){
+  const b = $("bBal"), ok = balOk(); b.classList.toggle("hide", !ok); if (!ok) return;
+  const pronto = bal.est && bal.kg > 0;
+  b.disabled = !pronto;
+  b.textContent = "⚖ PESAR NA BALANÇA · " + fmt(bal.kg) + " kg" + (bal.est ? "" : " (aguarde estabilizar)");
+}
+try {
+  onSnapshot(doc(db, "teste_balanca", "atual"), s => {
+    const d = s.data(); if (!d) return;
+    bal = { kg: Number(d.kg), est: d.estavel === true, t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() }; pintarBal();
+  }, () => {});
+} catch (e) {}
+setInterval(pintarBal, 1000);
+$("bBal").onclick = () => {
+  if (!balOk() || !bal.est || !(bal.kg > 0)){ toast("Espere o peso estabilizar."); return; }
+  if (bal.kg > 5000){ toast("Peso alto demais. Confira."); return; }
+  cur = novaCur(); cur.peso = Math.round(bal.kg * 10) / 10; cur.lido = cur.peso; cur.conf = 100; cur.leitura = "balanca"; cur.thumb = BAL_FOTO;
+  vibra(); abrirMat();
+};
 $("bNova").onclick = abrirCam;
 $("bHist").onclick = async () => { abrirHist(); await carregarHoje(); if (!$("sHist").classList.contains("hide")) abrirHist(); };
 $("bEnviaPend").onclick = async () => { await enviarFila(); toast(fila().length ? "Ainda sem sinal." : "Tudo enviado ✔"); };
@@ -660,7 +684,7 @@ $("bCorrige").onclick = abrirTec;
 $("bRefaz").onclick = abrirCam;
 $("bCancP").onclick = cancelar;
 $("bTecVolta").onclick = () => ir("sPeso");
-$("bMatVolta").onclick = () => ir("sPeso");
+$("bMatVolta").onclick = () => { if (cur && cur.leitura === "balanca") voltarInicio(); else ir("sPeso"); };
 $("bCancM").onclick = cancelar;
 $("bConfVolta").onclick = abrirMat;
 $("bCancC").onclick = cancelar;
