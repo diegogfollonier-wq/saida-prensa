@@ -611,6 +611,7 @@ function abrirConf(){
 }
 async function gravar(){
   $("bGrava").disabled = true; vibra();
+  viaBalanca = cur.leitura === "balanca"; if (viaBalanca) travaBal = true;
   const agora = Date.now(), id = "P" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: cur.material, material_rotulo: rotulo(cur.material), peso_kg: cur.peso,
     peso_lido_kg: cur.lido, leitura: cur.leitura, ocr_conf: cur.conf, thumb: cur.thumb, origem: "app pesagem (teste)", aparelho: String(navigator.userAgent || "").slice(0, 120) };
@@ -650,23 +651,26 @@ $("hl").addEventListener("click", async e => {
 
 /* ---------- botões ---------- */
 /* ---------- peso direto da balança (ponte_balanca.html no computador da prensa) ---------- */
-let bal = null;
+let bal = null, viaBalanca = false, travaBal = false;   // travaBal: depois de gravar pela balança, só libera quando ela esvaziar
 const BAL_FOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#0F4C6A"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#fff">&#9878;</text></svg>');
 function balOk(){ return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
 function pintarBal(){
   const b = $("bBal"), ok = balOk(); b.classList.toggle("hide", !ok); if (!ok) return;
-  const pronto = bal.est && bal.kg > 0;
+  const pronto = bal.est && bal.kg > 0 && !travaBal;
   b.disabled = !pronto;
-  b.textContent = "⚖ PESAR NA BALANÇA · " + fmt(bal.kg) + " kg" + (bal.est ? "" : " (aguarde estabilizar)");
+  b.textContent = travaBal ? "⚖ TIRE O FARDO DA BALANÇA" : "⚖ PESAR NA BALANÇA · " + fmt(bal.kg) + " kg" + (bal.est ? "" : " (aguarde estabilizar)");
 }
 try {
   onSnapshot(doc(db, "teste_balanca", "atual"), s => {
     const d = s.data(); if (!d) return;
-    bal = { kg: Number(d.kg), est: d.estavel === true, t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() }; pintarBal();
+    bal = { kg: Number(d.kg), est: d.estavel === true, t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() };
+    if (bal.kg < 20) travaBal = false;   // balança vazia: pode pesar o próximo
+    pintarBal();
   }, () => {});
 } catch (e) {}
 setInterval(pintarBal, 1000);
 $("bBal").onclick = () => {
+  if (travaBal){ toast("Tire o fardo anterior da balança."); return; }
   if (!balOk() || !bal.est || !(bal.kg > 0)){ toast("Espere o peso estabilizar."); return; }
   if (bal.kg > 5000){ toast("Peso alto demais. Confira."); return; }
   cur = novaCur(); cur.peso = Math.round(bal.kg * 10) / 10; cur.lido = cur.peso; cur.conf = 100; cur.leitura = "balanca"; cur.thumb = BAL_FOTO;
@@ -689,7 +693,7 @@ $("bCancM").onclick = cancelar;
 $("bConfVolta").onclick = abrirMat;
 $("bCancC").onclick = cancelar;
 $("bGrava").onclick = gravar;
-$("bProx").onclick = abrirCam;
+$("bProx").onclick = () => { if (viaBalanca) voltarInicio(); else abrirCam(); };
 $("bFim").onclick = voltarInicio;
 $("bHVolta").onclick = () => ir("sHome");
 
