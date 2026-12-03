@@ -55,7 +55,7 @@ async function envia(r){
 }
 /* REGRA (por saída): a ponte acompanha os "degraus" de peso estável. Cada vez que o peso cai de forma estável, o que saiu da balança é um fardo (ou mais, se saíram juntos) e o registro leva o valor da queda. Queda menor que MIN_FARDO não conta. Quando a balança esvazia, o que restava sai e também é registrado.
    Ex.: 598 -> 210 -> 0 registra 388 e 210. O código do evento nasce no primeiro peso estável (para o coletor/celular ligarem o fardo) e é usado no primeiro registro. */
-const MIN_FARDO = 100;                   // abaixo disso não conta como fardo
+const MIN_FARDO = 125;                   // abaixo disso não conta como fardo
 const TOL = 2, CONF_MS = 2000;           // oscilação aceita (kg) e tempo estável para confirmar um degrau
 let nivel = null, pl = null, entradaId = "", entradaUsada = true, ultMs = 0, saiu = 0, ultimos = [];
 function salva(){ try { localStorage.setItem("ponteEstado", JSON.stringify({ nivel: nivel, ent: entradaId, uso: entradaUsada, saiu: saiu, ts: Date.now() })); } catch (e) {} }
