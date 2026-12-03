@@ -1589,7 +1589,7 @@ function paraLocal(id, d){
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
     ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
     status: d.status || "Ativa", carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
-    autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [] };
+    conf: Array.isArray(d.conferido) ? d.conferido : [], autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [] };
 }
 function paraDoc(n){
   return { data: n.data, cliente: n.cliente, placa: n.placa, mtr: n.mtr, nf: n.nf, peso_kg: n.peso, valor: n.valor == null ? null : n.valor, materiais: n.mats || [], obs: n.obs || "",
@@ -1869,17 +1869,19 @@ async function excluirExp(lista, rotulo){
   await gravarLote(lista, (b, n) => b.delete(doc(db, COL_EXP, n.id)));
   aviso("Exclusão concluída ✔");
 }
-const seedId = s => s.nf ? "NF" + s.nf : "SN" + s.data.replace(/-/g, "") + "_" + String(s.placa || s.cliente).replace(/\W/g, "");
+const seedId = s => s.nf ? "NF" + s.nf : s.mtr ? "SEM" + s.mtr : "SN" + s.data.replace(/-/g, "") + "_" + String(s.placa || s.cliente).replace(/\W/g, "");
 async function importarSeed(){
   const novos = EXP_SEED.filter(s => !expNotas.some(n => n.id === seedId(s)));
+  const comVeolia = EXP_SEED.filter(s => s.veolia != null && expNotas.some(n => n.id === seedId(s) && n.veolia == null));
   const datas = EXP_SEED.map(s => s.data).sort(), dtf = d => d.split("-").reverse().join("/"), nfs = EXP_SEED.map(s => s.nf).filter(Boolean).sort();
   const r = await abrirModal({ titulo: "Importar planilha Base Diária", ok: "Importar",
-    html: `<div class="txt">A planilha tem <b>${fmtNum(EXP_SEED.length)} lançamentos</b> (NF ${nfs[0]} a ${nfs[nfs.length - 1]}, de ${dtf(datas[0])} a ${dtf(datas[datas.length - 1])}).<br><b>${fmtNum(novos.length)}</b> ainda não estão no sistema; ${fmtNum(EXP_SEED.length - novos.length)} já existem e serão mantidos como estão.</div>
+    html: `<div class="txt">A planilha tem <b>${fmtNum(EXP_SEED.length)} lançamentos</b> (NF ${nfs[0]} a ${nfs[nfs.length - 1]}, de ${dtf(datas[0])} a ${dtf(datas[datas.length - 1])}).<br><b>${fmtNum(novos.length)}</b> ainda não estão no sistema; ${fmtNum(EXP_SEED.length - novos.length)} já existem e serão mantidos como estão.${comVeolia.length ? `<br>Nas que já existem, será acrescentado apenas o <b>peso Veolia</b> em ${fmtNum(comVeolia.length)} nota(s), sem alterar mais nada.` : ""}</div>
       <label class="ck"><input type="checkbox" data-mf="sobrescrever"> Sobrescrever também os que já existem</label>` });
   if (!r) return;
   const lista = r.sobrescrever ? EXP_SEED : novos;
   await gravarLote(lista, (b, s) => b.set(doc(db, COL_EXP, seedId(s)), { ...paraDoc(s), criado_em: serverTimestamp(), origem: "planilha Base Diária" }));
-  aviso("Importadas " + fmtNum(lista.length) + " nota(s) ✔");
+  if (comVeolia.length) await gravarLote(comVeolia, (b, s) => b.update(doc(db, COL_EXP, seedId(s)), { peso_veolia: s.veolia }));
+  aviso("Importadas " + fmtNum(lista.length) + " nota(s)" + (comVeolia.length ? " · peso Veolia em " + fmtNum(comVeolia.length) : "") + " ✔");
 }
 
 /* ---------- Preços, sincronização automática com o Carregamento e pendências ---------- */
@@ -1941,6 +1943,45 @@ async function sincronizarNotas(){
   syncBusy = false;
 }
 
+const DIVS = [
+  { nf: "000314", f: "peso", fs: "peso_kg", v: 16419, t: "Peso", nota: "Planilha: soma dos materiais = 16.419 kg" },
+  { nf: "000279", f: "peso", fs: "peso_kg", v: 1810, t: "Peso", nota: "Planilha tem 1.810 kg, provável erro de digitação" },
+  { nf: "000285", f: "peso", fs: "peso_kg", v: 14820, t: "Peso" },
+  { nf: "000355", f: "peso", fs: "peso_kg", v: 12480, t: "Peso" },
+  { nf: "000344", f: "valor", fs: "valor", v: 22186.86, t: "Valor (R$)" },
+  { nf: "000289", f: "ped", fs: "pedido_nf", v: "16:52", t: "Pedido da NF" },
+  { nf: "000289", f: "hi", fs: "hr_inicio", v: "15:12", t: "Início da carga" },
+  { nf: "000289", f: "hf", fs: "hr_final", v: "17:34", t: "Fim da carga" },
+  { nf: "000289", f: "emi", fs: "nf_emitida", v: "17:00", t: "NF emitida" },
+  { nf: "000289", f: "sai", fs: "saida_patio", v: "19:00", t: "Saída do pátio" },
+  { nf: "000351", f: "sai", fs: "saida_patio", v: "12:20", t: "Saída do pátio" },
+  { nf: "000186", f: "placa", fs: "placa", v: "TPQOA13", t: "Placa", nota: "Planilha tem letra O no lugar do zero, provável erro" },
+  { nf: "000242", f: "placa", fs: "placa", v: "SX04A05", t: "Placa" },
+  { nf: "000356", dup: true, t: "Possível nota duplicada", nota: "Mesma carga da NF 366 (Total Pet, 02/12, MTR 2612010031, 15.670 kg); não existe na planilha" }
+];
+function divsAtivas(){
+  const out = [];
+  DIVS.forEach(d => {
+    const n = expNotas.find(x => x.id === "NF" + d.nf); if (!n) return;
+    const k = d.nf + ":" + (d.f || "dup"); if ((n.conf || []).includes(k)) return;
+    if (!d.dup){ const a = n[d.f]; if (String(a == null ? "" : a) === String(d.v)) return; }
+    out.push({ d, n, k });
+  });
+  return out;
+}
+async function resolverDiv(it, acao){
+  const { d, n, k } = it;
+  if (acao === "alterar") return editarExp(n, "notas");
+  if (acao === "excluir") return excluirExp([n], "nota " + n.nf);
+  const usar = acao === "usar";
+  const r = await abrirModal({ titulo: usar ? "Usar valor da planilha" : "Manter valor do ERP", ok: "Confirmar",
+    html: `<div class="txt"><b>NF ${esc(n.nf)}</b> · ${esc(n.cliente)}<br>${esc(d.t)}: ${d.dup ? "" : usar ? `ERP <b>${esc(String(n[d.f] === "" ? "vazio" : n[d.f]))}</b> passa a <b>${esc(String(d.v))}</b>` : "o valor do ERP fica como está e a pendência some"}</div>` });
+  if (!r) return;
+  const ref = doc(db, COL_EXP, n.id), conf = (n.conf || []).concat(k);
+  await updateDoc(ref, usar ? { [d.fs]: d.v, conferido: conf } : { conferido: conf });
+  aviso("Divergência resolvida ✔");
+}
+
 function renderPend(){
   const box = $("expNotasPend"); if (!box) return;
   const cargas = montarCargas().flatMap(d => d.cargas);
@@ -1950,12 +1991,16 @@ function renderPend(){
   const nfSemCarga = primeira ? expNotas.filter(n => n.status !== "Cancelada" && n.data >= primeira && !n.carga_id && !ligadas.has(n.id)).sort((a, b) => a.data < b.data ? 1 : -1) : [];
   const diverg = expNotas.filter(n => n.status !== "Cancelada" && n.pesoRfid != null && n.peso > 0 && Math.abs(n.peso - n.pesoRfid) / n.peso > 0.03);
   const pendEmi = expNotas.filter(n => n.status !== "Cancelada" && !n.nf).sort((a, b) => a.data < b.data ? 1 : -1);
-  const total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length;
+  const divs = divsAtivas(), total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length;
   const nb = $("navPend"); if (nb){ nb.textContent = total; nb.classList.toggle("hide", !total); }
+  const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou manter o do ERP.</div>`
+    + divs.map((it, i) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:240px"><span style="color:var(--err)">●</span> <b>NF ${esc(it.n.nf)}</b> · ${esc(it.n.cliente)} · ${fmtCurto(it.n.data)}<br><span style="color:var(--err)">${esc(it.d.t)}${it.d.dup ? "" : `: ERP ${esc(String(it.n[it.d.f] === "" || it.n[it.d.f] == null ? "vazio" : it.n[it.d.f]))} × planilha ${esc(String(it.d.v))}`}</span>${it.d.nota ? `<br><span class="muted" style="font-size:12px">${esc(it.d.nota)}</span>` : ""}</span>`
+      + `<button class="btn xs" data-div="${i}:alterar">Alterar</button>` + (it.d.dup ? `<button class="btn xs" data-div="${i}:excluir">Excluir</button>` : `<button class="btn xs" data-div="${i}:usar">Usar planilha</button>`) + `<button class="btn xs" data-div="${i}:manter">Manter ERP</button></div>`).join("") + `</div>` : "";
+  box.onclick = e => { const b = e.target.closest("button[data-div]"); if (!b) return; const [i, a] = b.dataset.div.split(":"); const it = divsAtivas()[Number(i)]; if (it) run(() => resolverDiv(it, a)); };
   if (!total){ box.innerHTML = cargas.length ? `<div class="panel" style="margin-bottom:14px"><span class="badge b-ok">Sem pendências</span> <span class="muted">Todos os carregamentos têm NF e os pesos conferem.</span></div>` : ""; return; }
   const bloco = (titulo, dica, linhas) => linhas.length ? `<div style="margin-top:10px"><b>${titulo}</b> <span class="badge b-warn">${linhas.length}</span><div class="muted" style="font-size:12.5px;margin:2px 0 6px">${dica}</div>${linhas.slice(0, 12).join("")}${linhas.length > 12 ? `<div class="muted">… e mais ${linhas.length - 12}</div>` : ""}</div>` : "";
   const lin = (txt, btn) => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${txt}</span>${btn || ""}</div>`;
-  box.innerHTML = `<div class="panel" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">Pendências (${total})</b>`
+  box.innerHTML = redHtml + (total > divs.length ? `<div class="panel" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">Pendências (${total - divs.length})</b>` : "<div>")
     + bloco("Pendente de emissão de NF", "Coletas já lançadas na planilha, com MTR, que ainda não têm número de NF. Quando a NF for lançada na planilha, a nota é completada na próxima importação.", pendEmi.map(n => lin(`${fmtCurto(n.data)} · ${esc(n.cliente)} · ${esc(fmtPlaca(n.placa) || "sem placa")} · MTR ${esc(n.mtr || "—")} · ${fmtNum(n.peso)} kg`)))
     + bloco("Carregamentos sem NF", "Informe o número da NF na aba Carregamentos, no campo NF, e a nota será criada sozinha.", semNf.map(c => { const dc = dadosCarga(c.id).salvo; return lin(`${fmtDiaKey(c.dia)} · ${fmtHora(c.ini)} · ${esc(dc.cliente || "sem cliente")} · ${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(c.peso)} kg`, `<button class="btn xs" data-gocar="${c.dia}">Abrir carregamento</button>`); }))
     + bloco("Notas sem carregamento", "Notas lançadas depois do início do RFID que ainda não foram ligadas a um carregamento.", nfSemCarga.map(n => lin(`${fmtCurto(n.data)} · NF ${esc(n.nf)} · ${esc(n.cliente)} · ${fmtNum(n.peso)} kg`)))
