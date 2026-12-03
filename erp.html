@@ -3192,6 +3192,9 @@ function balLinhas(){
 function montarViewBalanca(){
   const sec = $("v-balanca");
   sec.innerHTML = `<div class="page-head"><div><h1>Balança da prensa</h1><p>Todo peso que ficou estável na balança (dia e hora), e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; por enquanto isso ainda não altera o estoque.</p></div></div>
+    <div class="seg" id="balTabs" style="margin:10px 0"><button data-baltab="prod" class="on">Produção do dia</button><button data-baltab="todos">Todos os pesos</button></div>
+    <div id="balProdBox"></div>
+    <div id="balTodosBox" class="hide">
     <div id="balErro"></div>
     <div class="toolbar"><select class="input" id="balDiaSel" style="max-width:200px"></select>
       <select class="input" id="balStSel" style="max-width:220px"><option value="">Todas as situações</option><option value="pesou">Só pesou</option><option value="pend">Gravado · pendente</option><option value="aprov">Aprovado</option><option value="desc">Descartado</option></select>
@@ -3200,7 +3203,8 @@ function montarViewBalanca(){
     <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div>
     <h3 style="margin:18px 0 6px">Pesos estáveis</h3>
-    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div>`;
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div></div>`;
+  sec.querySelectorAll("[data-baltab]").forEach(b => b.addEventListener("click", () => { balTab = b.dataset.baltab; renderBalanca(); }));
   $("balDiaSel").addEventListener("change", e => { balDia = e.target.value; renderBalanca(); });
   $("balStSel").addEventListener("change", e => { balSt = e.target.value; renderBalanca(); });
   sec.addEventListener("click", e => {
@@ -3217,6 +3221,8 @@ function montarViewBalanca(){
 }
 function renderBalanca(){
   const tb = $("balLista"); if (!tb) return;
+  document.querySelectorAll("#balTabs [data-baltab]").forEach(b => b.classList.toggle("on", b.dataset.baltab === balTab));
+  $("balProdBox").classList.toggle("hide", balTab !== "prod"); $("balTodosBox").classList.toggle("hide", balTab !== "todos"); renderBalProd();
   if (carTab === "bal") renderCarBal();
   $("balErro").innerHTML = balErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso a "${COL_BEV}" ou "${COL_APR}".</b><div class="txt mono" style="margin-top:6px">${esc(balErro)}</div><div class="muted" style="margin-top:6px">Acrescente as regras novas no Firestore (arquivo regras_firestore.txt) e publique.</div></div>` : "";
   const todas = balLinhas(), hj = diaKey(new Date());
@@ -3252,7 +3258,7 @@ async function balAprovar(ids){
 }
 /* ===== CARREGAMENTOS · Pesos da balança: o operador marca quais pesos estáveis entram na carga; só os marcados somam no total ===== */
 const COL_BCG = "balanca_carga";
-let balCarga = {}, carNome = "", carDe = "", carAte = "", carAutoOk = false, carEstado = null;
+let balCarga = {}, carNome = "", carDe = "", carAte = "", carAutoOk = false, carEstado = null, carHist = [];
 const carAberta = () => (carEstado && carEstado.aberta) ? normCarga(carEstado.nome) : "";
 const normCarga = t => String(t || "").trim().toUpperCase();
 function carBalMontar(){
@@ -3292,7 +3298,9 @@ async function carBalAbrir(){
   const ja = Object.values(balCarga).filter(c => normCarga(c.carga) === normCarga(nome)).length;
   const r = await abrirModal({ livre: true, titulo: "Abrir carga", ok: "Abrir", html: `<div class="txt">${ja ? "Continuar a carga" : "Abrir a carga"} <b>${esc(nome)}</b>${ja ? " (já tem " + fmtNum(ja) + " peso(s) marcado(s))" : ""}?<br>Só poderá existir esta carga até você finalizá-la.</div>` });
   if (!r) return;
-  await setDoc(doc(db, COL_BCG, "_estado"), { nome, aberta: true, aberta_ms: Date.now() });
+  const t0 = Date.now();
+  await setDoc(doc(db, COL_BCG, "_estado"), { nome, aberta: true, aberta_ms: t0 });
+  await setDoc(doc(db, COL_BCG, "_carga_" + t0), { nome, aberta_ms: t0 });
   aviso("Carga aberta ✔");
 }
 async function carBalFechar(){
@@ -3301,7 +3309,8 @@ async function carBalFechar(){
   const mine = Object.values(balCarga).filter(c => normCarga(c.carga) === carAberta()), kg = mine.reduce((t, c) => t + (Number(c.kg) || 0), 0), aberto = mine.filter(c => !c.material).length;
   const r = await abrirModal({ titulo: "Finalizar carga", ok: "Finalizar", perigo: true, html: `<div class="txt">Finalizar a carga <b>${esc(carEstado.nome)}</b>: <b>${fmtNum(Math.round(kg))} kg</b> em ${fmtNum(mine.length)} peso(s).${aberto ? `<br><span class="warn">${fmtNum(aberto)} peso(s) ainda sem material.</span>` : ""}<br>Depois disso você poderá abrir outra carga.</div>` });
   if (!r) return;
-  await setDoc(doc(db, COL_BCG, "_estado"), { nome: carEstado.nome, aberta: false, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: Date.now(), total_kg: Math.round(kg * 10) / 10, pesos: mine.length });
+  const t1 = Date.now(); await setDoc(doc(db, COL_BCG, "_carga_" + (carEstado.aberta_ms || t1)), { nome: carEstado.nome, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1 });
+  await setDoc(doc(db, COL_BCG, "_estado"), { nome: carEstado.nome, aberta: false, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1, total_kg: Math.round(kg * 10) / 10, pesos: mine.length });
   aviso("Carga finalizada ✔");
 }
 async function carBalMarcar(ids, on){
@@ -3389,6 +3398,53 @@ function renderCarBal(soTotal){
     const dis = (!n || l.outra || !ehAdmin || !ab || ab !== n) ? " disabled" : "";
     return `<tr style="${l.outra ? "opacity:.5" : ""}"><td><input type="checkbox" style="width:22px;height:22px" data-cbid="${esc(l.e.id)}"${l.marcado ? " checked" : ""}${dis}></td><td>${fmtDiaKey(l.e.data)}</td><td>${esc(l.e.hora)}</td><td class="num"><b>${fmt1.format(l.e.kg)}</b></td><td>${sit}</td><td>${corte}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso estável neste intervalo.");
+}
+/* ===== PRODUÇÃO PELA BALANÇA: tudo que a balança registrar fora de um carregamento (da abertura à finalização da carga) é produção, um fardo por vez ===== */
+let balTab = "prod", balProdDia = "";
+const PROD_FIM_H = 22, PAUSA_MIN = 30;
+function carPeriodos(){
+  const m = {};
+  carHist.forEach(h => { if (h.aberta_ms) m[h.aberta_ms] = { de: h.aberta_ms, ate: h.fechada_ms || Infinity, nome: h.nome }; });
+  if (carEstado && carEstado.aberta_ms && !m[carEstado.aberta_ms]) m[carEstado.aberta_ms] = { de: carEstado.aberta_ms, ate: carEstado.aberta ? Infinity : (carEstado.fechada_ms || Infinity), nome: carEstado.nome };
+  return Object.values(m);
+}
+const ehCarga = (e, P) => !!balCarga[e.id] || P.some(p => e.ms >= p.de && e.ms <= p.ate);
+function renderBalProd(){
+  const box = $("balProdBox"); if (!box) return;
+  if (!box.dataset.ok){
+    box.dataset.ok = "1";
+    box.innerHTML = `<div class="toolbar" style="gap:8px"><button class="btn sm" data-bp="ant">◀ Dia anterior</button><input type="date" class="input" id="balProdData" style="max-width:170px"><button class="btn sm" data-bp="prox">Dia seguinte ▶</button><button class="btn sm" data-bp="hoje">Hoje</button><button class="btn sm" data-bp="add">Adicionar peso</button></div>
+      <div class="muted" style="margin:6px 0">Produção = pesos da balança fora de um carregamento, até as 22:00. Um fardo por vez, sem material por enquanto.</div><div id="balProdCorpo"></div>`;
+    $("balProdData").addEventListener("change", e => { balProdDia = e.target.value || balProdDia; renderBalProd(); });
+    box.addEventListener("click", e => {
+      const b = e.target.closest("button[data-bp]");
+      if (b){ const k = b.dataset.bp, d = new Date((balProdDia || diaKey(new Date())) + "T12:00:00Z");
+        if (k === "ant"){ d.setUTCDate(d.getUTCDate() - 1); balProdDia = d.toISOString().slice(0, 10); } else if (k === "prox"){ d.setUTCDate(d.getUTCDate() + 1); balProdDia = d.toISOString().slice(0, 10); } else if (k === "hoje") balProdDia = diaKey(new Date()); else if (k === "add"){ run(() => balAdicionarPeso(false)); return; }
+        renderBalProd(); return; }
+      const aj = e.target.closest("button[data-pajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.pajuste)); return; }
+      const ds = e.target.closest("button[data-pdesc]"); if (ds){ run(() => balDescartar(ds.dataset.pdesc)); }
+    });
+  }
+  if (!balProdDia) balProdDia = diaKey(new Date());
+  $("balProdData").value = balProdDia;
+  const P = carPeriodos(), hr = e => parseInt(String(e.hora).slice(0, 2), 10) || 0, hm = e => String(e.hora).slice(0, 5);
+  const dia = balEv.filter(e => !e.desc && e.data === balProdDia).sort((a, b) => a.ms - b.ms);
+  const car = dia.filter(e => ehCarga(e, P)), livre = dia.filter(e => !ehCarga(e, P)), prod = livre.filter(e => hr(e) < PROD_FIM_H), tarde = livre.filter(e => hr(e) >= PROD_FIM_H);
+  const soma = a => a.reduce((t, e) => t + e.kg, 0), kg = soma(prod), n = prod.length;
+  const media = n ? kg / n : 0, mx = n ? Math.max(...prod.map(e => e.kg)) : 0, mn = n ? Math.min(...prod.map(e => e.kg)) : 0;
+  const porH = {}; prod.forEach(e => { const h = hr(e), o = (porH[h] ||= { n: 0, kg: 0 }); o.n++; o.kg += e.kg; });
+  const horas = Object.keys(porH).map(Number).sort((a, b) => a - b), h0 = horas.length ? horas[0] : 0, h1 = horas.length ? horas[horas.length - 1] : -1, maxH = Math.max(1, ...horas.map(h => porH[h].kg));
+  const linhasH = []; for (let h = h0; h <= h1; h++){ const o = porH[h] || { n: 0, kg: 0 }; linhasH.push(`<tr><td>${String(h).padStart(2, "0")}:00</td><td class="num">${fmtNum(o.n)}</td><td class="num"><b>${fmtNum(Math.round(o.kg))}</b></td><td style="width:45%"><div style="height:14px;border-radius:4px;background:var(--blue,#5EAAEC);width:${Math.round(o.kg / maxH * 100)}%"></div></td></tr>`); }
+  const pausas = []; for (let i = 1; i < prod.length; i++){ const g = (prod[i].ms - prod[i - 1].ms) / 60000; if (g > PAUSA_MIN) pausas.push(`${hm(prod[i - 1])} – ${hm(prod[i])} (${fmtNum(Math.round(g))} min)`); }
+  const nomes = [...new Set(P.filter(p => dia.some(e => e.ms >= p.de && e.ms <= p.ate)).map(p => p.nome).filter(Boolean))];
+  $("balProdCorpo").innerHTML = `<div class="kpis k4">` + kpi("blue", "Produção do dia", fmtNum(Math.round(kg)) + " kg", fmtDiaKey(balProdDia) + " · até 22:00") +
+      kpi("ok", "Fardos", fmtNum(n), n ? "média " + fmt1.format(media) + " kg" : "") + kpi("vio", "Maior / menor", n ? fmtNum(Math.round(mx)) + " / " + fmtNum(Math.round(mn)) + " kg" : "—", "") +
+      kpi("", "No carregamento", fmtNum(car.length) + " peso(s)", fmtNum(Math.round(soma(car))) + " kg" + (nomes.length ? " · " + esc(nomes.join(", ")) : "")) + `</div>` +
+    (tarde.length ? `<div class="muted" style="margin:8px 0">Depois das 22:00 (fora da produção do dia): ${fmtNum(tarde.length)} peso(s), ${fmtNum(Math.round(soma(tarde)))} kg.</div>` : "") +
+    (pausas.length ? `<div class="panel" style="margin:12px 0"><b>Pausas de mais de ${PAUSA_MIN} min sem fardo:</b><br>${pausas.map(esc).join("<br>")}</div>` : "") +
+    `<h3 style="margin:14px 0 6px">Por hora</h3><div class="table-wrap"><table><thead><tr><th>Hora</th><th class="num">Fardos</th><th class="num">kg</th><th></th></tr></thead><tbody>${linhasH.join("") || vazio(4, "Nenhuma produção neste dia.")}</tbody></table></div>` +
+    `<h3 style="margin:18px 0 6px">Pesos da produção</h3><div class="table-wrap"><table><thead><tr><th>Hora</th><th class="num">Peso (kg)</th><th class="num">Desde o anterior</th><th></th></tr></thead><tbody>` +
+    (prod.map((e, i) => { const g = i ? Math.round((e.ms - prod[i - 1].ms) / 60000) : null; return `<tr><td>${esc(e.hora)}</td><td class="num"><b>${fmt1.format(e.kg)}</b></td><td class="num">${g === null ? "—" : fmtNum(g) + " min"}</td><td>${ehAdmin ? `<button class="btn sm" data-pajuste="${esc(e.id)}">Ajustar</button> <button class="btn sm danger" data-pdesc="${esc(e.id)}">Descartar</button>` : ""}</td></tr>`; }).join("") || vazio(4, "Nenhum peso de produção neste dia.")) + `</tbody></table></div>`;
 }
 const BAL_LIMPAR = { data: "2026-12-03", itens: [["07:03:03",267],["07:04:13",375],["07:09:23",276],["07:18:04",233],["07:39:25",217],["07:40:34",222],["07:55:10",380]] };
 async function balLimparRepetidos(){
@@ -4008,7 +4064,7 @@ function iniciarListeners(){
     renderBalanca();
   }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
   unsubs.push(onSnapshot(collection(db, COL_BCG), snap => {
-    balCarga = {}; carEstado = null; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal();
+    balCarga = {}; carEstado = null; carHist = []; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else if (dc.id.startsWith("_carga_")) carHist.push(dc.data()); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal(); renderBalProd();
   }, err => { console.error("Erro " + COL_BCG + ":", err); aviso("Sem acesso a " + COL_BCG + ": publique as regras novas no Firestore.", true); }));
   unsubs.push(onSnapshot(collection(db, COL_APR), snap => {
     balApr = {}; snap.forEach(dc => { balApr[dc.id] = dc.data(); }); renderBalanca();
@@ -4075,7 +4131,7 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
