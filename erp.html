@@ -361,7 +361,8 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .area-c .bd{position:absolute;right:14px;bottom:14px;background:var(--err);color:#fff;border-radius:99px;font-size:12px;padding:1px 9px;font-weight:700}
 .hj-sec{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}
 .hj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.hj-k>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.hj-k span{color:var(--muted);font-size:13px}.hj-k b{display:block;font-size:26px;margin:2px 0}
+.hj-k>div,.hj-kb{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.hj-kb{font:inherit;text-align:left;color:var(--txt);cursor:pointer;transition:.15s}.hj-kb:hover{border-color:var(--blue);transform:translateY(-2px)}
+.hj-k span{color:var(--muted);font-size:13px}.hj-k b{display:block;font-size:26px;margin:2px 0}
 .hj-t{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
 .hj-truck{text-align:left;background:var(--card2);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;color:var(--txt)}.hj-truck small{display:block;color:var(--muted)}
 .hj-truck.e{border-left-color:var(--err)}.hj-truck.o{border-left-color:var(--ok)}
@@ -428,9 +429,9 @@ td.err{color:var(--err);font-weight:700}
 
 <!-- ================= ERP ================= -->
 <div id="telaErp">
-<header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Menu completo">☰</button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
+<header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Voltar ao início">🏠</button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
 <div class="tb-search"><input id="tbBusca" placeholder="Buscar placa, NF, MTR, cliente…" autocomplete="off"><div id="tbRes" class="tb-res hide"></div></div>
-<span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span></span></header>
+<span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbSair">Sair</button></span></header>
 <div class="drawer-bg hide" id="drawerBg"></div>
 <div class="app">
   <aside class="sidebar" id="sidebarEl">
@@ -592,9 +593,10 @@ td.err{color:var(--err);font-weight:700}
     <!-- ===== CARREGAMENTOS ===== -->
     <section class="view" id="v-carregamentos">
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
-      <div class="seg car-tabs" id="carTabs"><button data-cartab="rfid" class="on">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
+      <div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
+      <div id="carRes" style="margin-top:12px"></div>
       <div id="carProg" class="hide" style="margin-top:12px"></div>
       <div id="carBal" class="hide" style="margin-top:12px"></div>
     </section>
@@ -1272,7 +1274,8 @@ function detalheCarga(dia, novo, antigo){
 }
 
 function renderCarregamentos(){
-  carAbas(); if (carTab === "prog"){ renderProg(); return; }
+  carAbas(); if (carTab === "res"){ renderCarRes(); return; }
+  if (carTab === "prog"){ renderProg(); return; }
   if (carTab === "bal"){ renderCarBal(); return; }
   const ae = document.activeElement, det = $("carDetalhe");
   if (ae && det.contains(ae) && (ae.tagName === "INPUT" || ae.tagName === "SELECT")){ renderPendente = true; return; }   // não atrapalha quem está digitando
@@ -1638,7 +1641,7 @@ function paraLocal(id, d){
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
     ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
     status: d.status || "Ativa", carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
-    conf: Array.isArray(d.conferido) ? d.conferido : [], autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [] };
+    conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [] };
 }
 function paraDoc(n){
   return { data: n.data, cliente: n.cliente, placa: n.placa, mtr: n.mtr, nf: n.nf, peso_kg: n.peso, valor: n.valor == null ? null : n.valor, materiais: n.mats || [], obs: n.obs || "",
@@ -2022,13 +2025,15 @@ async function resolverDiv(it, acao){
   const { d, n, k } = it;
   if (acao === "alterar") return editarExp(n, "notas");
   if (acao === "excluir") return excluirExp([n], "nota " + n.nf);
-  const usar = acao === "usar";
-  const r = await abrirModal({ titulo: usar ? "Usar valor da planilha" : "Manter valor do ERP", ok: "Confirmar",
-    html: `<div class="txt"><b>NF ${esc(n.nf)}</b> · ${esc(n.cliente)}<br>${esc(d.t)}: ${d.dup ? "" : usar ? `ERP <b>${esc(String(n[d.f] === "" ? "vazio" : n[d.f]))}</b> passa a <b>${esc(String(d.v))}</b>` : "o valor do ERP fica como está e a pendência some"}</div>` });
+  const usar = acao === "usar", ref = doc(db, COL_EXP, n.id), conf = (n.conf || []).concat(k);
+  const r = await abrirModal({ titulo: usar ? "Usar valor da planilha" : "Ignorar divergência", ok: usar ? "Confirmar" : "Ignorar",
+    html: `<div class="txt"><b>NF ${esc(n.nf)}</b> · ${esc(n.cliente)}<br>${esc(d.t)}${d.dup ? "" : usar ? `: ERP <b>${esc(String(n[d.f] === "" ? "vazio" : n[d.f]))}</b> passa a <b>${esc(String(d.v))}</b>` : `: ERP <b>${esc(String(n[d.f] === "" || n[d.f] == null ? "vazio" : n[d.f]))}</b> × planilha <b>${esc(String(d.v))}</b>`}</div>`
+      + (usar ? "" : `<label class="muted" style="display:block;margin-top:10px">Justificativa (obrigatória)<br><input class="input" data-mf="just" placeholder="Ex.: o valor do ERP está correto, a planilha tem erro" style="width:100%"></label><div class="muted" style="margin-top:6px;font-size:12.5px">A divergência deixa de ficar vermelha. A justificativa fica registrada na nota.</div>`),
+    validar: dd => (!usar && String(dd.just || "").trim().length < 3) ? "Escreva a justificativa." : "" });
   if (!r) return;
-  const ref = doc(db, COL_EXP, n.id), conf = (n.conf || []).concat(k);
-  await updateDoc(ref, usar ? { [d.fs]: d.v, conferido: conf } : { conferido: conf });
-  aviso("Divergência resolvida ✔");
+  const chave = k.replace(/\W/g, "_");
+  await updateDoc(ref, usar ? { [d.fs]: d.v, conferido: conf } : { conferido: conf, ["conferido_just." + chave]: { texto: String(r.just).trim(), por: (($("usuarioLogado") || {}).textContent || "").trim(), em: new Date().toISOString() } });
+  aviso(usar ? "Valor atualizado ✔" : "Divergência ignorada e justificada ✔");
 }
 
 function renderPend(){
@@ -2043,14 +2048,16 @@ function renderPend(){
   const divs = divsAtivas(), total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length;
   try { window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, diverg: diverg.length }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
   const nb = $("navPend"); if (nb){ nb.textContent = total; nb.classList.toggle("hide", !total); }
-  const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou manter o do ERP.</div>`
+  const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou ignorar (pede justificativa e a linha deixa de ficar vermelha).</div>`
     + divs.map((it, i) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:240px"><span style="color:var(--err)">●</span> <b>NF ${esc(it.n.nf)}</b> · ${esc(it.n.cliente)} · ${fmtCurto(it.n.data)}<br><span style="color:var(--err)">${esc(it.d.t)}${it.d.dup ? "" : `: ERP ${esc(String(it.n[it.d.f] === "" || it.n[it.d.f] == null ? "vazio" : it.n[it.d.f]))} × planilha ${esc(String(it.d.v))}`}</span>${it.d.nota ? `<br><span class="muted" style="font-size:12px">${esc(it.d.nota)}</span>` : ""}</span>`
-      + `<button class="btn xs" data-div="${i}:alterar">Alterar</button>` + (it.d.dup ? `<button class="btn xs" data-div="${i}:excluir">Excluir</button>` : `<button class="btn xs" data-div="${i}:usar">Usar planilha</button>`) + `<button class="btn xs" data-div="${i}:manter">Manter ERP</button></div>`).join("") + `</div>` : "";
+      + `<button class="btn xs" data-div="${i}:alterar">Alterar</button>` + (it.d.dup ? `<button class="btn xs" data-div="${i}:excluir">Excluir</button>` : `<button class="btn xs" data-div="${i}:usar">Usar planilha</button>`) + `<button class="btn xs" data-div="${i}:manter">Ignorar</button></div>`).join("") + `</div>` : "";
+  const ign = []; DIVS.forEach(d => { const n = expNotas.find(x => x.id === "NF" + d.nf); if (!n) return; const k = d.nf + ":" + (d.f || "dup"), j = (n.confj || {})[k.replace(/\W/g, "_")]; if ((n.conf || []).includes(k) && j) ign.push(`<div style="padding:4px 0;border-bottom:1px solid var(--line)"><b>NF ${esc(n.nf)}</b> · ${esc(d.t)} — ${esc(j.texto || "")} <span class="muted">(${esc(j.por || "")} ${j.em ? new Date(j.em).toLocaleDateString("pt-BR") : ""})</span></div>`); });
+  const ignHtml = ign.length ? `<details class="panel" style="margin-bottom:14px"><summary class="muted" style="cursor:pointer">Divergências ignoradas com justificativa (${ign.length})</summary><div style="margin-top:8px">${ign.join("")}</div></details>` : "";
   box.onclick = e => { const b = e.target.closest("button[data-div]"); if (!b) return; const [i, a] = b.dataset.div.split(":"); const it = divsAtivas()[Number(i)]; if (it) run(() => resolverDiv(it, a)); };
-  if (!total){ box.innerHTML = cargas.length ? `<div class="panel" style="margin-bottom:14px"><span class="badge b-ok">Sem pendências</span> <span class="muted">Todos os carregamentos têm NF e os pesos conferem.</span></div>` : ""; return; }
+  if (!total){ box.innerHTML = ignHtml + (cargas.length ? `<div class="panel" style="margin-bottom:14px"><span class="badge b-ok">Sem pendências</span> <span class="muted">Todos os carregamentos têm NF e os pesos conferem.</span></div>` : ""); return; }
   const bloco = (titulo, dica, linhas) => linhas.length ? `<div style="margin-top:10px"><b>${titulo}</b> <span class="badge b-warn">${linhas.length}</span><div class="muted" style="font-size:12.5px;margin:2px 0 6px">${dica}</div>${linhas.slice(0, 12).join("")}${linhas.length > 12 ? `<div class="muted">… e mais ${linhas.length - 12}</div>` : ""}</div>` : "";
   const lin = (txt, btn) => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${txt}</span>${btn || ""}</div>`;
-  box.innerHTML = redHtml + (total > divs.length ? `<div class="panel" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">Pendências (${total - divs.length})</b>` : "<div>")
+  box.innerHTML = redHtml + ignHtml + (total > divs.length ? `<div class="panel" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">Pendências (${total - divs.length})</b>` : "<div>")
     + bloco("Pendente de emissão de NF", "Coletas já lançadas na planilha, com MTR, que ainda não têm número de NF. Quando a NF for lançada na planilha, a nota é completada na próxima importação.", pendEmi.map(n => lin(`${fmtCurto(n.data)} · ${esc(n.cliente)} · ${esc(fmtPlaca(n.placa) || "sem placa")} · MTR ${esc(n.mtr || "—")} · ${fmtNum(n.peso)} kg`)))
     + bloco("Carregamentos sem NF", "Informe o número da NF na aba Carregamentos, no campo NF, e a nota será criada sozinha.", semNf.map(c => { const dc = dadosCarga(c.id).salvo; return lin(`${fmtDiaKey(c.dia)} · ${fmtHora(c.ini)} · ${esc(dc.cliente || "sem cliente")} · ${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(c.peso)} kg`, `<button class="btn xs" data-gocar="${c.dia}">Abrir carregamento</button>`); }))
     + bloco("Notas sem carregamento", "Notas lançadas depois do início do RFID que ainda não foram ligadas a um carregamento.", nfSemCarga.map(n => lin(`${fmtCurto(n.data)} · NF ${esc(n.nf)} · ${esc(n.cliente)} · ${fmtNum(n.peso)} kg`)))
@@ -2798,7 +2805,7 @@ function edAtual(){
 }
 
 /* ---------- Carregamentos › Programar carregamento (simulação da carga do caminhão) ---------- */
-let carTab = "rfid", progs = [], pg = { id: "", cliente: "", placa: "", cap: "", data: "", obs: "", it: {} };
+let carTab = "res", progs = [], pg = { id: "", cliente: "", placa: "", cap: "", data: "", obs: "", it: {} };
 const PG_MATS = ED_TODOS;
 const PG_T = ["Ferroso", "Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];   /* contados em toneladas na planilha */
 const pgT = m => PG_T.includes(m);
@@ -2936,10 +2943,11 @@ async function pgExcluir(id){
 }
 function carAbas(){
   document.querySelectorAll("#carTabs [data-cartab]").forEach(b => b.classList.toggle("on", b.dataset.cartab === carTab));
-  const p = carTab === "prog", bl = carTab === "bal"; $("carProg").classList.toggle("hide", !p); $("carBal").classList.toggle("hide", !bl); $("carDiasInfo").classList.toggle("hide", p || bl); $("carDetalhe").classList.toggle("hide", p || bl);
+  const p = carTab === "prog", bl = carTab === "bal", rs = carTab === "res"; $("carProg").classList.toggle("hide", !p); $("carBal").classList.toggle("hide", !bl); $("carRes").classList.toggle("hide", !rs); $("carDiasInfo").classList.toggle("hide", p || bl || rs); $("carDetalhe").classList.toggle("hide", p || bl || rs);
   $("carSub").textContent = p ? "Monte a carga do caminhão com antecedência: escolha os materiais, veja fardos e peso estimado e imprima a lista de separação." : "Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.";
 }
 document.addEventListener("click", e => {
+  const rr = e.target.closest("[data-cres]"); if (rr){ carAbrirRes(rr.dataset.cres); return; }
   const t = e.target.closest("[data-cartab]"); if (t){ carTab = t.dataset.cartab; if (carTab === "prog" && !pg.data) pg = pgNovo(); renderCarregamentos(); return; }
   const box = e.target.closest("#carProg"); if (!box) return;
   const bt = e.target.closest("[data-pgop]"), tile = e.target.closest(".pgtile");
@@ -3356,7 +3364,7 @@ async function balAprovar(ids){
 }
 /* ===== CARREGAMENTOS · Pesos da balança: o operador marca quais pesos estáveis entram na carga; só os marcados somam no total ===== */
 const COL_BCG = "balanca_carga";
-let balCarga = {}, carNome = "", carDe = "", carAte = "", carAutoOk = false, carEstado = null, carHist = [];
+let carSel = null, carResMap = {}; let balCarga = {}, carNome = "", carDe = "", carAte = "", carAutoOk = false, carEstado = null, carHist = [];
 const carAberta = () => (carEstado && carEstado.aberta) ? normCarga(carEstado.nome) : "";
 const normCarga = t => String(t || "").trim().toUpperCase();
 function carBalMontar(){
@@ -3367,7 +3375,7 @@ function carBalMontar(){
       <label class="muted">Carga (placa ou cliente)<br><input class="input" id="carBalNome" list="carBalNomes" autocomplete="off" placeholder="Ex.: ABC1D23" style="min-width:200px" value="${esc(carNome)}"></label><datalist id="carBalNomes"></datalist>
       <label class="muted">De<br><input type="datetime-local" class="input" id="carBalDe" value="${carDe}"></label>
       <label class="muted">Até<br><input type="datetime-local" class="input" id="carBalAte" value="${carAte}"></label>
-      <button class="btn sm pri" id="carBalAbrir" data-cb="abrir">Abrir carga</button><button class="btn sm danger hide" id="carBalFechar" data-cb="fechar">Finalizar carga</button>
+      <button class="btn sm" data-cartab="res">← Resumo</button><button class="btn sm pri" id="carBalAbrir" data-cb="abrir">Abrir carga</button><button class="btn sm danger hide" id="carBalFechar" data-cb="fechar">Finalizar carga</button>
       <button class="btn sm" data-cb="add">Adicionar peso</button>
       <button class="btn sm" data-cb="nf">Pedidos NF + MTR (WhatsApp)</button>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
@@ -3375,13 +3383,46 @@ function carBalMontar(){
     <div id="carBalTot"></div>
     <div id="carBalSub"></div>
     <div class="table-wrap"><table><thead><tr><th style="width:44px"></th><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação / material</th><th>Corte</th></tr></thead><tbody id="carBalLista"></tbody></table></div>`;
-  $("carBalNome").addEventListener("input", e => { carNome = e.target.value; try { localStorage.setItem("carBalNome", carNome); } catch (x) {} renderCarBal(true); });
+  $("carBalNome").addEventListener("input", e => { carNome = e.target.value; carSel = null; try { localStorage.setItem("carBalNome", carNome); } catch (x) {} renderCarBal(true); });
   $("carBalDe").addEventListener("change", e => { carDe = e.target.value; renderCarBal(); });
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
   box.addEventListener("click", e => { const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
     const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; } if (b.dataset.cb === "nf"){ run(() => carBalPedido()); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
+}
+
+const fmtLocalDt = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: TZ }).replace(" ", "T").slice(0, 16);
+function carResumo(){
+  const pers = carPeriodos().filter(p => p.nome), grupos = {};
+  Object.values(balCarga).forEach(c => {
+    if (!c.carga || !c.ms) return;
+    const n = normCarga(c.carga), p = pers.find(x => normCarga(x.nome) === n && c.ms >= x.de && c.ms <= x.ate);
+    const key = p ? n + "|" + p.de : n + "|d" + diaKey(new Date(c.ms));
+    const g = (grupos[key] ||= { key, nome: c.carga, de: p ? p.de : 0, ate: p ? p.ate : 0, aberta: !!p && p.ate === Infinity && carAberta() === n, n: 0, kg: 0, ini: Infinity, fim: 0, mats: {} });
+    g.n++; g.kg += Number(c.kg) || 0; g.ini = Math.min(g.ini, c.ms); g.fim = Math.max(g.fim, c.ms);
+    const m = c.material || ""; if (m) g.mats[m] = (g.mats[m] || 0) + (Number(c.kg) || 0);
+  });
+  return Object.values(grupos).sort((a, b) => b.ini - a.ini);
+}
+function renderCarRes(){
+  const box = $("carRes"); if (!box) return;
+  const lista = carResumo(); carResMap = {}; lista.forEach(g => { carResMap[g.key] = g; });
+  const dh = ms => new Date(ms).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  if (!lista.length){ box.innerHTML = `<div class="panel"><div class="vazio-box">Nenhum carregamento pesado ainda. Abra uma carga na aba “Pesos da balança”.</div></div>`; return; }
+  box.innerHTML = `<div class="muted" style="margin-bottom:8px">${fmtNum(lista.length)} carregamento(s), do mais recente ao mais antigo. Clique em um para abrir a lista de pesos.</div>
+  <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Data / hora</th><th>Cliente / carga</th><th class="num">Pesos</th><th>Materiais</th><th class="num">Total (kg)</th><th>Situação</th></tr></thead><tbody>`
+  + lista.map(g => { const ms = Object.keys(g.mats).sort((a, b) => g.mats[b] - g.mats[a]);
+      return `<tr data-cres="${esc(g.key)}" style="cursor:pointer"><td>${dh(g.ini)}</td><td><b>${esc(g.nome)}</b></td><td class="num">${fmtNum(g.n)}</td><td>${ms.length ? ms.map(m => badgeMat(m)).join(" ") : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtNum(Math.round(g.kg))}</b></td><td>${g.aberta ? '<span class="badge b-warn">Em andamento</span>' : '<span class="badge b-ok">Finalizado</span>'}</td></tr>`; }).join("")
+  + `</tbody></table></div>`;
+}
+function carAbrirRes(key){
+  const g = carResMap[key]; if (!g) return;
+  carBalMontar();
+  carNome = g.nome; carSel = { de: g.de || g.ini, ate: (g.ate && isFinite(g.ate)) ? g.ate : g.fim + 1000 };
+  carDe = fmtLocalDt(g.ini); carAte = fmtLocalDt(g.fim);
+  const a = $("carBalNome"), b = $("carBalDe"), c = $("carBalAte"); if (a) a.value = carNome; if (b) b.value = carDe; if (c) c.value = carAte;
+  carAutoOk = true; carTab = "bal"; renderCarregamentos();
 }
 function carBalLinhas(){
   const de = carDe ? parseDt(carDe).getTime() : 0, ate = carAte ? parseDt(carAte).getTime() + 59999 : Infinity, n = normCarga(carNome);
@@ -3417,7 +3458,7 @@ async function carBalPedido(){
   try { await navigator.clipboard.writeText(mtr); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
 }
-async function carBalAbrir(){
+async function carBalAbrir(){ carSel = null;
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   if (carAberta()){ aviso("Já existe uma carga aberta (" + carEstado.nome + "). Finalize-a antes de abrir outra.", true); return; }
   const nome = carNome.trim(); if (!nome){ aviso("Digite o nome da carga (placa ou cliente).", true); return; }
@@ -3494,10 +3535,10 @@ function renderCarBal(soTotal){
     }
   }
   const ab = carAberta(), inp = $("carBalNome");
-  if (ab){ carNome = carEstado.nome; inp.value = carNome; }
+  if (ab && !carSel){ carNome = carEstado.nome; inp.value = carNome; }
   inp.disabled = !!ab; $("carBalAbrir").classList.toggle("hide", !!ab); $("carBalFechar").classList.toggle("hide", !ab);
   $("carBalEst").innerHTML = ab ? `Carga aberta: <b>${esc(carEstado.nome)}</b> desde ${new Date(carEstado.aberta_ms || Date.now()).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Só existe esta carga até você finalizá-la.` : `Nenhuma carga aberta. ${carEstado && carEstado.fechada_ms ? "A última (" + esc(carEstado.nome) + ") foi finalizada com " + fmtNum(Math.round(carEstado.total_kg || 0)) + " kg. " : ""}Digite o nome e clique em "Abrir carga" para começar a marcar pesos.`;
-  const L = carBalLinhas(), n = normCarga(carNome), mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
+  const L = carBalLinhas(), n = normCarga(carNome), mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n && (!carSel || (c.ms >= carSel.de && c.ms <= carSel.ate)));
   const kg = mine.reduce((t, c) => t + (Number(c.kg) || 0), 0), ms = mine.map(c => c.ms).sort((a, b) => a - b);
   const hh = m => new Date(m).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const noInt = L.filter(l => !l.marcado && !l.outra), kgLivre = noInt.reduce((t, l) => t + l.e.kg, 0);
@@ -4000,7 +4041,7 @@ const AREAS = [
     { t: "Prensa", vs: ["prensa", "prensaV"], sub: { prensa: "RFID", prensaV: "Veolia" } },
     { t: "Balança", vs: ["balanca", "pesTeste"], sub: { balanca: "Balança da prensa", pesTeste: "Pesagens (teste)" } }] },
   { k: "est", t: "Estoque", e: "📦", d: "Fardos · contagens · movimentos", tabs: [
-    { t: "Estoque atual", vs: ["estoque"] }, { t: "Contagem", vs: ["estDia", "conferencia"], sub: { estDia: "Estoque diário", conferencia: "Conferência" } }, { t: "Movimentos", vs: ["historico"] }] },
+    { t: "Contagem", vs: ["estDia", "conferencia"], sub: { estDia: "Estoque diário", conferencia: "Conferência" } }, { t: "Estoque atual", vs: ["estoque"] }, { t: "Movimentos", vs: ["historico"] }] },
   { k: "ana", t: "Análise", e: "📊", d: "Visão geral · tempos", tabs: [
     { t: "Visão geral", vs: ["visao"] }, { t: "Tempos", vs: ["expPatio", "expFat", "expCarga"], sub: { expPatio: "Pátio", expFat: "Nota", expCarga: "Carga" } }] },
   { k: "cli", t: "Clientes", e: "🤝", d: "Portal · pedidos · materiais e preços", tabs: [
@@ -4038,10 +4079,10 @@ function renderHoje2(){
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
   <div class="areas-big">${AREAS.map(a => `<button class="area-c" data-area="${a.k}"><span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}</div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
-  <div class="hj-k"><div><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></div>
-   <div><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></div>
-   <div><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></div>
-   <div><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></div></div>
+  <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
+   <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
+   <button class="hj-kb" data-v="carregamentos"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></button>
+   <button class="hj-kb" data-v="expNotas"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
   <div class="hj-sec">Caminhões do dia</div>
   ${cs.length ? `<div class="hj-t">${cs.map(c => { const dc = dadosCarga(c.id).salvo || {}, tn = !!nf6((infoCargas[c.id] || {}).nf); return `<button class="hj-truck ${tn ? "o" : "e"}" data-car="${esc(c.dia)}"><b>${esc(dc.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(Math.round(c.peso))} kg</small><small>${tn ? "NF " + esc(nf6(infoCargas[c.id].nf)) : "sem NF"} · início ${fmtHora(c.ini).slice(0, 5)}</small></button>`; }).join("")}</div>` : `<div class="muted">Nenhum carregamento hoje ainda.</div>`}
   <div class="hj-sec">Precisa de atenção</div>
@@ -4051,12 +4092,12 @@ function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
   sec.addEventListener("click", e => {
     const a = e.target.closest("[data-area]"); if (a){ const ar = AREAS.find(x => x.k === a.dataset.area); return irPara(ar.tabs[0].vs[0]); }
-    const c = e.target.closest("[data-car]"); if (c){ irPara("carregamentos"); return abrirDia("car", c.dataset.car, true); }
+    const c = e.target.closest("[data-car]"); if (c){ carTab = "rfid"; irPara("carregamentos"); return abrirDia("car", c.dataset.car, true); }
     const v = e.target.closest("button[data-v]"); if (v) irPara(v.dataset.v);
   });
   const ab = $("areaBar"); ab.addEventListener("click", e => { if (e.target.closest("[data-go-home]")) return irPara("inicio"); const b = e.target.closest("button[data-v]"); if (b) irPara(b.dataset.v); });
   const fecha = () => { $("sidebarEl").classList.remove("open"); $("drawerBg").classList.add("hide"); };
-  $("tbMenu").addEventListener("click", () => { const o = $("sidebarEl").classList.toggle("open"); $("drawerBg").classList.toggle("hide", !o); });
+  $("tbMenu").addEventListener("click", () => irPara("inicio")); $("tbSair").addEventListener("click", () => $("btnSair").click());
   $("drawerBg").addEventListener("click", fecha); window.fecharDrawer = fecha;
   $("tbHome").addEventListener("click", () => irPara("inicio"));
   const bu = $("tbBusca"), rs = $("tbRes");
@@ -4275,7 +4316,7 @@ function iniciarListeners(){
     renderBalanca();
   }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
   unsubs.push(onSnapshot(collection(db, COL_BCG), snap => {
-    balCarga = {}; carEstado = null; carHist = []; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else if (dc.id.startsWith("_carga_")) carHist.push(dc.data()); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal(); renderBalProd();
+    balCarga = {}; carEstado = null; carHist = []; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else if (dc.id.startsWith("_carga_")) carHist.push(dc.data()); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal(); if (carTab === "res") renderCarRes(); renderBalProd();
   }, err => { console.error("Erro " + COL_BCG + ":", err); aviso("Sem acesso a " + COL_BCG + ": publique as regras novas no Firestore.", true); }));
   unsubs.push(onSnapshot(collection(db, COL_APR), snap => {
     balApr = {}; snap.forEach(dc => { balApr[dc.id] = dc.data(); }); renderBalanca();
