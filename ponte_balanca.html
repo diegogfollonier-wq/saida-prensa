@@ -33,7 +33,7 @@ const $ = i => document.getElementById(i);
 let port = null, reader = null, lendo = false, buf = new Uint8Array(0), tmr = null;
 let atual = null, ultRecebido = 0, ultEnvio = 0, ultEnviado = null, seq = 0;
 const MIN_LOG = 20;                     // abaixo disso a balança é considerada vazia (mínimo da balança)
-let armado = null, evento = "";   // armado: vazia e pronta para registrar o próximo peso
+let evento = "";   // armado: vazia e pronta para registrar o próximo peso
 
 /* linha da balança: "ST,GS,+   97 kg" (ST = estável, US = instável) */
 function acha(s){
@@ -49,31 +49,35 @@ async function envia(r){
     $("nuvem").className = "s ok"; $("nuvem").textContent = "Nuvem: enviado às " + new Date().toLocaleTimeString("pt-BR");
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Nuvem: ERRO ao enviar (" + (e.code || e.message) + ")"; }
 }
-/* REGRA: um registro por fardo. Enquanto o fardo está na balança, a ponte mede quanto tempo cada peso ficou estável (patamar) e, quando a balança esvazia (abaixo de 20 kg), grava só o peso que ficou estável por MAIS tempo. O código do evento nasce no primeiro peso estável, para o coletor/celular poderem ligar o fardo a ele. */
-const TOL = 2;                           // oscilação (kg) que ainda conta como o mesmo patamar
-let ocup = null;                         // { id, ini, pats: [{kg, ini, fim, aberto}] }
-function melhor(o){ let b = null; o.pats.forEach(p => { if (!b || (p.fim - p.ini) >= (b.fim - b.ini)) b = p; }); return b; }
-async function grava(o){
-  const b = melhor(o); if (!b) return;
-  const ms = b.ini, d = new Date(ms);
+/* REGRA (por saída): a ponte acompanha os "degraus" de peso estável. Cada vez que o peso cai de forma estável, o que saiu da balança é um fardo (ou mais, se saíram juntos) e o registro leva o valor da queda. Queda menor que MIN_FARDO não conta. Quando a balança esvazia, o que restava sai e também é registrado.
+   Ex.: 598 -> 210 -> 0 registra 388 e 210. O código do evento nasce no primeiro peso estável (para o coletor/celular ligarem o fardo) e é usado no primeiro registro. */
+const MIN_FARDO = 100;                   // abaixo disso não conta como fardo
+const TOL = 2, CONF_MS = 2000;           // oscilação aceita (kg) e tempo estável para confirmar um degrau
+let nivel = null, pl = null, entradaId = "", entradaUsada = true, ultMs = 0;
+async function grava(kg, de, para){
+  let ms = Date.now(); if (ms <= ultMs) ms = ultMs + 1; ultMs = ms;
+  const id = (!entradaUsada && entradaId) ? entradaId : "B" + ms; if (id === entradaId) entradaUsada = true;
+  const d = new Date(ms);
   try {
-    await setDoc(doc(db, "balanca_eventos", o.id), { kg: b.kg, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", seg_estavel: Math.round((b.fim - b.ini) / 1000) });
+    await setDoc(doc(db, "balanca_eventos", id), { kg: Math.round(kg * 10) / 10, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", tipo: "saida", de_kg: de, para_kg: para });
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
+}
+function confirma(L){                    // um degrau de peso estável foi confirmado em L kg
+  if (nivel === null){ nivel = L; if (!entradaId){ entradaId = "B" + Date.now(); entradaUsada = true; evento = entradaId; ultEnviado = null; } return; }
+  if (nivel < MIN_LOG && L >= MIN_LOG){ entradaId = "B" + Date.now(); entradaUsada = false; evento = entradaId; ultEnviado = null; }
+  const queda = nivel - L;
+  if (queda >= MIN_FARDO) grava(queda, nivel, L);
+  nivel = L;
 }
 function aoLer(r){
   const agora = Date.now();
-  if (r.kg < MIN_LOG){                   // balança vazia: fecha o fardo anterior e arma o próximo
-    if (ocup){ const o = ocup; ocup = null; grava(o); }
-    armado = true; evento = ""; return;
+  if (r.kg < MIN_LOG){                   // balança vazia
+    if (nivel !== null && nivel >= MIN_FARDO) grava(nivel, nivel, 0);
+    nivel = 0; pl = null; evento = ""; entradaId = ""; entradaUsada = true; return;
   }
-  if (armado === null){ armado = false; return; }      // já havia peso quando a página abriu: espera esvaziar
-  if (!armado && !ocup) return;
-  if (r.est === true){
-    if (!ocup){ ocup = { id: "B" + agora, ini: agora, pats: [] }; armado = false; evento = ocup.id; ultEnviado = null; }
-    let p = ocup.pats[ocup.pats.length - 1];
-    if (p && p.aberto && Math.abs(r.kg - p.kg) <= TOL){ p.fim = agora; }
-    else { if (p) p.aberto = false; ocup.pats.push({ kg: r.kg, ini: agora, fim: agora, aberto: true }); }
-  } else if (ocup){ const p = ocup.pats[ocup.pats.length - 1]; if (p) p.aberto = false; }
+  if (r.est !== true){ pl = null; return; }
+  if (pl && Math.abs(r.kg - pl.kg) <= TOL){ if (!pl.ok && agora - pl.ini >= CONF_MS){ pl.ok = true; confirma(pl.kg); } }
+  else { pl = { kg: r.kg, ini: agora, ok: false }; }
 }
 function linha(txt){
   const r = acha(txt); if (!r) return;

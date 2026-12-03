@@ -3207,6 +3207,7 @@ function montarViewBalanca(){
     const b = e.target.closest("button[data-bal]"); if (!b) return; const a = b.dataset.bal;
     if (a === "apr") run(() => balAprovar([b.dataset.id]));
     else if (a === "des") run(() => balDesfazer(b.dataset.id));
+    else if (a === "aju") run(() => balAjustarPeso(b.dataset.id));
     else if (a === "limpar") run(() => balLimparRepetidos());
     else if (a === "todos") run(() => balAprovar(balLinhas().filter(l => l.st === "pend" && (balDia === "__t" || l.data === balDia)).map(l => l.p.id)));
   });
@@ -3232,8 +3233,8 @@ function renderBalanca(){
   const por = {}; G.forEach(l => { const o = (por[l.p.material] ||= { n: 0, kg: 0, ap: 0, pe: 0 }); o.n++; o.kg += l.kg; if (l.st === "aprov") o.ap += l.kg; else o.pe += l.kg; });
   $("balResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].n - por[a].n).map(m => { const o = por[m]; return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(o.n)}</td><td class="num">${fmtNum(Math.round(o.kg))}</td><td class="num">${fmtNum(Math.round(o.ap))}</td><td class="num">${fmtNum(Math.round(o.pe))}</td></tr>`; }).join("") || vazio(5, "Nenhum fardo gravado neste período.");
   tb.innerHTML = L.map(l => {
-    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p.id)}">Desfazer</button>` : "";
-    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b></td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}</td></tr>`;
+    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p.id)}">Desfazer</button>` : "", aju = balEv.some(x => x.id === l.k) ? ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button>` : "";
+    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b></td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${aju}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso neste período.");
 }
 async function balAprovar(ids){
@@ -3248,24 +3249,25 @@ async function balAprovar(ids){
 }
 /* ===== CARREGAMENTOS · Pesos da balança: o operador marca quais pesos estáveis entram na carga; só os marcados somam no total ===== */
 const COL_BCG = "balanca_carga";
-let balCarga = {}, carNome = "", carDe = "", carAte = "";
+let balCarga = {}, carNome = "", carDe = "", carAte = "", carAutoOk = false;
 const normCarga = t => String(t || "").trim().toUpperCase();
 function carBalMontar(){
   const box = $("carBal"); if (!box || box.dataset.ok) return; box.dataset.ok = "1";
   const hj = diaKey(new Date()); carDe = carDe || hj + "T00:00"; carAte = carAte || hj + "T23:59";
+  try { carNome = localStorage.getItem("carBalNome") || ""; } catch (e) {}
   box.innerHTML = `<div class="toolbar" style="flex-wrap:wrap;gap:10px;align-items:flex-end">
-      <label class="muted">Carga (placa ou cliente)<br><input class="input" id="carBalNome" list="carBalNomes" autocomplete="off" placeholder="Ex.: ABC1D23" style="min-width:200px"></label><datalist id="carBalNomes"></datalist>
+      <label class="muted">Carga (placa ou cliente)<br><input class="input" id="carBalNome" list="carBalNomes" autocomplete="off" placeholder="Ex.: ABC1D23" style="min-width:200px" value="${esc(carNome)}"></label><datalist id="carBalNomes"></datalist>
       <label class="muted">De<br><input type="datetime-local" class="input" id="carBalDe" value="${carDe}"></label>
       <label class="muted">Até<br><input type="datetime-local" class="input" id="carBalAte" value="${carAte}"></label>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
     <div id="carBalTot"></div>
     <div id="carBalSub"></div>
     <div class="table-wrap"><table><thead><tr><th style="width:44px"></th><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação / material</th><th>Corte</th></tr></thead><tbody id="carBalLista"></tbody></table></div>`;
-  $("carBalNome").addEventListener("input", e => { carNome = e.target.value; renderCarBal(true); });
+  $("carBalNome").addEventListener("input", e => { carNome = e.target.value; try { localStorage.setItem("carBalNome", carNome); } catch (x) {} renderCarBal(true); });
   $("carBalDe").addEventListener("change", e => { carDe = e.target.value; renderCarBal(); });
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
-  box.addEventListener("click", e => { const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
+  box.addEventListener("click", e => { const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
     const b = e.target.closest("button[data-cb]"); if (!b) return; const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
 function carBalLinhas(){
@@ -3308,6 +3310,12 @@ async function carBalReabrir(mat){
 }
 function renderCarBal(soTotal){
   carBalMontar(); const lista = $("carBalLista"); if (!lista) return;
+  if (!carAutoOk && Object.keys(balCarga).length){      // ao abrir: volta para a carga em andamento e para o dia em que ela começou
+    carAutoOk = true;
+    if (!normCarga(carNome)){ const ult = Object.values(balCarga).sort((a, b) => (b.aprovado_ms || 0) - (a.aprovado_ms || 0))[0]; if (ult){ carNome = ult.carga || ""; $("carBalNome").value = carNome; } }
+    const ms0 = Object.values(balCarga).filter(c => normCarga(c.carga) === normCarga(carNome)).map(c => c.ms || 0).filter(Boolean).sort((a, b) => a - b);
+    if (ms0.length){ carDe = diaKey(new Date(ms0[0])) + "T00:00"; $("carBalDe").value = carDe; }
+  }
   const L = carBalLinhas(), n = normCarga(carNome), mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
   const kg = mine.reduce((t, c) => t + (Number(c.kg) || 0), 0), ms = mine.map(c => c.ms).sort((a, b) => a - b);
   const hh = m => new Date(m).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -3328,7 +3336,7 @@ function renderCarBal(soTotal){
   const op = nomes.map(x => `<option value="${esc(x)}">`).join(""); if (dl.dataset.o !== op){ dl.innerHTML = op; dl.dataset.o = op; }
   lista.innerHTML = L.map(l => {
     const p = pesDocs.find(x => x.evento === l.e.id), sit = l.outra ? `<span class="badge">Carga ${esc(l.c.carga)}</span>` : (l.marcado && l.c.material ? badgeMat(l.c.material) : (p ? badgeMat(pesRot(p.material)) : '<span class="muted">só pesou</span>'));
-    const corte = (l.marcado && !l.c.material && ehAdmin) ? `<button class="btn sm pri" data-corte="${esc(l.e.id)}">Cortar aqui</button>` : "";
+    const corte = ((l.marcado && !l.c.material && ehAdmin) ? `<button class="btn sm pri" data-corte="${esc(l.e.id)}">Cortar aqui</button> ` : "") + (ehAdmin ? `<button class="btn sm" data-ajuste="${esc(l.e.id)}">Ajustar</button>` : "");
     const dis = (!n || l.outra || !ehAdmin) ? " disabled" : "";
     return `<tr style="${l.outra ? "opacity:.5" : ""}"><td><input type="checkbox" style="width:22px;height:22px" data-cbid="${esc(l.e.id)}"${l.marcado ? " checked" : ""}${dis}></td><td>${fmtDiaKey(l.e.data)}</td><td>${esc(l.e.hora)}</td><td class="num"><b>${fmt1.format(l.e.kg)}</b></td><td>${sit}</td><td>${corte}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso estável neste intervalo.");
@@ -3345,6 +3353,17 @@ async function balLimparRepetidos(){
   if (!r) return;
   await gravarLote(alvo, (b, e) => { b.delete(doc(db, COL_BEV, e.id)); });
   aviso("Repetidos apagados ✔");
+}
+async function balAjustarPeso(id){
+  const e = balEv.find(x => x.id === id); if (!e) return;
+  const r = await abrirModal({ titulo: "Ajustar peso", ok: "Salvar peso",
+    html: `<div class="txt">${fmtDiaKey(e.data)} · ${esc(e.hora)} · peso registrado <b>${fmt1.format(e.kg)} kg</b></div><label>Peso correto (kg)</label><input class="input" type="text" inputmode="decimal" data-mf="kg" value="${String(e.kg).replace(".", ",")}">`,
+    validar: d => !(lerNum(d.kg) > 0) ? "Informe um peso válido." : "" });
+  if (!r) return;
+  const kg = Math.round(lerNum(r.kg) * 10) / 10, por = (auth.currentUser || {}).email || "";
+  await updateDoc(doc(db, COL_BEV, id), { kg, kg_original: e.kgOrig != null ? e.kgOrig : e.kg, ajustado_ms: Date.now(), ajustado_por: por });
+  if (balCarga[id]) await updateDoc(doc(db, COL_BCG, id), { kg });
+  aviso("Peso ajustado ✔");
 }
 async function balDesfazer(id){
   const r = await abrirModal({ titulo: "Desfazer aprovação", html: "<p>Voltar este fardo para pendente?</p>", ok: "Desfazer" });
@@ -3904,7 +3923,7 @@ function iniciarListeners(){
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
     balEv = []; balErro = "";
-    snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0 }); });
+    snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null }); });
     renderBalanca();
   }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
   unsubs.push(onSnapshot(collection(db, COL_BCG), snap => {
