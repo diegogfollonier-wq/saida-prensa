@@ -115,7 +115,10 @@ function aoLer(r){
   if (pl && Math.abs(r.kg - pl.kg) <= TOL){ if (!pl.ok && agora - pl.ini >= CONF_MS){ pl.ok = true; confirma(pl.kg); } }
   else { pl = { kg: r.kg, ini: agora, ok: false }; }
 }
-document.addEventListener("click", e => { if (e.target && e.target.id === "bLimpa"){ if (confirm("Limpar a lista da ponte? Os pesos continuam salvos no ERP.")){ ultimos = []; pinta(); } } });
+document.addEventListener("click", e => { if (e.target && e.target.id === "bLimpa"){ const pend = ultimos.filter(u => u.st !== "ok" && u.st !== "desc").length;
+    let ok = confirm("Tem certeza que quer LIMPAR a lista da ponte?\n\nOs pesos que já estão com 'enviado' continuam salvos no ERP.");
+    if (ok && pend) ok = confirm("ATENÇÃO: " + pend + " registro(s) AINDA NÃO FORAM ENVIADOS ao ERP.\n\nSe continuar, esses pesos serão PERDIDOS.\n\nQuer mesmo limpar assim mesmo?");
+    if (ok){ ultimos = []; pinta(); } } });
 pinta();
 function linha(txt){
   const r = acha(txt); if (!r) return;
