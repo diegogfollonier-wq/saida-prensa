@@ -33,7 +33,7 @@ const $ = i => document.getElementById(i);
 let port = null, reader = null, lendo = false, buf = new Uint8Array(0), tmr = null;
 let atual = null, ultRecebido = 0, ultEnvio = 0, ultEnviado = null, seq = 0;
 const MIN_LOG = 20;                     // abaixo disso a balança é considerada vazia (mínimo da balança)
-let armado = null, ultKg = null, evento = "";   // armado: vazia e pronta para registrar o próximo peso
+let armado = null, evento = "";   // armado: vazia e pronta para registrar o próximo peso
 
 /* linha da balança: "ST,GS,+   97 kg" (ST = estável, US = instável) */
 function acha(s){
@@ -49,23 +49,36 @@ async function envia(r){
     $("nuvem").className = "s ok"; $("nuvem").textContent = "Nuvem: enviado às " + new Date().toLocaleTimeString("pt-BR");
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Nuvem: ERRO ao enviar (" + (e.code || e.message) + ")"; }
 }
-/* registra cada peso estável (>= mínimo) no histórico: dia, hora e kg. Um novo registro só nasce depois que a balança esvaziar ou o peso mudar 5 kg ou mais */
-async function registra(kg){
-  const ms = Date.now(), id = "B" + ms, d = new Date(ms);
-  evento = id; ultKg = kg;
+/* REGRA: um registro por fardo. Enquanto o fardo está na balança, a ponte mede quanto tempo cada peso ficou estável (patamar) e, quando a balança esvazia (abaixo de 20 kg), grava só o peso que ficou estável por MAIS tempo. O código do evento nasce no primeiro peso estável, para o coletor/celular poderem ligar o fardo a ele. */
+const TOL = 2;                           // oscilação (kg) que ainda conta como o mesmo patamar
+let ocup = null;                         // { id, ini, pats: [{kg, ini, fim, aberto}] }
+function melhor(o){ let b = null; o.pats.forEach(p => { if (!b || (p.fim - p.ini) >= (b.fim - b.ini)) b = p; }); return b; }
+async function grava(o){
+  const b = melhor(o); if (!b) return;
+  const ms = b.ini, d = new Date(ms);
   try {
-    await setDoc(doc(db, "balanca_eventos", id), { kg: kg, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte" });
+    await setDoc(doc(db, "balanca_eventos", o.id), { kg: b.kg, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", seg_estavel: Math.round((b.fim - b.ini) / 1000) });
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
 }
-async function aoLer(r){
-  if (r.kg < MIN_LOG){ armado = true; ultKg = null; evento = ""; return; }
-  if (armado === null){ armado = false; ultKg = r.kg; return; }      // já havia peso quando a página abriu: não registra de novo
-  if (r.est === true && (armado || (ultKg != null && Math.abs(r.kg - ultKg) >= 5))){ armado = false; await registra(r.kg); ultEnviado = null; }
+function aoLer(r){
+  const agora = Date.now();
+  if (r.kg < MIN_LOG){                   // balança vazia: fecha o fardo anterior e arma o próximo
+    if (ocup){ const o = ocup; ocup = null; grava(o); }
+    armado = true; evento = ""; return;
+  }
+  if (armado === null){ armado = false; return; }      // já havia peso quando a página abriu: espera esvaziar
+  if (!armado && !ocup) return;
+  if (r.est === true){
+    if (!ocup){ ocup = { id: "B" + agora, ini: agora, pats: [] }; armado = false; evento = ocup.id; ultEnviado = null; }
+    let p = ocup.pats[ocup.pats.length - 1];
+    if (p && p.aberto && Math.abs(r.kg - p.kg) <= TOL){ p.fim = agora; }
+    else { if (p) p.aberto = false; ocup.pats.push({ kg: r.kg, ini: agora, fim: agora, aberto: true }); }
+  } else if (ocup){ const p = ocup.pats[ocup.pats.length - 1]; if (p) p.aberto = false; }
 }
 function linha(txt){
   const r = acha(txt); if (!r) return;
   atual = r; ultRecebido = Date.now();
-  aoLer(r).then(() => { if ((r.kg + "|" + r.est + "|" + evento) !== ultEnviado) { /* o envio normal abaixo cuida */ } });
+  aoLer(r);
   $("peso").innerHTML = r.kg.toLocaleString("pt-BR") + "<small> kg</small>";
   $("est").className = r.est ? "ok" : "warn"; $("est").textContent = r.est === true ? "estável" : r.est === false ? "instável" : "";
   if ((r.kg + "|" + r.est + "|" + evento) !== ultEnviado && Date.now() - ultEnvio > 300) envia(r);
