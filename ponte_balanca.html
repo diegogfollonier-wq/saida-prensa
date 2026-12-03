@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{color:#7E9AA6;font-w
 </div><div id="st" class="warn" style="margin-top:10px">Desconectado.</div></div>
 <div class="box"><div id="peso">—<small> kg</small></div><div id="est"></div><div id="nuvem" class="s" style="margin-top:10px">Nuvem: aguardando…</div></div>
 <div class="box"><div class="row" style="justify-content:space-between"><div><div class="s" style="margin:0">Na balança agora (degrau confirmado)</div><div class="big" id="nivel">—</div></div><div><div class="s" style="margin:0">Já saiu desde que foi ocupada</div><div class="big" id="saiu">—</div></div></div></div>
-<div class="box"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><div class="s" style="margin:0">Registros enviados ao ERP (ficam aqui até você limpar)</div><button id="bLimpa" style="padding:6px 12px;font-size:14px">Limpar lista</button></div><div id="ultTot" class="s" style="margin:0 0 6px"></div>
+<div class="box"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><div class="s" style="margin:0">Registros enviados ao ERP (ficam aqui até você limpar)</div><button id="bLimpa" style="padding:6px 12px;font-size:14px">Limpar lista</button></div><div id="ultPend" style="display:none;margin:0 0 8px;padding:10px 12px;border-radius:8px;background:#5a3b0a;border:1px solid #f5b84a;color:#ffd48a;font-weight:700"></div><div id="ultTot" class="s" style="margin:0 0 6px"></div>
 <table><thead><tr><th>Hora</th><th class="n">Peso (kg)</th><th>Degrau</th><th>Envio</th></tr></thead><tbody id="ult"><tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr></tbody></table></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -69,9 +69,11 @@ function pinta(){ salva();
   const L = ultimos.filter(ativo), tot = L.reduce((t, u) => t + (u.kg || 0), 0); $("ultTot").textContent = ultimos.length ? L.length + " registro(s) · " + tot.toLocaleString("pt-BR") + " kg" + (ultimos.length > L.length ? " (" + (ultimos.length - L.length) + " descartado(s))" : "") : "";
   $("nivel").textContent = nivel === null ? "—" : (nivel < MIN_LOG ? "vazia" : nivel.toLocaleString("pt-BR") + " kg");
   $("saiu").textContent = saiu ? saiu.toLocaleString("pt-BR") + " kg" : "—";
+  const pend = ultimos.filter(u => u.st !== "ok" && u.st !== "desc").length;
+  $("ultPend").style.display = pend ? "block" : "none"; $("ultPend").textContent = pend ? "⚠ " + pend + " registro(s) ainda não enviado(s) ao ERP. Não limpe a lista nem feche esta página até aparecer \"enviado ✔\"." : "";
   const agora = Date.now();
   const sit = u => u.st === "ok" ? ['ok', "enviado ✔"] : u.st === "desc" ? ['s', "descartado (voltou à balança)"] : u.st === "erro" ? ['er', "ERRO · tentando de novo"] : ['warn', "aguardando " + Math.max(0, Math.ceil((ESPERA_MS - (agora - u.t0)) / 1000)) + " s"];
-  $("ult").innerHTML = ultimos.length ? ultimos.map(u => { const t = sit(u); return `<tr${u.st === "desc" ? ' style="opacity:.55;text-decoration:line-through"' : ""}><td>${u.dia ? u.dia + " " : ""}${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${t[0]}" style="text-decoration:none">${t[1]}</td></tr>`; }).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
+  $("ult").innerHTML = ultimos.length ? ultimos.slice(0, 40).map(u => { const t = sit(u); return `<tr${u.st === "desc" ? ' style="opacity:.55;text-decoration:line-through"' : ""}><td>${u.dia ? u.dia + " " : ""}${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${t[0]}" style="text-decoration:none">${t[1]}</td></tr>`; }).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
 }
 async function enviaReg(reg){
   reg.st = "enviando"; const d = new Date(reg.ms);
@@ -86,7 +88,7 @@ function grava(kg, de, para){            // o registro fica em espera; só é en
   const id = (!entradaUsada && entradaId) ? entradaId : "B" + ms; if (id === entradaId) entradaUsada = true;
   const d = new Date(ms); saiu += kg;
   ultimos.unshift({ id: id, ms: ms, t0: Date.now(), st: "espera", dia: d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }), kg: Math.round(kg * 10) / 10, de: de, para: para });
-  ultimos.length = Math.min(ultimos.length, 40); pinta();
+  ultimos.length = Math.min(ultimos.length, 500); pinta();
 }
 function volta(sobe){                    // o peso subiu: se for igual a uma saída ainda em espera, é o mesmo fardo que voltou
   const u = ultimos.find(x => x.st === "espera" && Math.abs(x.kg - sobe) <= TOL_VOLTA);
