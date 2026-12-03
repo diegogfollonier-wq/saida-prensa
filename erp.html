@@ -3272,7 +3272,7 @@ function carBalMontar(){
   $("carBalDe").addEventListener("change", e => { carDe = e.target.value; renderCarBal(); });
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
-  box.addEventListener("click", e => { const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
+  box.addEventListener("click", e => { const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
     const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
@@ -3321,8 +3321,20 @@ async function carBalCortar(id){
     html: `<div class="txt">Os <b>${fmtNum(ids.length)}</b> peso(s) em aberto até ${esc(alvo.hora)} (<b>${fmtNum(Math.round(kg))} kg</b>) serão deste material.</div><label>Material</label>${selMat("material", "")}`,
     validar: d => (!d.material || d.material === "—") ? "Escolha o material." : "" });
   if (!r) return;
-  await gravarLote(ids, (b, i) => { b.update(doc(db, COL_BCG, i), { material: r.material }); });
+  const cid = Date.now();
+  await gravarLote(ids, (b, i) => { b.update(doc(db, COL_BCG, i), { material: r.material, corte: cid }); });
   aviso("Material definido ✔");
+}
+const trechoKey = c => c.material ? (c.corte ? "c" + c.corte : "m" + c.material) : "";
+async function carBalReabrirTrecho(key){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const n = normCarga(carNome), ids = Object.keys(balCarga).filter(i => normCarga(balCarga[i].carga) === n && trechoKey(balCarga[i]) === key);
+  if (!ids.length) return;
+  const mat = balCarga[ids[0]].material, kg = ids.reduce((t, i) => t + (Number(balCarga[i].kg) || 0), 0);
+  const r = await abrirModal({ livre: true, titulo: "Reabrir trecho", ok: "Reabrir", html: `<div class="txt">Tirar o material <b>${esc(mat)}</b> só deste trecho (${fmtNum(ids.length)} peso(s), ${fmtNum(Math.round(kg))} kg)? Eles voltam para "em aberto" e continuam no total da carga. Os outros trechos não mudam.</div>` });
+  if (!r) return;
+  await gravarLote(ids, (b, i) => { b.update(doc(db, COL_BCG, i), { material: "", corte: 0 }); });
+  aviso("Trecho reaberto ✔");
 }
 async function carBalReabrir(mat){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
@@ -3330,7 +3342,7 @@ async function carBalReabrir(mat){
   if (!ids.length) return;
   const r = await abrirModal({ livre: true, titulo: "Reabrir material", ok: "Reabrir", html: `<div class="txt">Tirar o material <b>${esc(mat)}</b> de ${fmtNum(ids.length)} peso(s)? Eles voltam para "em aberto" e continuam no total da carga.</div>` });
   if (!r) return;
-  await gravarLote(ids, (b, i) => { b.update(doc(db, COL_BCG, i), { material: "" }); });
+  await gravarLote(ids, (b, i) => { b.update(doc(db, COL_BCG, i), { material: "", corte: 0 }); });
   aviso("Material reaberto ✔");
 }
 function renderCarBal(soTotal){
@@ -3361,9 +3373,12 @@ function renderCarBal(soTotal){
   const grp = {}; mine.forEach(c => { const m = c.material || ""; (grp[m] ||= { n: 0, kg: 0 }); grp[m].n++; grp[m].kg += Number(c.kg) || 0; });
   const ordem = Object.keys(grp).filter(m => m).sort((a, b) => grp[b].kg - grp[a].kg);
   $("carBalSub").innerHTML = (n && mine.length) ? `<div class="table-wrap" style="margin-bottom:12px"><table><thead><tr><th>Subtotal por material</th><th class="num">Pesos</th><th class="num">kg</th><th></th></tr></thead><tbody>` +
-    ordem.map(m => `<tr><td>${badgeMat(m)}</td><td class="num">${fmtNum(grp[m].n)}</td><td class="num"><b>${fmtNum(Math.round(grp[m].kg))}</b></td><td><button class="btn sm" data-reabrir="${esc(m)}">Reabrir</button></td></tr>`).join("") +
+    ordem.map(m => `<tr><td>${badgeMat(m)}</td><td class="num">${fmtNum(grp[m].n)}</td><td class="num"><b>${fmtNum(Math.round(grp[m].kg))}</b></td><td><button class="btn sm" data-reabrir="${esc(m)}">Reabrir todos</button></td></tr>`).join("") +
     (grp[""] ? `<tr><td><span class="muted">Em aberto (sem material ainda)</span></td><td class="num">${fmtNum(grp[""].n)}</td><td class="num"><b>${fmtNum(Math.round(grp[""].kg))}</b></td><td></td></tr>` : "") +
     `<tr><td><b>Total geral da carga</b></td><td class="num"><b>${fmtNum(mine.length)}</b></td><td class="num"><b>${fmtNum(Math.round(kg))}</b></td><td></td></tr></tbody></table></div>` : "";
+  const tr = {}; mine.forEach(c => { const k = trechoKey(c); if (!k) return; const o = (tr[k] ||= { k, mat: c.material, n: 0, kg: 0, ini: Infinity, fim: 0 }); o.n++; o.kg += Number(c.kg) || 0; o.ini = Math.min(o.ini, c.ms || 0); o.fim = Math.max(o.fim, c.ms || 0); });
+  const trs = Object.values(tr).sort((a, b) => a.ini - b.ini), hm = m => new Date(m).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  if (trs.length) $("carBalSub").innerHTML += `<div class="table-wrap" style="margin-bottom:12px"><table><thead><tr><th>Trechos (cortes)</th><th>Horário</th><th class="num">Pesos</th><th class="num">kg</th><th></th></tr></thead><tbody>` + trs.map(o => `<tr><td>${badgeMat(o.mat)}</td><td>${hm(o.ini)} – ${hm(o.fim)}</td><td class="num">${fmtNum(o.n)}</td><td class="num"><b>${fmtNum(Math.round(o.kg))}</b></td><td><button class="btn sm" data-reabrirt="${esc(o.k)}">Reabrir trecho</button></td></tr>`).join("") + `</tbody></table></div>`;
   const nomes = [...new Set(Object.values(balCarga).map(c => c.carga).filter(Boolean))].sort(); const dl = $("carBalNomes");
   const op = nomes.map(x => `<option value="${esc(x)}">`).join(""); if (dl.dataset.o !== op){ dl.innerHTML = op; dl.dataset.o = op; }
   lista.innerHTML = L.map(l => {
