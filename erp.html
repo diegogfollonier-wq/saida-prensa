@@ -359,6 +359,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .area-c:hover{border-color:var(--blue);transform:translateY(-2px)}
 .area-c .e{font-size:42px;display:block}.area-c b{display:block;font-size:19px;margin-top:10px}.area-c small{color:var(--muted);font-size:13.5px}
 .area-c .bd{position:absolute;right:14px;bottom:14px;background:var(--err);color:#fff;border-radius:99px;font-size:12px;padding:1px 9px;font-weight:700}
+.bdtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.bdtabs button{padding:8px 16px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--txt2);font-size:14px}.bdtabs button.on{background:var(--blue);color:#06202e;font-weight:700;border-color:var(--blue)}.bdtabs .count{margin-left:4px;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:rgba(229,115,107,.25);color:var(--err)}
 .hj-sec{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}
 .hj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .hj-k>div,.hj-kb{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.hj-kb{font:inherit;text-align:left;color:var(--txt);cursor:pointer;transition:.15s}.hj-kb:hover{border-color:var(--blue);transform:translateY(-2px)}
@@ -1670,9 +1671,33 @@ function montarViewsExp(){
       <div class="sub" id="${t.id}Info" style="margin-bottom:10px"></div>
       <div id="${t.id}Resumo"></div>
       <div id="${t.id}Lista"></div>${k === "notas" ? "</div>" : ""}`;
+
+    if (k === "notas"){
+      const nova = `<button class="btn sm pri" data-expbtn="novo">+ Nova nota</button>`, ferr = extra.replace(nova, "");
+      sec.innerHTML = `
+      <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
+      <div id="expNotasErro"></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button></div>
+      <div id="bdSem">
+        <div class="toolbar">
+          <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
+          <select class="input" id="expNotasCli"><option value="">Todos os clientes</option></select>
+          <label class="muted" for="expNotasDe">De</label><input class="input" type="date" id="expNotasDe" title="De"><label class="muted" for="expNotasAte">até</label><input class="input" type="date" id="expNotasAte" title="Até">
+          <button class="btn sm" data-expbtn="limpar">Limpar filtros</button>${nova}
+        </div>
+        <div class="toolbar" style="margin-bottom:8px"><span class="muted">Período rápido:</span><button class="btn xs" data-per="hoje">Hoje</button><button class="btn xs" data-per="7">Últimos 7 dias</button><button class="btn xs" data-per="mes">Este mês</button><button class="btn xs" data-per="mesant">Mês anterior</button><button class="btn xs" data-per="tudo">Tudo</button></div>
+        <div class="sub" id="expNotasInfo" style="margin-bottom:10px"></div>
+        <div id="expNotasLista"></div>
+      </div>
+      <div id="bdPend" class="hide"><div id="expNotasPend"></div></div>
+      <div id="bdCons" class="hide">${menuConsultas()}<div id="expNotasConsulta" class="hide"></div></div>
+      <div id="bdTot" class="hide"><div class="kpis k4" id="expNotasKpis"></div><div id="expNotasResumo"></div></div>
+      <div id="bdFer" class="hide"><div class="panel"><div class="toolbar" style="flex-wrap:wrap">${ferr}</div></div></div>`;
+    }
     [t.id + "Q", t.id + "De", t.id + "Ate", t.id + "Cli", t.id + "Mostrar", k === "fat" ? "expFatOrd" : "x_"].forEach(i => { const el = $(i); if (el) el.addEventListener(i.endsWith("Q") ? "input" : "change", () => renderExp(k)); });
     if (k === "notas"){ sec.addEventListener("input", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); sec.addEventListener("change", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); }
     sec.addEventListener("click", e => {
+      const bt = e.target.closest("button[data-bdtab]"); if (bt){ bdAba(bt.dataset.bdtab); return; }
       const pb = e.target.closest("button[data-per]");
       if (pb){
         const hj = diaKey(new Date()), y = Number(hj.slice(0, 4)), m = Number(hj.slice(5, 7)), pad = n => String(n).padStart(2, "0"); let de = "", ate = "";
@@ -2079,6 +2104,7 @@ function renderPend(){
   const pendEmi = expNotas.filter(n => n.status !== "Cancelada" && !n.nf).sort((a, b) => a.data < b.data ? 1 : -1);
   const divs = divsAtivas(), total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length;
   try { window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, diverg: diverg.length }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
+  const bn = $("bdPendN"); if (bn){ bn.textContent = total; bn.classList.toggle("hide", !total); }
   const nb = $("navPend"); if (nb){ nb.textContent = total; nb.classList.toggle("hide", !total); }
   const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou ignorar (pede justificativa e a linha deixa de ficar vermelha).</div>`
     + divs.map((it, i) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:240px"><span style="color:var(--err)">●</span> <b>NF ${esc(it.n.nf)}</b> · ${esc(it.n.cliente)} · ${fmtCurto(it.n.data)}<br><span style="color:var(--err)">${esc(it.d.t)}${it.d.dup ? "" : `: ERP ${esc(String(it.n[it.d.f] === "" || it.n[it.d.f] == null ? "vazio" : it.n[it.d.f]))} × planilha ${esc(String(it.d.v))}`}</span>${it.d.nota ? `<br><span class="muted" style="font-size:12px">${esc(it.d.nota)}</span>` : ""}</span>`
@@ -2209,8 +2235,14 @@ const Q_DEF = {
 };
 let consulta = "todas", ultimoCsv = null;
 const qv = id => { const el = $("q_" + id); return el ? el.value.trim() : ""; };
+let bdTab = "sem";
+function bdAba(t){
+  bdTab = t;
+  [["sem", "bdSem"], ["pend", "bdPend"], ["cons", "bdCons"], ["tot", "bdTot"], ["fer", "bdFer"]].forEach(([k, id]) => { const el = $(id); if (el) el.classList.toggle("hide", k !== t); });
+  document.querySelectorAll("#bdTabs button").forEach(b => b.classList.toggle("on", b.dataset.bdtab === t));
+}
 function menuConsultas(){
-  return `<div class="qmenu" id="expNotasMenu">${Object.keys(Q_DEF).map(k => `<button class="qbtn ${k === consulta ? "on" : ""}" data-q="${k}">${Q_DEF[k].t}<small>${Q_DEF[k].s}</small></button>`).join("")}</div>`;
+  return `<div class="qmenu" id="expNotasMenu">${Object.keys(Q_DEF).filter(k => k !== "todas").map(k => `<button class="qbtn ${k === consulta ? "on" : ""}" data-q="${k}">${Q_DEF[k].t}<small>${Q_DEF[k].s}</small></button>`).join("")}</div>`;
 }
 function campoQ(c){
   const nomes = [...new Set(expNotas.map(n => n.cliente).filter(Boolean))].sort();
@@ -2227,10 +2259,9 @@ function campoQ(c){
 function setConsulta(c, pre){
   consulta = c;
   $("expNotasMenu").querySelectorAll(".qbtn").forEach(b => b.classList.toggle("on", b.dataset.q === c));
-  const box = $("expNotasConsulta"), pad = $("expNotasPadrao");
-  $("expNotasPend").classList.toggle("hide", c !== "todas");
-  if (c === "todas"){ box.classList.add("hide"); pad.classList.remove("hide"); renderExp("notas"); return; }
-  pad.classList.add("hide"); box.classList.remove("hide");
+  const box = $("expNotasConsulta");
+  if (c === "todas"){ box.classList.add("hide"); bdAba("sem"); renderExp("notas"); return; }
+  bdAba("cons"); box.classList.remove("hide");
   box.innerHTML = `<div class="toolbar" id="qForm">${Q_DEF[c].campos.map(campoQ).join("")}<button class="btn sm" data-qbtn="limpar">Limpar</button><button class="btn sm" data-qbtn="csv">Baixar CSV</button></div><div class="sub" id="qInfo" style="margin-bottom:10px"></div><div id="qRes"></div>`;
   if (pre) Object.keys(pre).forEach(k => { const el = $("q_" + k); if (el) el.value = pre[k]; });
   renderConsulta();
@@ -4114,18 +4145,18 @@ function renderHoje2(){
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></button>
-   <button class="hj-kb" data-v="expNotas"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
+   <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
   <div class="hj-sec">Caminhões do dia</div>
   ${cs.length ? `<div class="hj-t">${cs.map(c => { const dc = dadosCarga(c.id).salvo || {}, tn = !!nf6((infoCargas[c.id] || {}).nf); return `<button class="hj-truck ${tn ? "o" : "e"}" data-car="${esc(c.dia)}"><b>${esc(dc.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(Math.round(c.peso))} kg</small><small>${tn ? "NF " + esc(nf6(infoCargas[c.id].nf)) : "sem NF"} · início ${fmtHora(c.ini).slice(0, 5)}</small></button>`; }).join("")}</div>` : `<div class="muted">Nenhum carregamento hoje ainda.</div>`}
   <div class="hj-sec">Precisa de atenção</div>
-  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}"><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}`;
+  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}`;
 }
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
   sec.addEventListener("click", e => {
     const a = e.target.closest("[data-area]"); if (a){ const ar = AREAS.find(x => x.k === a.dataset.area); return irPara(ar.tabs[0].vs[0]); }
     const c = e.target.closest("[data-car]"); if (c){ carTab = "rfid"; irPara("carregamentos"); return abrirDia("car", c.dataset.car, true); }
-    const v = e.target.closest("button[data-v]"); if (v) irPara(v.dataset.v);
+    const v = e.target.closest("button[data-v]"); if (v){ irPara(v.dataset.v); if (v.dataset.bd) bdAba(v.dataset.bd); }
   });
   const ab = $("areaBar"); ab.addEventListener("click", e => { if (e.target.closest("[data-go-home]")) return irPara("inicio"); const b = e.target.closest("button[data-v]"); if (b) irPara(b.dataset.v); });
   const fecha = () => { $("sidebarEl").classList.remove("open"); $("drawerBg").classList.add("hide"); };
