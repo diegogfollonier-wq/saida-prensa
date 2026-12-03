@@ -61,25 +61,43 @@ let zeroKg = 0, nivel = null, pl = null, entradaId = "", entradaUsada = true, ul
 try { ultimos = JSON.parse(localStorage.getItem("ponteUltimos") || "[]") || []; } catch (e) { ultimos = []; }
 function salva(){ try { localStorage.setItem("ponteUltimos", JSON.stringify(ultimos)); } catch (e) {} try { localStorage.setItem("ponteEstado", JSON.stringify({ zero: zeroKg, nivel: nivel, ent: entradaId, uso: entradaUsada, saiu: saiu, ts: Date.now() })); } catch (e) {} }
 try { const o = JSON.parse(localStorage.getItem("ponteEstado") || "null"); if (o && Date.now() - o.ts < 30 * 60 * 1000 && o.nivel !== null){ zeroKg = o.zero || 0; nivel = o.nivel; entradaId = o.ent || ""; entradaUsada = o.uso !== false; saiu = o.saiu || 0; evento = entradaId && nivel >= 20 ? entradaId : ""; } } catch (e) {}
+const ESPERA_MS = 60000;               // tempo de espera antes de enviar um registro ao ERP (se o fardo voltar à balança nesse prazo, é descartado)
+const TOL_VOLTA = 3;                   // diferença (kg) aceita para entender que a subida é o mesmo fardo que acabou de sair
+ultimos.forEach(u => { if (!u.st) u.st = u.ok ? "ok" : "erro"; else if (u.st === "enviando") u.st = "espera"; });
+const ativo = u => u.st !== "desc";
 function pinta(){ salva();
-  const tot = ultimos.reduce((t, u) => t + (u.kg || 0), 0); $("ultTot").textContent = ultimos.length ? ultimos.length + " registro(s) · " + tot.toLocaleString("pt-BR") + " kg" : "";
+  const L = ultimos.filter(ativo), tot = L.reduce((t, u) => t + (u.kg || 0), 0); $("ultTot").textContent = ultimos.length ? L.length + " registro(s) · " + tot.toLocaleString("pt-BR") + " kg" + (ultimos.length > L.length ? " (" + (ultimos.length - L.length) + " descartado(s))" : "") : "";
   $("nivel").textContent = nivel === null ? "—" : (nivel < MIN_LOG ? "vazia" : nivel.toLocaleString("pt-BR") + " kg");
   $("saiu").textContent = saiu ? saiu.toLocaleString("pt-BR") + " kg" : "—";
-  $("ult").innerHTML = ultimos.length ? ultimos.map(u => `<tr><td>${u.dia ? u.dia + " " : ""}${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${u.ok ? "ok" : "er"}">${u.ok ? "enviado ✔" : "ERRO"}</td></tr>`).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
+  const agora = Date.now();
+  const sit = u => u.st === "ok" ? ['ok', "enviado ✔"] : u.st === "desc" ? ['s', "descartado (voltou à balança)"] : u.st === "erro" ? ['er', "ERRO · tentando de novo"] : ['warn', "aguardando " + Math.max(0, Math.ceil((ESPERA_MS - (agora - u.t0)) / 1000)) + " s"];
+  $("ult").innerHTML = ultimos.length ? ultimos.map(u => { const t = sit(u); return `<tr${u.st === "desc" ? ' style="opacity:.55;text-decoration:line-through"' : ""}><td>${u.dia ? u.dia + " " : ""}${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${t[0]}" style="text-decoration:none">${t[1]}</td></tr>`; }).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
 }
-async function grava(kg, de, para){
+async function enviaReg(reg){
+  reg.st = "enviando"; const d = new Date(reg.ms);
+  try {
+    await setDoc(doc(db, "balanca_eventos", reg.id), { kg: reg.kg, ms: reg.ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", tipo: "saida", de_kg: reg.de, para_kg: reg.para });
+    reg.st = "ok";
+  } catch (e) { reg.st = "erro"; reg.tErro = Date.now(); $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
+  pinta();
+}
+function grava(kg, de, para){            // o registro fica em espera; só é enviado depois de ESPERA_MS, a menos que o fardo volte
   let ms = Date.now(); if (ms <= ultMs) ms = ultMs + 1; ultMs = ms;
   const id = (!entradaUsada && entradaId) ? entradaId : "B" + ms; if (id === entradaId) entradaUsada = true;
-  const d = new Date(ms);
-  try {
-    saiu += kg; const reg = { dia: d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }), kg: Math.round(kg * 10) / 10, de: de, para: para, ok: false }; ultimos.unshift(reg); ultimos.length = Math.min(ultimos.length, 40); pinta();
-    await setDoc(doc(db, "balanca_eventos", id), { kg: Math.round(kg * 10) / 10, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", tipo: "saida", de_kg: de, para_kg: para });
-    reg.ok = true; pinta();
-  } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
+  const d = new Date(ms); saiu += kg;
+  ultimos.unshift({ id: id, ms: ms, t0: Date.now(), st: "espera", dia: d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }), kg: Math.round(kg * 10) / 10, de: de, para: para });
+  ultimos.length = Math.min(ultimos.length, 40); pinta();
 }
+function volta(sobe){                    // o peso subiu: se for igual a uma saída ainda em espera, é o mesmo fardo que voltou
+  const u = ultimos.find(x => x.st === "espera" && Math.abs(x.kg - sobe) <= TOL_VOLTA);
+  if (u){ u.st = "desc"; saiu = Math.max(0, saiu - u.kg); pinta(); }
+}
+setInterval(() => { const agora = Date.now(); ultimos.forEach(u => { if (u.st === "espera" && agora - u.t0 >= ESPERA_MS) enviaReg(u); else if (u.st === "erro" && agora - (u.tErro || 0) >= 30000) enviaReg(u); }); pinta(); }, 1000);
 function confirma(L){                    // um degrau de peso estável foi confirmado em L kg
   if (nivel === null){ nivel = L; if (!entradaId){ entradaId = "B" + Date.now(); entradaUsada = true; evento = entradaId; ultEnviado = null; } return; }
   if (nivel < MIN_LOG && L >= MIN_LOG){ entradaId = "B" + Date.now(); entradaUsada = false; evento = entradaId; ultEnviado = null; }
+  const sobe = (nivel < MIN_LOG) ? (L - zeroKg) : (L - nivel);
+  if (sobe >= MIN_FARDO) volta(sobe);
   const queda = nivel - L;
   if (queda >= MIN_FARDO) grava(queda, nivel, L);
   nivel = L; pinta();
