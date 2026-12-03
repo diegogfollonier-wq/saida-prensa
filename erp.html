@@ -1772,7 +1772,39 @@ const obsExtra = n => (n.obsx || []).map(o => `<div class="obsx">+ ${esc(o.texto
 const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
 const nfLink = nf => !nf ? `<span class="badge b-warn" title="Ainda sem NF na planilha">Pendente de emissão de NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
 const stBadge = n => n.status === "Cancelada" ? ` <span class="badge b-err">Cancelada</span>` : "";
+const hh2 = (a, b) => (a || b) ? `${esc(a) || "—"} → ${esc(b) || "—"}` : "—";
+function pendNota(n){
+  const p = [];
+  if (n.status === "Cancelada") return p;
+  if (!n.nf) p.push(["e", "Sem NF"]);
+  if (!n.mtr) p.push(["e", "Sem MTR"]);
+  const rec = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
+  if (n.veolia == null && rec) p.push(["w", "Sem ticket"]);
+  return p;
+}
+function expLinhasNotas(l){
+  const dias = new Map(); l.forEach(n => { const d = n.data || "0000-00-00"; if (!dias.has(d)) dias.set(d, []); dias.get(d).push(n); });
+  const ordem = [...dias.keys()].sort((a, b) => a < b ? 1 : -1);
+  return ordem.map(d => {
+    const ln = dias.get(d).slice().sort((a, b) => String(a.ent || a.hi || "99").localeCompare(String(b.ent || b.hi || "99"))), at = ativas(ln);
+    const wd = d === "0000-00-00" ? "Sem data" : new Date(d + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
+    const np = at.reduce((t, n) => t + (pendNota(n).some(x => x[0] === "e") ? 1 : 0), 0);
+    const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span>${np ? `<span class="badge b-err">${np} com pendência</span>` : `<span class="badge b-ok">tudo completo</span>`}</div>`;
+    const linhas = ln.map(n => {
+      const pd = pendNota(n), dif = (n.veolia != null && n.peso) ? n.veolia - n.peso : null, difPct = dif != null && n.peso ? Math.abs(dif) / n.peso * 100 : 0;
+      const sit = pd.length ? pd.map(x => `<span class="badge ${x[0] === "e" ? "b-err" : "b-warn"}">${x[1]}</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
+      const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
+      const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
+      return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b>${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${nfLink(n.nf)}</td>
+        <td class="num"><b>${fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}</td><td class="num" style="${difPct > 1.5 ? "color:var(--err)" : ""}">${dif != null ? (dif > 0 ? "+" : "") + fmtNum(dif) : "—"}</td><td class="num">${brl(n.valor)}</td>
+        <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
+        <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td>${exAc("notas", n)}</tr>`;
+    }).join("");
+    return cab + `<div class="table-wrap" style="max-height:none"><table><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Veolia (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+  }).join("");
+}
 function expLinhas(k, l){
+  if (k === "notas") return expLinhasNotas(l);
   const cab = {
     notas: "<th>Data</th><th>NF</th><th>Cliente</th><th>Placa</th><th>MTR</th><th class='num'>Peso (kg)</th><th class='num'>Valor</th><th>Materiais / Observação</th><th></th>",
     patio: "<th>Data</th><th>NF</th><th>Cliente</th><th>Placa</th><th>Entrada</th><th>Saída</th><th class='num'>Dwell</th><th></th>",
@@ -1824,7 +1856,7 @@ function renderExp(k){
     const l = grupos.get(s), at = ativas(l), ab = buscando || s === semAberta[k];
     const nome = s === "0000-00-00" ? "Sem data" : `Semana ${fmtCurto(s)} a ${fmtCurto(addDiasIso(s, 6))}`;
     let resumo;
-    if (k === "notas") resumo = `${fmtNum(at.length)} nota(s) · ${fmtNum(at.reduce((a, n) => a + n.peso, 0))} kg · ${brl(at.reduce((a, n) => a + (n.valor || 0), 0))}`;
+    if (k === "notas"){ const pe = at.filter(n => pendNota(n).some(x => x[0] === "e")).length; resumo = `${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((a, n) => a + n.peso, 0))} kg · ${brl(at.reduce((a, n) => a + (n.valor || 0), 0))}` + (pe ? ` · <span style="color:var(--err)">${pe} pendência(s)</span>` : " · completa"); }
     else { const v = at.map(f).filter(x => x != null); const sg = at.map(porFardoSeg).filter(x => x != null);
       resumo = v.length ? `${fmtNum(v.length)} medição(ões) · média ${fmtHM(media(v))}${k === "carga" && sg.length ? " · " + fmtSeg(media(sg)) : ""}` : "sem medições"; }
     return `<div class="acc ${ab ? "open" : ""}"><button class="acc-h" data-expacc="${s}"><span class="seta">${ab ? "▾" : "▸"}</span><span class="d">${nome}</span><span class="w">sex a qui</span><span class="r">${resumo}</span></button>${ab ? `<div class="acc-b">${expLinhas(k, l)}</div>` : ""}</div>`;
