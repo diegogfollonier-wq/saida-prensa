@@ -58,7 +58,9 @@ async function envia(r){
 const MIN_FARDO = 100;                   // abaixo disso não conta como fardo
 const TOL = 2, CONF_MS = 2000;           // oscilação aceita (kg) e tempo estável para confirmar um degrau
 let nivel = null, pl = null, entradaId = "", entradaUsada = true, ultMs = 0, saiu = 0, ultimos = [];
-function pinta(){
+function salva(){ try { localStorage.setItem("ponteEstado", JSON.stringify({ nivel: nivel, ent: entradaId, uso: entradaUsada, saiu: saiu, ts: Date.now() })); } catch (e) {} }
+try { const o = JSON.parse(localStorage.getItem("ponteEstado") || "null"); if (o && Date.now() - o.ts < 30 * 60 * 1000 && o.nivel !== null){ nivel = o.nivel; entradaId = o.ent || ""; entradaUsada = o.uso !== false; saiu = o.saiu || 0; evento = entradaId && nivel >= 20 ? entradaId : ""; } } catch (e) {}
+function pinta(){ salva();
   $("nivel").textContent = nivel === null ? "—" : (nivel < MIN_LOG ? "vazia" : nivel.toLocaleString("pt-BR") + " kg");
   $("saiu").textContent = saiu ? saiu.toLocaleString("pt-BR") + " kg" : "—";
   $("ult").innerHTML = ultimos.length ? ultimos.map(u => `<tr><td>${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${u.ok ? "ok" : "er"}">${u.ok ? "enviado ✔" : "ERRO"}</td></tr>`).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';

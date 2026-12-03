@@ -3195,7 +3195,7 @@ function montarViewBalanca(){
     <div id="balErro"></div>
     <div class="toolbar"><select class="input" id="balDiaSel" style="max-width:200px"></select>
       <select class="input" id="balStSel" style="max-width:220px"><option value="">Todas as situações</option><option value="pesou">Só pesou</option><option value="pend">Gravado · pendente</option><option value="aprov">Aprovado</option></select>
-      <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button> <button class="btn sm danger" data-bal="limpar" id="balLimpar">Limpar repetidos de 03/12</button><span class="muted" id="balInfo"></span></div>
+      <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button> <button class="btn sm" data-bal="add" id="balAdd">Adicionar peso</button> <button class="btn sm danger" data-bal="limpar" id="balLimpar">Limpar repetidos de 03/12</button><span class="muted" id="balInfo"></span></div>
     <div class="kpis k4" id="balKpis"></div>
     <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div>
@@ -3209,6 +3209,7 @@ function montarViewBalanca(){
     else if (a === "des") run(() => balDesfazer(b.dataset.id));
     else if (a === "aju") run(() => balAjustarPeso(b.dataset.id));
     else if (a === "limpar") run(() => balLimparRepetidos());
+    else if (a === "add") run(() => balAdicionarPeso(false));
     else if (a === "todos") run(() => balAprovar(balLinhas().filter(l => l.st === "pend" && (balDia === "__t" || l.data === balDia)).map(l => l.p.id)));
   });
 }
@@ -3261,6 +3262,7 @@ function carBalMontar(){
       <label class="muted">De<br><input type="datetime-local" class="input" id="carBalDe" value="${carDe}"></label>
       <label class="muted">Até<br><input type="datetime-local" class="input" id="carBalAte" value="${carAte}"></label>
       <button class="btn sm pri" id="carBalAbrir" data-cb="abrir">Abrir carga</button><button class="btn sm danger hide" id="carBalFechar" data-cb="fechar">Finalizar carga</button>
+      <button class="btn sm" data-cb="add">Adicionar peso</button>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
     <div id="carBalEst" class="muted" style="margin:8px 0"></div>
     <div id="carBalTot"></div>
@@ -3271,7 +3273,7 @@ function carBalMontar(){
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
   box.addEventListener("click", e => { const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
-    const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; }
+    const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
 function carBalLinhas(){
@@ -3383,6 +3385,22 @@ async function balLimparRepetidos(){
   if (!r) return;
   await gravarLote(alvo, (b, e) => { b.delete(doc(db, COL_BEV, e.id)); });
   aviso("Repetidos apagados ✔");
+}
+async function balAdicionarPeso(naCarga){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const ab = carAberta(), agora = new Date();
+  const r = await abrirModal({ titulo: "Adicionar peso", ok: "Adicionar",
+    html: `<div class="txt">Para um peso que a balança não registrou. Ele entra na lista como lançamento manual.</div>
+      <label>Peso (kg)</label><input class="input" type="text" inputmode="decimal" data-mf="kg" placeholder="Ex.: 646">
+      <label>Data e hora</label><input class="input" type="datetime-local" step="1" data-mf="dt" value="${dtLocal(agora)}">
+      ${ab ? `<label class="ck"><input type="checkbox" data-mf="carga" ${naCarga ? "checked" : ""}> Marcar na carga aberta (${esc(carEstado.nome)})</label>` : ""}`,
+    validar: d => !(lerNum(d.kg) > 0) ? "Informe um peso válido." : (!d.dt || isNaN(parseDt(d.dt))) ? "Data e hora inválidas." : "" });
+  if (!r) return;
+  const kg = Math.round(lerNum(r.kg) * 10) / 10, dt = parseDt(r.dt), ms = dt.getTime(), id = "BM" + ms, por = (auth.currentUser || {}).email || "";
+  const reg = { kg, ms, data: diaKey(dt), hora: hms(dt), criado_em: serverTimestamp(), origem: "manual", criado_por: por };
+  await setDoc(doc(db, COL_BEV, id), reg);
+  if (ab && r.carga) await setDoc(doc(db, COL_BCG, id), { evento: id, kg, data: reg.data, hora: reg.hora, ms, carga: carEstado.nome, aprovado_ms: Date.now(), aprovado_por: por });
+  aviso("Peso adicionado ✔");
 }
 async function balAjustarPeso(id){
   const e = balEv.find(x => x.id === id); if (!e) return;
