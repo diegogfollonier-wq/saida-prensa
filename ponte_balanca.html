@@ -11,6 +11,7 @@ select,button{font-size:16px;padding:10px 14px;border-radius:8px;border:1px soli
 button.p{background:#5EAAEC;color:#04202f;font-weight:700;border:0}button.r{background:#7a2a2a;border:0}
 button:disabled{opacity:.4}
 #peso{font-size:84px;font-weight:800;line-height:1}#peso small{font-size:30px;color:#7E9AA6}
+table{width:100%;border-collapse:collapse;font-size:16px}th{color:#7E9AA6;font-weight:400;text-align:left;font-size:13px;padding:4px 6px}td{padding:7px 6px;border-top:1px solid #1f4a60}td.n,th.n{text-align:right}.big{font-size:22px;font-weight:700}
 #est{font-size:18px;margin-top:4px}.ok{color:#5be08b}.er{color:#ff8a8a}.warn{color:#f5b84a}
 </style></head><body>
 <h1>Ponte da balança · prensa</h1>
@@ -20,6 +21,9 @@ button:disabled{opacity:.4}
  <button class="p" id="bCon">Conectar</button><button class="r" id="bDes" disabled>Desconectar</button>
 </div><div id="st" class="warn" style="margin-top:10px">Desconectado.</div></div>
 <div class="box"><div id="peso">—<small> kg</small></div><div id="est"></div><div id="nuvem" class="s" style="margin-top:10px">Nuvem: aguardando…</div></div>
+<div class="box"><div class="row" style="justify-content:space-between"><div><div class="s" style="margin:0">Na balança agora (degrau confirmado)</div><div class="big" id="nivel">—</div></div><div><div class="s" style="margin:0">Já saiu desde que foi ocupada</div><div class="big" id="saiu">—</div></div></div></div>
+<div class="box"><div class="s" style="margin:0 0 6px">Últimos registros enviados ao ERP (para comparar com a lista lá)</div>
+<table><thead><tr><th>Hora</th><th class="n">Peso (kg)</th><th>Degrau</th><th>Envio</th></tr></thead><tbody id="ult"><tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr></tbody></table></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -53,13 +57,20 @@ async function envia(r){
    Ex.: 598 -> 210 -> 0 registra 388 e 210. O código do evento nasce no primeiro peso estável (para o coletor/celular ligarem o fardo) e é usado no primeiro registro. */
 const MIN_FARDO = 100;                   // abaixo disso não conta como fardo
 const TOL = 2, CONF_MS = 2000;           // oscilação aceita (kg) e tempo estável para confirmar um degrau
-let nivel = null, pl = null, entradaId = "", entradaUsada = true, ultMs = 0;
+let nivel = null, pl = null, entradaId = "", entradaUsada = true, ultMs = 0, saiu = 0, ultimos = [];
+function pinta(){
+  $("nivel").textContent = nivel === null ? "—" : (nivel < MIN_LOG ? "vazia" : nivel.toLocaleString("pt-BR") + " kg");
+  $("saiu").textContent = saiu ? saiu.toLocaleString("pt-BR") + " kg" : "—";
+  $("ult").innerHTML = ultimos.length ? ultimos.map(u => `<tr><td>${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${u.ok ? "ok" : "er"}">${u.ok ? "enviado ✔" : "ERRO"}</td></tr>`).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
+}
 async function grava(kg, de, para){
   let ms = Date.now(); if (ms <= ultMs) ms = ultMs + 1; ultMs = ms;
   const id = (!entradaUsada && entradaId) ? entradaId : "B" + ms; if (id === entradaId) entradaUsada = true;
   const d = new Date(ms);
   try {
+    saiu += kg; const reg = { hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }), kg: Math.round(kg * 10) / 10, de: de, para: para, ok: false }; ultimos.unshift(reg); ultimos.length = Math.min(ultimos.length, 12); pinta();
     await setDoc(doc(db, "balanca_eventos", id), { kg: Math.round(kg * 10) / 10, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", tipo: "saida", de_kg: de, para_kg: para });
+    reg.ok = true; pinta();
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
 }
 function confirma(L){                    // um degrau de peso estável foi confirmado em L kg
@@ -67,13 +78,13 @@ function confirma(L){                    // um degrau de peso estável foi confi
   if (nivel < MIN_LOG && L >= MIN_LOG){ entradaId = "B" + Date.now(); entradaUsada = false; evento = entradaId; ultEnviado = null; }
   const queda = nivel - L;
   if (queda >= MIN_FARDO) grava(queda, nivel, L);
-  nivel = L;
+  nivel = L; pinta();
 }
 function aoLer(r){
   const agora = Date.now();
   if (r.kg < MIN_LOG){                   // balança vazia
     if (nivel !== null && nivel >= MIN_FARDO) grava(nivel, nivel, 0);
-    nivel = 0; pl = null; evento = ""; entradaId = ""; entradaUsada = true; return;
+    nivel = 0; pl = null; evento = ""; entradaId = ""; entradaUsada = true; saiu = 0; pinta(); return;
   }
   if (r.est !== true){ pl = null; return; }
   if (pl && Math.abs(r.kg - pl.kg) <= TOL){ if (!pl.ok && agora - pl.ini >= CONF_MS){ pl.ok = true; confirma(pl.kg); } }
