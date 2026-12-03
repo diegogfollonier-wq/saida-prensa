@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}th{color:#7E9AA6;font-w
 </div><div id="st" class="warn" style="margin-top:10px">Desconectado.</div></div>
 <div class="box"><div id="peso">—<small> kg</small></div><div id="est"></div><div id="nuvem" class="s" style="margin-top:10px">Nuvem: aguardando…</div></div>
 <div class="box"><div class="row" style="justify-content:space-between"><div><div class="s" style="margin:0">Na balança agora (degrau confirmado)</div><div class="big" id="nivel">—</div></div><div><div class="s" style="margin:0">Já saiu desde que foi ocupada</div><div class="big" id="saiu">—</div></div></div></div>
-<div class="box"><div class="s" style="margin:0 0 6px">Últimos registros enviados ao ERP (para comparar com a lista lá)</div>
+<div class="box"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><div class="s" style="margin:0">Registros enviados ao ERP (ficam aqui até você limpar)</div><button id="bLimpa" style="padding:6px 12px;font-size:14px">Limpar lista</button></div><div id="ultTot" class="s" style="margin:0 0 6px"></div>
 <table><thead><tr><th>Hora</th><th class="n">Peso (kg)</th><th>Degrau</th><th>Envio</th></tr></thead><tbody id="ult"><tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr></tbody></table></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -58,19 +58,21 @@ async function envia(r){
 const MIN_FARDO = 125;                   // abaixo disso não conta como fardo
 const TOL = 2, CONF_MS = 2000;           // oscilação aceita (kg) e tempo estável para confirmar um degrau
 let nivel = null, pl = null, entradaId = "", entradaUsada = true, ultMs = 0, saiu = 0, ultimos = [];
-function salva(){ try { localStorage.setItem("ponteEstado", JSON.stringify({ nivel: nivel, ent: entradaId, uso: entradaUsada, saiu: saiu, ts: Date.now() })); } catch (e) {} }
+try { ultimos = JSON.parse(localStorage.getItem("ponteUltimos") || "[]") || []; } catch (e) { ultimos = []; }
+function salva(){ try { localStorage.setItem("ponteUltimos", JSON.stringify(ultimos)); } catch (e) {} try { localStorage.setItem("ponteEstado", JSON.stringify({ nivel: nivel, ent: entradaId, uso: entradaUsada, saiu: saiu, ts: Date.now() })); } catch (e) {} }
 try { const o = JSON.parse(localStorage.getItem("ponteEstado") || "null"); if (o && Date.now() - o.ts < 30 * 60 * 1000 && o.nivel !== null){ nivel = o.nivel; entradaId = o.ent || ""; entradaUsada = o.uso !== false; saiu = o.saiu || 0; evento = entradaId && nivel >= 20 ? entradaId : ""; } } catch (e) {}
 function pinta(){ salva();
+  const tot = ultimos.reduce((t, u) => t + (u.kg || 0), 0); $("ultTot").textContent = ultimos.length ? ultimos.length + " registro(s) · " + tot.toLocaleString("pt-BR") + " kg" : "";
   $("nivel").textContent = nivel === null ? "—" : (nivel < MIN_LOG ? "vazia" : nivel.toLocaleString("pt-BR") + " kg");
   $("saiu").textContent = saiu ? saiu.toLocaleString("pt-BR") + " kg" : "—";
-  $("ult").innerHTML = ultimos.length ? ultimos.map(u => `<tr><td>${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${u.ok ? "ok" : "er"}">${u.ok ? "enviado ✔" : "ERRO"}</td></tr>`).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
+  $("ult").innerHTML = ultimos.length ? ultimos.map(u => `<tr><td>${u.dia ? u.dia + " " : ""}${u.hora}</td><td class="n"><b>${u.kg.toLocaleString("pt-BR")}</b></td><td>${u.de.toLocaleString("pt-BR")} → ${u.para.toLocaleString("pt-BR")}</td><td class="${u.ok ? "ok" : "er"}">${u.ok ? "enviado ✔" : "ERRO"}</td></tr>`).join("") : '<tr><td colspan="4" class="s">Nenhum registro desde que esta página foi aberta.</td></tr>';
 }
 async function grava(kg, de, para){
   let ms = Date.now(); if (ms <= ultMs) ms = ultMs + 1; ultMs = ms;
   const id = (!entradaUsada && entradaId) ? entradaId : "B" + ms; if (id === entradaId) entradaUsada = true;
   const d = new Date(ms);
   try {
-    saiu += kg; const reg = { hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }), kg: Math.round(kg * 10) / 10, de: de, para: para, ok: false }; ultimos.unshift(reg); ultimos.length = Math.min(ultimos.length, 12); pinta();
+    saiu += kg; const reg = { dia: d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }), kg: Math.round(kg * 10) / 10, de: de, para: para, ok: false }; ultimos.unshift(reg); ultimos.length = Math.min(ultimos.length, 40); pinta();
     await setDoc(doc(db, "balanca_eventos", id), { kg: Math.round(kg * 10) / 10, ms: ms, data: d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), hora: d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" }), criado_em: serverTimestamp(), origem: "ponte", tipo: "saida", de_kg: de, para_kg: para });
     reg.ok = true; pinta();
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Histórico: ERRO ao gravar (" + (e.code || e.message) + ")"; }
@@ -92,6 +94,8 @@ function aoLer(r){
   if (pl && Math.abs(r.kg - pl.kg) <= TOL){ if (!pl.ok && agora - pl.ini >= CONF_MS){ pl.ok = true; confirma(pl.kg); } }
   else { pl = { kg: r.kg, ini: agora, ok: false }; }
 }
+document.addEventListener("click", e => { if (e.target && e.target.id === "bLimpa"){ if (confirm("Limpar a lista da ponte? Os pesos continuam salvos no ERP.")){ ultimos = []; pinta(); } } });
+pinta();
 function linha(txt){
   const r = acha(txt); if (!r) return;
   atual = r; ultRecebido = Date.now();
