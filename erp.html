@@ -2041,7 +2041,7 @@ function renderPend(){
   const diverg = expNotas.filter(n => n.status !== "Cancelada" && n.pesoRfid != null && n.peso > 0 && Math.abs(n.peso - n.pesoRfid) / n.peso > 0.03);
   const pendEmi = expNotas.filter(n => n.status !== "Cancelada" && !n.nf).sort((a, b) => a.data < b.data ? 1 : -1);
   const divs = divsAtivas(), total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length;
-  window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, diverg: diverg.length }; if (typeof renderHoje === "function") renderHoje();
+  try { window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, diverg: diverg.length }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
   const nb = $("navPend"); if (nb){ nb.textContent = total; nb.classList.toggle("hide", !total); }
   const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou manter o do ERP.</div>`
     + divs.map((it, i) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:240px"><span style="color:var(--err)">●</span> <b>NF ${esc(it.n.nf)}</b> · ${esc(it.n.cliente)} · ${fmtCurto(it.n.data)}<br><span style="color:var(--err)">${esc(it.d.t)}${it.d.dup ? "" : `: ERP ${esc(String(it.n[it.d.f] === "" || it.n[it.d.f] == null ? "vazio" : it.n[it.d.f]))} × planilha ${esc(String(it.d.v))}`}</span>${it.d.nota ? `<br><span class="muted" style="font-size:12px">${esc(it.d.nota)}</span>` : ""}</span>`
@@ -3877,7 +3877,7 @@ document.addEventListener("click", e => {
   const l = e.target.closest("[data-nf]"); if (l) abrirNota(l.dataset.nf);
 });
 function irPara(v){
-  viewAtual = v; menuAbreGrupo(v); renderAreaBar(v); if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje();
+  viewAtual = v; menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje();
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.querySelectorAll("#mbar button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
@@ -4022,7 +4022,8 @@ function renderAreaBar(v){
   bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(r.t.t)}</div><div class="tabs">${r.a.tabs.map(x => `<button data-v="${x.vs[0]}" class="${x === r.t ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
     + (r.t.vs.length > 1 ? `<div class="tabs sub">${r.t.vs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(r.t.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "");
 }
-function renderHoje(){
+function renderHoje(){ try { renderHoje2(); } catch (e) { console.warn("renderHoje:", e); } }
+function renderHoje2(){
   const sec = $("v-inicio"); if (!sec) return;
   const tu = $("tbUser"), ul = $("usuarioLogado"); if (tu && ul) tu.textContent = ul.textContent;
   const hoje = diaKey(new Date()), dia = montarCargas().find(d => d.dia === hoje), cs = dia ? dia.cargas : [];
@@ -4067,7 +4068,7 @@ function montarViewInicio(){
   });
   rs.addEventListener("click", e => { const b = e.target.closest("button[data-nf]"); if (!b) return; rs.classList.add("hide"); bu.value = ""; irPara("expNotas"); abrirNota(b.dataset.nf); });
   document.addEventListener("click", e => { if (!e.target.closest(".tb-search")) rs.classList.add("hide"); });
-  renderHoje(); setInterval(renderHoje, 15000);
+  setInterval(renderHoje, 15000);
 }
 function montarMenuMovel(){
   const bar = $("mbar"), body = $("msBody"); if (!bar || !body) return;
