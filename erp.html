@@ -3271,6 +3271,7 @@ function carBalMontar(){
       <label class="muted">Até<br><input type="datetime-local" class="input" id="carBalAte" value="${carAte}"></label>
       <button class="btn sm pri" id="carBalAbrir" data-cb="abrir">Abrir carga</button><button class="btn sm danger hide" id="carBalFechar" data-cb="fechar">Finalizar carga</button>
       <button class="btn sm" data-cb="add">Adicionar peso</button>
+      <button class="btn sm" data-cb="nf">Pedidos NF + MTR (WhatsApp)</button>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
     <div id="carBalEst" class="muted" style="margin:8px 0"></div>
     <div id="carBalTot"></div>
@@ -3281,7 +3282,7 @@ function carBalMontar(){
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
   box.addEventListener("click", e => { const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
-    const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; }
+    const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; } if (b.dataset.cb === "nf"){ run(() => carBalPedido()); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
 function carBalLinhas(){
@@ -3290,6 +3291,33 @@ function carBalLinhas(){
     const c = balCarga[e.id], marcado = !!c && normCarga(c.carga) === n && !!n, outra = !!c && !marcado;
     return { e, c, marcado, outra };
   });
+}
+async function carBalPedido(){
+  const nome = carNome.trim(), n = normCarga(nome);
+  const mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
+  if (!mine.length){ aviso("Esta carga ainda não tem pesos marcados.", true); return; }
+  const por = {}; mine.forEach(c => { const m = c.material || ""; por[m] = (por[m] || 0) + (Number(c.kg) || 0); });
+  const total = Object.values(por).reduce((t, v) => t + v, 0), semMat = por[""] || 0;
+  const r = await abrirModal({ livre: true, titulo: "Pedidos de NF e MTR", ok: "Abrir NF no WhatsApp",
+    html: `<div class="txt">Carga <b>${esc(nome)}</b> · <b>${fmtNum(Math.round(total))} kg</b>${semMat ? `<br><span class="warn">${fmtNum(Math.round(semMat))} kg ainda sem material (vai como "material a definir" na NF).</span>` : ""}</div>
+      <label>Empresa / cliente</label><input class="input" type="text" data-mf="cliente" value="${esc(nome)}">
+      <label>Placa</label><input class="input" type="text" data-mf="placa" placeholder="Ex.: ABC1D23">
+      <label>Motorista</label><input class="input" type="text" data-mf="motorista">` });
+  if (!r) return;
+  const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
+  const data = "Data: " + fmtDiaKey(diaKey(new Date())) + "\n";
+  const linhas = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg");
+  if (semMat) linhas.push("• Material a definir: " + fmtNum(Math.round(semMat)) + " kg");
+  const totTxt = fmtNum(Math.round(total)) + " kg";
+  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*";
+  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + totTxt + "*";
+  try { await navigator.clipboard.writeText(nf); } catch (e) {}
+  window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
+  const r2 = await abrirModal({ livre: true, titulo: "Agora o MTR", ok: "Abrir MTR no WhatsApp",
+    html: `<div class="txt">Pedido de NF aberto no WhatsApp. Depois de enviar, toque abaixo para abrir o pedido de MTR.</div>` });
+  if (!r2) return;
+  try { await navigator.clipboard.writeText(mtr); } catch (e) {}
+  window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
 }
 async function carBalAbrir(){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
