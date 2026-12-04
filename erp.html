@@ -2902,9 +2902,39 @@ async function anexarDoc(n, tipo){
   await gravarArquivo(n, tipo, arq.name, L.img, L.texto);
   aviso(ARQ_TIT[tipo] + " gravado ✔");
 }
+
+/* Fotos da carga: cole quantas imagens quiser (Ctrl+V repetido) e/ou escolha arquivos; grava todas de uma vez */
+async function coletarFotos(){
+  const fs = [], urls = [];
+  const desenhar = () => { const el = $("fotosLista"); if (!el) return; el.innerHTML = fs.length ? fs.map((f, i) => `<figure style="margin:0;position:relative"><img src="${urls[i]}" style="width:92px;height:70px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block"><a href="#" data-fx="${i}" title="Tirar esta foto" style="position:absolute;top:2px;right:4px;color:#fff;text-shadow:0 0 3px #000;text-decoration:none">✕</a></figure>`).join("") : `<span class="muted">Nenhuma foto ainda.</span>`;
+    const c = $("fotosCont"); if (c) c.textContent = fs.length ? fs.length + " foto(s) para gravar" : ""; };
+  const add = f => { fs.push(f); urls.push(URL.createObjectURL(f)); desenhar(); };
+  const p = abrirModal({ titulo: "Fotos da carga", ok: "Gravar fotos", livre: true,
+    html: `<div class="txt">Copie uma foto ou print e aperte <b>Ctrl + V</b> aqui. Repita para colar mais fotos. Elas são opcionais.</div>
+      <div id="colaBox" tabindex="0" style="margin:10px 0;padding:24px 10px;border:2px dashed var(--blue);border-radius:12px;text-align:center;color:var(--muted);outline:none">📋 Cole aqui com Ctrl + V</div>
+      <button class="btn sm" type="button" data-fx="arq">Escolher arquivos…</button> <span class="muted" id="fotosCont"></span>
+      <div id="fotosLista" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>`,
+    validar: () => fs.length ? "" : "Cole ou escolha pelo menos uma foto." });
+  const hp = e => {
+    const cd = e.clipboardData; if (!cd) return;
+    const itens = Array.from(cd.items || []).filter(x => x.kind === "file" && x.type.startsWith("image/")); if (!itens.length) return;
+    e.preventDefault(); itens.forEach(it => { const f = it.getAsFile(); if (f) add(new File([f], "colada_" + Date.now() + "_" + fs.length + ".png", { type: f.type || "image/png" })); });
+  };
+  const hc = e => {
+    const b = e.target.closest("[data-fx]"); if (!b) return; e.preventDefault();
+    if (b.dataset.fx === "arq"){ const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.multiple = true; i.onchange = () => Array.from(i.files || []).forEach(add); i.click(); }
+    else { const k = Number(b.dataset.fx); URL.revokeObjectURL(urls[k]); fs.splice(k, 1); urls.splice(k, 1); desenhar(); }
+  };
+  document.addEventListener("paste", hp); $("mCorpo").addEventListener("click", hc); desenhar();
+  setTimeout(() => { const b = $("colaBox"); if (b) b.focus(); }, 80);
+  const r = await p;
+  document.removeEventListener("paste", hp); $("mCorpo").removeEventListener("click", hc);
+  const out = r ? fs.slice() : []; urls.forEach(u => URL.revokeObjectURL(u));
+  return out;
+}
 async function anexarFotos(n){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
-  const fs = await escolherArquivos("image/*", true); if (!fs.length) return;
+  const fs = await coletarFotos(); if (!fs.length) return;
   let ok = 0;
   for (const f of fs){ try { aviso("Enviando foto " + (ok + 1) + " de " + fs.length + "…"); await gravarArquivo(n, "foto", f.name, await imgComprimir(f), ""); ok++; } catch (e){ console.error(e); } }
   aviso(ok + " foto(s) da carga gravada(s) ✔", ok !== fs.length);
