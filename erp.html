@@ -373,6 +373,8 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 /* Balança compacta */
 #v-balanca .kpis,#v-balanca .kpis.k4{grid-template-columns:repeat(auto-fit,minmax(150px,200px));gap:10px}
 .kpis-conf{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px;margin-bottom:12px}.kpis-conf .kpi{padding:8px 12px}.kpis-conf .kpi .v{font-size:20px;margin-top:3px}.kpis-conf .kpi .l{font-size:10.5px}@media(max-width:900px){.kpis-conf{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+.badge.pendbtn{cursor:pointer}.badge.pendbtn:hover{filter:brightness(1.25);text-decoration:underline}.arqbtn{cursor:pointer;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--txt2)}.arqbtn:hover{border-color:var(--blue);color:var(--blue)}.arqgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}.arqgal figure{margin:0;cursor:pointer;border:1px solid var(--line);border-radius:8px;overflow:hidden}.arqgal img{width:100%;height:84px;object-fit:cover;display:block}.arqgal figcaption{font-size:11px;padding:3px 6px;color:var(--muted)}
+.tbl-bd{table-layout:fixed;width:100%;min-width:1500px}.tbl-bd th,.tbl-bd td{overflow:hidden;text-overflow:ellipsis;white-space:normal;word-break:break-word;vertical-align:middle;padding-left:8px;padding-right:8px}.tbl-bd td.mono,.tbl-bd td.num{white-space:nowrap}.tbl-bd td:last-child{white-space:normal}.tbl-bd td:last-child .btn{margin:2px 2px 2px 0}
 #v-balanca .kpi{padding:10px 12px}#v-balanca .kpi .v{font-size:22px}
 #v-balanca .table-wrap{max-width:820px}
 #v-balanca table{width:auto;min-width:100%}
@@ -698,7 +700,7 @@ td.err{color:var(--err);font-weight:700}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, collectionGroup, query, orderBy, limit, onSnapshot, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, collectionGroup, query, where, increment, orderBy, limit, onSnapshot, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -1471,6 +1473,7 @@ function abrirModal(cfg){
       if (el.type === "text" || el.type === "") { el.readOnly = true; el.addEventListener("focus", () => { el.readOnly = false; }, { once: true }); }
     });
     $("modalBg").classList.remove("hide");
+    if (cfg.aoAbrir) try{ cfg.aoAbrir(); }catch(e){ console.warn(e); }
     setTimeout(() => { const f = $("mCorpo").querySelector("input:not([type=checkbox]),select"); (f || $("mSenha")).focus(); }, 40);
   });
 }
@@ -1700,7 +1703,7 @@ function paraLocal(id, d){
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
     ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
     status: d.status || "Ativa", carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
-    conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [] };
+    conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [], arq: (d.arquivos && typeof d.arquivos === "object") ? d.arquivos : {} };
 }
 function paraDoc(n){
   return { data: n.data, cliente: n.cliente, placa: n.placa, mtr: n.mtr, nf: n.nf, peso_kg: n.peso, valor: n.valor == null ? null : n.valor, materiais: n.mats || [], obs: n.obs || "",
@@ -1711,7 +1714,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn sm pri" data-expbtn="novo">+ Nova nota</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn sm pri" data-expbtn="novo">+ Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1731,7 +1734,7 @@ function montarViewsExp(){
       <div id="${t.id}Lista"></div>${k === "notas" ? "</div>" : ""}`;
 
     if (k === "notas"){
-      const nova = `<button class="btn sm pri" data-expbtn="novo">+ Nova nota</button>`, ferr = extra.replace(nova, "");
+      const nova = `<button class="btn sm pri" data-expbtn="novo">+ Novo caminhão</button>`, ferr = extra.replace(nova, "");
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
@@ -1853,16 +1856,16 @@ function expResumoCliente(k, lista){
 const fmtObsData = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 const obsExtra = n => (n.obsx || []).map(o => `<div class="obsx">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i></div>`).join("");
 const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
-const nfLink = nf => !nf ? `<span class="badge b-warn" title="Ainda sem NF na planilha">Pendente de emissão de NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
+const nfLink = nf => !nf ? `<span class="badge b-warn" title="NF ainda não emitida">Sem NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
 const stBadge = n => n.status === "Cancelada" ? ` <span class="badge b-err">Cancelada</span>` : "";
 const hh2 = (a, b) => (a || b) ? `${esc(a) || "—"} → ${esc(b) || "—"}` : "—";
 function pendNota(n){
   const p = [];
   if (n.status === "Cancelada") return p;
-  if (!n.nf) p.push(["e", "Sem NF"]);
-  if (!n.mtr) p.push(["e", "Sem MTR"]);
+  if (!n.nf) p.push(["e", "Sem NF", "nf"]);
+  if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
   const rec = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
-  if (n.veolia == null && rec) p.push(["w", "Sem ticket"]);
+  if (n.veolia == null && rec) p.push(["w", "Sem ticket", "ticket"]);
   return p;
 }
 function expLinhasNotas(l){
@@ -1875,15 +1878,15 @@ function expLinhasNotas(l){
     const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span>${np ? `<span class="badge b-err">${np} com pendência</span>` : `<span class="badge b-ok">tudo completo</span>`}</div>`;
     const linhas = ln.map(n => {
       const pd = pendNota(n), dif = (n.veolia != null && n.peso) ? n.veolia - n.peso : null, difPct = dif != null && n.peso ? Math.abs(dif) / n.peso * 100 : 0;
-      const sit = pd.length ? pd.map(x => `<span class="badge ${x[0] === "e" ? "b-err" : "b-warn"}">${x[1]}</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
+      const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="Clique para carregar o documento que falta">${x[1]} ＋</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
       return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b>${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${nfLink(n.nf)}</td>
         <td class="num"><b>${fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}</td><td class="num" style="${difPct > 1.5 ? "color:var(--err)" : ""}">${dif != null ? (dif > 0 ? "+" : "") + fmtNum(dif) : "—"}</td><td class="num">${brl(n.valor)}</td>
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
-        <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td>${exAc("notas", n)}</tr>`;
+        <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit} ${arqBtn(n)}</td>${exAc("notas", n)}</tr>`;
     }).join("");
-    return cab + `<div class="table-wrap" style="max-height:none"><table><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Veolia (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    return cab + `<div class="table-wrap" style="max-height:none"><table class="tbl-bd"><colgroup><col style="width:8%"><col style="width:5.5%"><col style="width:7.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4%"><col style="width:7%"><col style="width:13%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:9%"><col style="width:11%"></colgroup><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Veolia (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
   }).join("");
 }
 function expLinhas(k, l){
@@ -1943,7 +1946,7 @@ function renderExp(k){
     else { const v = at.map(f).filter(x => x != null); const sg = at.map(porFardoSeg).filter(x => x != null);
       resumo = v.length ? `${fmtNum(v.length)} medição(ões) · média ${fmtHM(media(v))}${k === "carga" && sg.length ? " · " + fmtSeg(media(sg)) : ""}` : "sem medições"; }
     return `<div class="acc ${ab ? "open" : ""}"><button class="acc-h" data-expacc="${s}"><span class="seta">${ab ? "▾" : "▸"}</span><span class="d">${nome}</span><span class="w">sex a qui</span><span class="r">${resumo}</span></button>${ab ? `<div class="acc-b">${expLinhas(k, l)}</div>` : ""}</div>`;
-  }).join("") || `<div class="muted">${expNotas.length ? "Nenhum registro com esses filtros." : "Nenhuma nota lançada ainda. Use “+ Nova nota” ou “Importar planilha” na aba Notas / Coletas."}</div>`;
+  }).join("") || `<div class="muted">${expNotas.length ? "Nenhum registro com esses filtros." : "Nenhuma nota lançada ainda. Use “+ Novo caminhão” ou “Importar planilha” na aba Notas / Coletas."}</div>`;
 }
 function renderExpTodas(){ Object.keys(EXP_TABS).forEach(renderExp); if (typeof renderMateriais === "function") renderMateriais(); if (typeof renderXC === "function") renderXC(); if (typeof renderCerts === "function") renderCerts(); }
 
@@ -1966,14 +1969,24 @@ async function editarExp(n, kind){
   const cli = [...new Set([...CLIENTES_EXP, ...expNotas.map(x => x.cliente)].filter(Boolean))].sort();
   const cab = novo ? "" : `<div class="txt"><b>NF ${esc(n.nf)}</b> · ${esc(n.cliente)} · ${fmtIso(n.data)}</div>`;
   let corpo = "";
-  if (kind === "notas") corpo = grid(
-      campo("Data", inp("data", n.data, 'type="date"')) + campo("NF", inp("nf", n.nf, 'inputmode="numeric"'))
-    + campo("Cliente", inp("cliente", n.cliente, 'list="dlCliExp"') + `<datalist id="dlCliExp">${cli.map(c => `<option value="${esc(c)}">`).join("")}</datalist>`) + campo("Placa", inp("placa", n.placa, 'style="text-transform:uppercase"'))
-    + campo("MTR", inp("mtr", n.mtr)) + campo("Peso (kg)", inp("peso", n.peso === "" ? "" : String(n.peso).replace(".", ","), 'inputmode="decimal"'))
-    + campo("Valor (R$)", inp("valor", n.valor == null ? "" : String(n.valor).replace(".", ","), 'inputmode="decimal"'))
-    + campo("Situação", `<select class="input" data-mf="status"><option ${n.status !== "Cancelada" ? "selected" : ""}>Ativa</option><option ${n.status === "Cancelada" ? "selected" : ""}>Cancelada</option></select>`))
-    + campo("Materiais (separe com ; — ex.: PET Cristal 11306 kg; PET Azul 40 fardos)", inp("mats", matsParaTxt(n.mats))) + campo("Observação", inp("obs", n.obs))
-    + grid(campo("Entrada no pátio", inp("ent", n.ent, 'type="time"')) + campo("Saída do pátio", inp("sai", n.sai, 'type="time"')) + campo("Pedido da NF", inp("ped", n.ped, 'type="time"')) + campo("NF emitida", inp("emi", n.emi, 'type="time"')) + campo("Início da carga", inp("hi", n.hi, 'type="time"')) + campo("Fim da carga", inp("hf", n.hf, 'type="time"')));
+  if (kind === "notas"){
+    const NM = Math.max(4, (n.mats || []).length), mats0 = n.mats || [];
+    const catMats = [...new Set([...expPrecos.map(x => x.material), ...expNotas.flatMap(x => (x.mats || []).map(y => y.m))].filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    let linhasMat = "";
+    for (let i = 0; i < NM; i++){
+      const m = mats0[i] || {};
+      linhasMat += `<div style="display:grid;grid-template-columns:1fr 100px 84px;gap:8px;margin-top:6px"><input class="input" data-mf="mat${i}" list="dlMatExp" placeholder="Material ${i + 1}" value="${esc(m.m || "")}"><input class="input" data-mf="mq${i}" inputmode="decimal" placeholder="Qtd" value="${m.q == null ? "" : esc(String(m.q).replace(".", ","))}"><select class="input" data-mf="mu${i}"><option value="kg" ${m.u !== "fardos" && m.u !== "bags" ? "selected" : ""}>kg</option><option value="fardos" ${m.u === "fardos" ? "selected" : ""}>fardos</option><option value="bags" ${m.u === "bags" ? "selected" : ""}>bags</option></select></div>`;
+    }
+    corpo = grid(
+        campo("Data", inp("data", n.data, 'type="date"')) + campo("Cliente", inp("cliente", n.cliente, 'list="dlCliExp"') + `<datalist id="dlCliExp">${cli.map(c => `<option value="${esc(c)}">`).join("")}</datalist>`)
+      + campo("Placa", inp("placa", n.placa, 'style="text-transform:uppercase"')) + campo("MTR", inp("mtr", n.mtr))
+      + campo("NF (pode deixar vazio até emitir)", inp("nf", n.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", n.peso === "" || !n.peso ? "" : String(n.peso).replace(".", ","), 'inputmode="decimal"'))
+      + campo("Peso Veolia (kg)", inp("veolia", n.veolia == null ? "" : String(n.veolia).replace(".", ","), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", n.valor == null ? "" : String(n.valor).replace(".", ","), 'inputmode="decimal"'))
+      + campo("Situação", `<select class="input" data-mf="status"><option ${n.status !== "Cancelada" ? "selected" : ""}>Ativa</option><option ${n.status === "Cancelada" ? "selected" : ""}>Cancelada</option></select>`) + campo("Observação", inp("obs", n.obs)))
+      + `<label style="margin-top:10px">Materiais (até ${NM}; deixe em branco os que não usar)</label><datalist id="dlMatExp">${catMats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>${linhasMat}`
+      + `<label style="margin-top:12px">Horários</label>` + grid(campo("Entrada no pátio", inp("ent", n.ent, 'type="time"')) + campo("Saída do pátio", inp("sai", n.sai, 'type="time"')) + campo("Pedido da NF", inp("ped", n.ped, 'type="time"')) + campo("NF emitida", inp("emi", n.emi, 'type="time"')) + campo("Início da carga", inp("hi", n.hi, 'type="time"')) + campo("Fim da carga", inp("hf", n.hf, 'type="time"')))
+      + `<div class="txt" id="tmpCalc" style="margin-top:8px"></div>`;
+  }
   else if (kind === "patio") corpo = grid(campo("Entrada no pátio", inp("ent", n.ent, 'type="time"')) + campo("Saída do pátio", inp("sai", n.sai, 'type="time"')));
   else if (kind === "fat") corpo = grid(campo("Pedido da NF", inp("ped", n.ped, 'type="time"')) + campo("NF emitida", inp("emi", n.emi, 'type="time"')));
   else corpo = grid(campo("Início da carga", inp("hi", n.hi, 'type="time"')) + campo("Fim da carga", inp("hf", n.hf, 'type="time"')));
@@ -1982,24 +1995,34 @@ async function editarExp(n, kind){
     validar: d => {
       if (kind !== "notas") return "";
       if (!d.data) return "Informe a data.";
-      if (!String(d.nf).trim()) return "Informe o número da NF.";
       if (!String(d.cliente).trim()) return "Informe o cliente.";
-      if (!(lerBR(d.peso) > 0)) return "Informe um peso válido.";
+      if (!String(d.placa).trim() && !String(d.nf).trim()) return "Informe a placa (ou a NF).";
+      if (String(d.peso).trim() && !(lerBR(d.peso) > 0)) return "Peso inválido.";
+      if (String(d.veolia).trim() && !(lerBR(d.veolia) > 0)) return "Peso Veolia inválido.";
       if (String(d.valor).trim() && isNaN(lerBR(d.valor))) return "Valor inválido.";
-      if (txtParaMats(d.mats).some(x => x === null)) return "Materiais: use o formato Material quantidade unidade, separados por ;";
+      for (let i = 0; d["mat" + i] !== undefined; i++){
+        if (String(d["mat" + i]).trim() && !(lerBR(d["mq" + i]) > 0)) return "Material " + (i + 1) + ": informe a quantidade.";
+        if (!String(d["mat" + i]).trim() && String(d["mq" + i]).trim()) return "Material " + (i + 1) + ": informe o nome do material.";
+      }
       return "";
-    }
+    },
+    aoAbrir: () => atualizarTempos()
   });
   if (!r) return;
   if (kind === "notas"){
-    const nf = String(r.nf).replace(/\D/g, "").padStart(6, "0");
-    const dados = { data: r.data, cliente: r.cliente.trim(), placa: normPlaca(r.placa), mtr: r.mtr.trim(), nf, peso_kg: Math.round(lerBR(r.peso) * 100) / 100,
-      valor: String(r.valor).trim() ? Math.round(lerBR(r.valor) * 100) / 100 : null, materiais: txtParaMats(r.mats), obs: r.obs.trim(), status: r.status,
+    const dig = String(r.nf).replace(/\D/g, ""), nf = dig ? dig.padStart(6, "0") : "";
+    const mats = []; for (let i = 0; r["mat" + i] !== undefined; i++){ if (String(r["mat" + i]).trim()) mats.push({ m: r["mat" + i].trim(), q: lerBR(r["mq" + i]), u: r["mu" + i] }); }
+    let peso = String(r.peso).trim() ? lerBR(r.peso) : 0;
+    if (!peso && mats.length && mats.every(x => x.u === "kg")) peso = mats.reduce((t, x) => t + x.q, 0);
+    const dados = { data: r.data, cliente: r.cliente.trim(), placa: normPlaca(r.placa), mtr: r.mtr.trim(), nf, peso_kg: Math.round(peso * 100) / 100,
+      peso_veolia: String(r.veolia).trim() ? Math.round(lerBR(r.veolia) * 100) / 100 : null,
+      valor: String(r.valor).trim() ? Math.round(lerBR(r.valor) * 100) / 100 : null, materiais: mats, obs: r.obs.trim(), status: r.status,
       entrada_patio: r.ent, saida_patio: r.sai, pedido_nf: r.ped, nf_emitida: r.emi, hr_inicio: r.hi, hr_final: r.hf };
+    if (nf && expNotas.some(x => x.nf === nf && x.id !== (n.id || ""))){ aviso("A NF " + nf + " já está lançada em outro caminhão.", true); return; }
     if (novo){
-      const id = "NF" + nf;
-      if (expNotas.some(x => x.id === id)){ aviso("A NF " + nf + " já está lançada.", true); return; }
-      await setDoc(doc(db, COL_EXP, id), { ...dados, criado_em: serverTimestamp() });
+      const id = nf ? "NF" + nf : "CAM" + r.data.replace(/-/g, "") + "_" + (dados.placa || "S").replace(/\W/g, "") + "_" + Date.now().toString(36);
+      if (expNotas.some(x => x.id === id)){ aviso("Este lançamento já existe.", true); return; }
+      await setDoc(doc(db, COL_EXP, id), { ...dados, criado_em: serverTimestamp(), origem: "lançado no ERP" });
     } else {
       const mudou = n.data !== dados.data || n.cliente !== dados.cliente || n.placa !== dados.placa || Math.abs(n.peso - dados.peso_kg) > 0.001 || JSON.stringify(n.mats) !== JSON.stringify(dados.materiais) || n.hi !== dados.hr_inicio || n.hf !== dados.hr_final;
       if (n.autoSync && mudou) dados.auto_sync = false;
@@ -2012,6 +2035,19 @@ async function editarExp(n, kind){
   }
   aviso(novo ? "Nota lançada ✔" : "Alteração gravada ✔");
 }
+
+/* Tempos calculados no formulário do caminhão (mesma regra da planilha): permanência = saída − entrada; lead time = NF emitida − pedido; tempo de carga = fim − início */
+function atualizarTempos(){
+  const box = $("tmpCalc"); if (!box) return;
+  const v = f => { const el = $("mCorpo").querySelector("[data-mf=" + f + "]"); return el ? el.value : ""; };
+  const mi = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const dif = (a, b) => { const x = mi(a), y = mi(b); if (x == null || y == null) return null; let d = y - x; if (d < 0) d += 1440; return d; };
+  const hm = d => d == null ? "—" : Math.floor(d / 60) + ":" + String(d % 60).padStart(2, "0");
+  const dw = dif(v("ent"), v("sai")), ld = dif(v("ped"), v("emi")), tc = dif(v("hi"), v("hf"));
+  box.innerHTML = `<span class="muted">Calculado:</span> permanência no pátio <b>${hm(dw)}</b> · lead time da NF <b>${ld == null ? "—" : ld + " min"}</b> · tempo de carga <b>${hm(tc)}</b>`;
+}
+$("mCorpo").addEventListener("input", () => atualizarTempos());
+$("mCorpo").addEventListener("change", () => atualizarTempos());
 async function obsNota(n, idx){
   if (!n) return; const novo = idx == null;
   const r = await abrirModal({ titulo: (novo ? "Nova observação" : "Editar observação") + " · NF " + n.nf, ok: novo ? "Confirmar" : "Confirmar alteração",
@@ -2480,7 +2516,7 @@ function bdLer(wb){
   if (hi < 0) throw new Error("Não achei o cabeçalho da Base Diária (colunas NF e Material).");
   const H = L[hi].map(pvNorm), col = n => H.indexOf(n), cm = col("MATERIAL");
   const c = { data: col("DATA"), cli: col("CLIENTE"), placa: col("PLACA"), mtr: col("MTR"), nf: col("NF"), peso: col("PESO (KG)"), valor: col("VALOR R$"), obs: col("OBSERVACOES"),
-    ent: col("ENTRADA PATIO"), sai: col("SAIDA PATIO"), ped: col("PEDIDO NF"), emi: col("NF EMITIDA"), hi: col("HR INICIO"), hf: col("HR FINAL") };
+    ent: col("ENTRADA PATIO"), sai: col("SAIDA PATIO"), ped: col("PEDIDO NF"), emi: col("NF EMITIDA"), hi: col("HR INICIO"), hf: col("HR FINAL"), veo: H.findIndex(h => /VEOLIA/.test(h)) };
   const nomes = {}; expNotas.forEach(n => { nomes[pvNorm(n.cliente)] = n.cliente; });
   const bonito = t => nomes[pvNorm(t)] || String(t).trim().toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
   const out = [], ign = [];
@@ -2498,7 +2534,7 @@ function bdLer(wb){
     if (ms.length > 1 && peso > 0 && soma > peso * 1.01 && soma <= peso * 1.1){ const mx = ms.reduce((x, y) => y.q > x.q ? y : x); mx.q = Math.round((mx.q - (soma - peso)) * 100) / 100; aviso1 = "quantidades somavam mais que o peso da NF; ajustei o maior material"; }
     const mtr = Array.from(new Set(String(r[c.mtr] || "").match(/\d{8,}/g) || [])).join(" / ");
     out.push({ id: nf ? "NF" + nf.padStart(6, "0") : "SEM" + mtr1, nf: nf ? nf.padStart(6, "0") : "", data: iso, cliente: bonito(r[c.cli]), placa: normPlaca(r[c.placa]), mtr, peso, valor: valor > 0 ? valor : null, mats: ms, obs, aviso: aviso1,
-      ent: bdHora(r[c.ent]), sai: bdHora(r[c.sai]), ped: bdHora(r[c.ped]), emi: bdHora(r[c.emi]), hi: bdHora(r[c.hi]), hf: bdHora(r[c.hf]), status: /cancelad/i.test(obs) ? "Cancelada" : "Ativa" });
+      ent: bdHora(r[c.ent]), sai: bdHora(r[c.sai]), ped: bdHora(r[c.ped]), emi: bdHora(r[c.emi]), hi: bdHora(r[c.hi]), hf: bdHora(r[c.hf]), veolia: c.veo >= 0 && bdQtd(r[c.veo]) > 0 ? bdQtd(r[c.veo]) : null, status: /cancelad/i.test(obs) ? "Cancelada" : "Ativa" });
   });
   return { notas: out, ign };
 }
@@ -2506,7 +2542,7 @@ const nIdsMtr = t => (String(t || "").match(/\d{8,}/g) || []).length;
 function vendasPlano(notas){
   const exist = {}; expNotas.forEach(n => { exist[n.id] = n; });
   const novas = notas.filter(n => !exist[n.id]);
-  const comp = notas.filter(n => exist[n.id] && ((!(exist[n.id].mats || []).length && n.mats.length) || nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr)));
+  const comp = notas.filter(n => exist[n.id] && ((!(exist[n.id].mats || []).length && n.mats.length) || nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr) || (exist[n.id].veolia == null && n.veolia > 0)));
   const porMtr = {}; notas.filter(n => n.nf).forEach(n => (String(n.mtr).match(/\d{8,}/g) || []).forEach(m => { porMtr[m] = 1; }));
   const remover = expNotas.filter(n => /^SEM/.test(n.id) && (String(n.mtr || "").match(/\d{8,}/g) || []).some(m => porMtr[m]));
   return { exist, novas, comp, remover };
@@ -2516,7 +2552,7 @@ async function vendasGravar(plano, origem){
   await gravarLote(novas.concat(comp, remover.map(n => ({ id: n.id, _del: 1 }))), (b, n) => {
     const ref = doc(db, COL_EXP, n.id);
     if (n._del){ b.delete(ref); return; }
-    if (exist[n.id]){ const u = { atualizado_em: serverTimestamp() }; if (!(exist[n.id].mats || []).length && n.mats.length) u.materiais = n.mats; if (nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr)) u.mtr = n.mtr; b.set(ref, u, { merge: true }); }
+    if (exist[n.id]){ const u = { atualizado_em: serverTimestamp() }; if (!(exist[n.id].mats || []).length && n.mats.length) u.materiais = n.mats; if (nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr)) u.mtr = n.mtr; if (exist[n.id].veolia == null && n.veolia > 0) u.peso_veolia = n.veolia; b.set(ref, u, { merge: true }); }
     else b.set(ref, { ...paraDoc(n), criado_em: serverTimestamp(), origem: "planilha Base Diária · " + origem });
   });
 }
@@ -2723,6 +2759,150 @@ async function subirMTRs(arqs){
   });
   aviso("MTRs gravados ✔ (" + fmtNum(unicos.length) + ", " + fmtNum(Object.keys(porNota).length) + " nota(s) vinculada(s))");
 }
+
+/* ---------- Arquivos da carga: ticket da Veolia, NF, MTR (com leitura dos dados) e fotos da carga ---------- */
+const COL_ARQ = "expedicao_arquivos";
+const ARQ_TIT = { ticket: "Ticket da Veolia", nf: "Nota fiscal", mtr: "MTR", foto: "Foto da carga" };
+const arqBtn = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0); return `<button class="arqbtn" data-arq="${esc(n.id)}" title="Arquivos desta carga (ticket, NF, MTR e fotos)">📎${t ? " " + t : ""}</button>`; };
+const escolherArquivos = (accept, multi) => new Promise(ok => { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = !!multi; i.onchange = () => ok(Array.from(i.files || [])); i.oncancel = () => ok([]); i.click(); });
+async function imgComprimir(fonte, max){
+  max = max || 1600;
+  const bmp = (fonte instanceof HTMLCanvasElement) ? fonte : await createImageBitmap(fonte);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  let q = 0.72, url = c.toDataURL("image/jpeg", q);
+  while (url.length > 700000 && q > 0.35){ q -= 0.08; url = c.toDataURL("image/jpeg", q); }
+  if (url.length > 850000) return imgComprimir(c, Math.round(max * 0.7));
+  return url;
+}
+async function pdfParaImagem(arq){
+  await carregarPDFJS();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await arq.arrayBuffer()) }).promise;
+  const pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1.6 }), c = document.createElement("canvas");
+  c.width = vp.width; c.height = vp.height;
+  await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  return c;
+}
+async function ocrImagem(fonte){
+  if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"; s.onload = ok; s.onerror = () => no(new Error("Não consegui carregar o leitor de imagem (OCR). Confira a internet.")); document.head.appendChild(s); });
+  const w = await Tesseract.createWorker("por");
+  try { const r = await w.recognize(fonte); return (r.data && r.data.text) || ""; } finally { try { await w.terminate(); } catch (e) {} }
+}
+async function lerDocumento(arq){
+  const ehPdf = /pdf/i.test(arq.type) || /\.pdf$/i.test(arq.name);
+  let texto = "", canvas = null, avisoLeit = "";
+  if (ehPdf){
+    try { texto = await textoPDF(arq); } catch (e){ avisoLeit = "Não consegui ler o texto do PDF."; }
+    try { canvas = await pdfParaImagem(arq); } catch (e){ avisoLeit = (avisoLeit + " Sem pré-visualização.").trim(); }
+    if (texto.replace(/\s/g, "").length < 20 && canvas){ try { aviso("PDF escaneado: lendo a imagem…"); texto = await ocrImagem(canvas); avisoLeit = ""; } catch (e){ avisoLeit = e.message; } }
+  } else {
+    try { aviso("Lendo a imagem… (na primeira vez pode levar 1 minuto)"); texto = await ocrImagem(arq); } catch (e){ avisoLeit = e.message; }
+  }
+  const img = (canvas || !ehPdf) ? await imgComprimir(canvas || arq) : "";
+  return { texto: String(texto || ""), img, avisoLeit };
+}
+const dataIsoDe = t => { const m = String(t).match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
+function lerNFtexto(t){
+  const T = String(t).replace(/\s+/g, " ");
+  const nf = ((T.match(/N[º°o]\.?\s*:?\s*0*(\d{1,3}(?:\.\d{3})+|\d{3,9})\b/i) || [])[1] || "").replace(/\./g, "").replace(/^0+(?=\d)/, "");
+  const val = (T.match(/VALOR TOTAL DA NOTA[^\d]{0,12}([\d.]+,\d{2})/i) || [])[1];
+  const pl = (T.match(/PESO L[ÍI]QUIDO[^\d]{0,12}([\d.]+(?:,\d{1,3})?)/i) || [])[1];
+  const placa = (T.match(/PLACA[^A-Z0-9]{0,15}([A-Z]{3}-?\d[A-Z0-9]\d{2})/i) || [])[1] || "";
+  return { nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
+}
+function lerTicketTexto(t){
+  const T = String(t).replace(/\s+/g, " ");
+  const liq = T.match(/L[ÍI]Q(?:UIDO)?\.?[^\d]{0,20}(\d{1,3}(?:\.\d{3})+|\d{4,6})(?:,\d+)?/i);
+  const nums = [...new Set((T.match(/\b\d{1,3}(?:\.\d{3})+\b|\b\d{4,6}\b/g) || []).map(x => Number(x.replace(/\./g, ""))).filter(v => v >= 500 && v <= 80000))];
+  return { peso: liq ? Number(liq[1].replace(/\./g, "")) : null, nums, data: dataIsoDe(T), placa: normPlaca(((T.match(/\b([A-Z]{3}-?\d[A-Z0-9]\d{2})\b/) || [])[1]) || "") };
+}
+async function gravarArquivo(n, tipo, nome, img, texto){
+  const ref = doc(collection(db, COL_ARQ));
+  await setDoc(ref, { nota_id: n.id, nf: n.nf || "", tipo, nome, img: img || "", texto: String(texto || "").slice(0, 4000), por: (auth.currentUser || {}).email || "", em: serverTimestamp() });
+  await updateDoc(doc(db, COL_EXP, n.id), { ["arquivos." + tipo]: increment(1) });
+}
+async function anexarDoc(n, tipo){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const [arq] = await escolherArquivos("image/*,application/pdf", false); if (!arq) return;
+  aviso("Lendo " + arq.name + "…");
+  const L = await lerDocumento(arq);
+  const prev = L.img ? `<img src="${L.img}" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--line);margin-bottom:6px">` : "";
+  const nota = `<div class="txt">${esc(n.cliente)} · ${esc(fmtPlaca(n.placa))} · ${fmtIso(n.data)}${n.nf ? " · NF " + esc(n.nf) : ""}</div>`;
+  const avL = L.avisoLeit ? `<div class="txt warn">${esc(L.avisoLeit)} Preencha à mão.</div>` : "";
+  const bruto = L.texto.trim() ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:160px;overflow:auto">${esc(L.texto.slice(0, 2500))}</pre></details>` : "";
+  let r, upd = null;
+  if (tipo === "nf"){
+    const f = lerNFtexto(L.texto);
+    r = await abrirModal({ titulo: "Nota fiscal · conferir antes de gravar", ok: "Gravar NF", html: nota + prev + avL
+      + grid(campo("Número da NF", inp("nf", f.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", f.peso ? String(f.peso).replace(".", ",") : (n.peso ? String(n.peso).replace(".", ",") : ""), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", f.valor != null ? String(f.valor).replace(".", ",") : (n.valor == null ? "" : String(n.valor).replace(".", ",")), 'inputmode="decimal"')) + campo("Data lida (só conferência)", inp("dt", f.data ? fmtIso(f.data) : "", "readonly")))
+      + (f.placa && n.placa && f.placa !== normPlaca(n.placa) ? `<div class="txt warn">A placa do documento (${esc(fmtPlaca(f.placa))}) é diferente da desta carga.</div>` : "") + bruto,
+      validar: d => !String(d.nf).replace(/\D/g, "") ? "Informe o número da NF." : (String(d.peso).trim() && !(lerBR(d.peso) > 0)) ? "Peso inválido." : (String(d.valor).trim() && isNaN(lerBR(d.valor))) ? "Valor inválido." : "" });
+    if (!r) return;
+    const nf = String(r.nf).replace(/\D/g, "").padStart(6, "0");
+    if (expNotas.some(x => x.nf === nf && x.id !== n.id)){ aviso("A NF " + nf + " já está lançada em outro caminhão.", true); return; }
+    upd = { nf };
+    if (String(r.peso).trim()) upd.peso_kg = Math.round(lerBR(r.peso) * 100) / 100;
+    if (String(r.valor).trim()){ upd.valor = Math.round(lerBR(r.valor) * 100) / 100; upd.valor_auto = false; }
+  } else if (tipo === "ticket"){
+    const f = lerTicketTexto(L.texto), sug = f.peso || (n.peso ? (f.nums.find(v => Math.abs(v - n.peso) / n.peso < 0.1) || null) : null);
+    r = await abrirModal({ titulo: "Ticket da Veolia · conferir antes de gravar", ok: "Gravar peso Veolia", html: nota + prev + avL
+      + campo("Peso Veolia (kg)", inp("veolia", sug ? String(sug).replace(".", ",") : "", 'inputmode="decimal"'))
+      + (f.nums.length ? `<div class="txt">Valores encontrados no ticket: ${f.nums.map(v => `<b>${fmtNum(v)}</b>`).join(" · ")}${n.peso ? `<br>Peso da NF desta carga: <b>${fmtNum(n.peso)} kg</b>` : ""}</div>` : "") + bruto,
+      validar: d => !(lerBR(d.veolia) > 0) ? "Informe o peso Veolia em kg." : "" });
+    if (!r) return;
+    upd = { peso_veolia: Math.round(lerBR(r.veolia) * 100) / 100 };
+  } else if (tipo === "mtr"){
+    const m = mtrLerTexto(L.texto) || { mtr: ((L.texto.match(/\b2\d{9}\b/) || [""])[0]) };
+    r = await abrirModal({ titulo: "MTR · conferir antes de gravar", ok: "Gravar MTR", html: nota + prev + avL
+      + campo("Número do MTR", inp("mtr", m.mtr, 'inputmode="numeric" maxlength="10"'))
+      + (m.placa || m.qtd_kg ? `<div class="txt">Lido no MTR: placa <b>${esc(fmtPlaca(m.placa || ""))}</b> · quantidade <b>${fmtNum(m.qtd_kg || 0)} kg</b> · transporte ${m.transporte ? fmtIso(m.transporte) : "—"}</div>` : "") + bruto,
+      validar: d => !/^\d{10}$/.test(String(d.mtr).trim()) ? "O MTR tem 10 dígitos." : "" });
+    if (!r) return;
+    const novo = String(r.mtr).trim(), velhos = String(n.mtr || "").match(/\d{8,}/g) || [];
+    upd = { mtr: velhos.includes(novo) ? velhos.join(" / ") : (velhos.length ? velhos.concat(novo).join(" / ") : novo) };
+    if (m.mtr === novo && m.qtd_kg) await setDoc(doc(db, COL_MTR, novo), { ...m, mtr: novo, nota_id: n.id, origem: "enviado pela Base Diária", gravado_em: serverTimestamp() }, { merge: true });
+  }
+  if (upd) await updateDoc(doc(db, COL_EXP, n.id), upd);
+  await gravarArquivo(n, tipo, arq.name, L.img, L.texto);
+  aviso(ARQ_TIT[tipo] + " gravado ✔");
+}
+async function anexarFotos(n){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const fs = await escolherArquivos("image/*", true); if (!fs.length) return;
+  let ok = 0;
+  for (const f of fs){ try { aviso("Enviando foto " + (ok + 1) + " de " + fs.length + "…"); await gravarArquivo(n, "foto", f.name, await imgComprimir(f), ""); ok++; } catch (e){ console.error(e); } }
+  aviso(ok + " foto(s) da carga gravada(s) ✔", ok !== fs.length);
+}
+async function abrirArquivos(n){
+  const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
+  const lista = []; snap.forEach(d => lista.push({ id: d.id, ...d.data() })); lista.sort((a, b) => ((a.em && a.em.seconds) || 0) - ((b.em && b.em.seconds) || 0));
+  const bt = (t, rot) => `<button class="btn xs" type="button" data-ga="add:${t}" ${ehAdmin ? "" : "disabled"}>${rot}</button>`;
+  const html = `<div class="txt"><b>${esc(n.cliente)}</b> · ${esc(fmtPlaca(n.placa))} · ${fmtIso(n.data)}${n.nf ? " · NF " + esc(n.nf) : ""}</div>
+    <div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap">${bt("ticket", "＋ Ticket Veolia")}${bt("nf", "＋ Nota fiscal")}${bt("mtr", "＋ MTR")}${bt("foto", "＋ Fotos da carga")}</div>
+    <div id="arqGrande" style="margin:6px 0"></div>
+    ${lista.length ? `<div class="arqgal">${lista.map(a => `<figure data-ga="ver:${esc(a.id)}"><img src="${a.img || ""}" alt=""><figcaption>${esc(ARQ_TIT[a.tipo] || a.tipo)}<br>${esc((a.nome || "").slice(0, 18))}</figcaption></figure>`).join("")}</div>` : `<div class="muted">Nenhum arquivo ainda. As fotos da carga são opcionais e não geram pendência.</div>`}`;
+  const p = abrirModal({ titulo: "Arquivos da carga", ok: "Fechar", livre: true, html });
+  let acao = null;
+  const h = e => {
+    const b = e.target.closest("[data-ga]"); if (!b) return; const [k, v] = b.dataset.ga.split(":");
+    if (k === "ver"){ const a = lista.find(x => x.id === v); if (a) $("arqGrande").innerHTML = `<img src="${a.img}" style="max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line)"><div class="muted" style="margin-top:4px">${esc(ARQ_TIT[a.tipo] || a.tipo)} · ${esc(a.nome || "")}${ehAdmin ? ` · <a href="#" data-ga="del:${esc(a.id)}" style="color:var(--err)">excluir</a>` : ""}</div>`; }
+    else { e.preventDefault(); acao = [k, v]; fecharModal(null); }
+  };
+  $("mCorpo").addEventListener("click", h); await p; $("mCorpo").removeEventListener("click", h);
+  if (!acao) return;
+  if (acao[0] === "add") return acao[1] === "foto" ? anexarFotos(n) : anexarDoc(n, acao[1]);
+  if (acao[0] === "del"){
+    const a = lista.find(x => x.id === acao[1]); if (!a) return;
+    const r = await abrirModal({ titulo: "Excluir arquivo", perigo: true, ok: "Excluir", html: `<div class="txt">${esc(ARQ_TIT[a.tipo] || a.tipo)} · ${esc(a.nome || "")}<br><span class="warn">Esta ação não pode ser desfeita.</span></div>` });
+    if (!r) return;
+    await deleteDoc(doc(db, COL_ARQ, a.id)); await updateDoc(doc(db, COL_EXP, n.id), { ["arquivos." + a.tipo]: increment(-1) }); aviso("Arquivo excluído ✔");
+  }
+}
+document.addEventListener("click", e => {
+  const p = e.target.closest("[data-pend]"); if (p && p.dataset.pend){ const n = expNotas.find(x => x.id === p.dataset.id); if (n) run(() => anexarDoc(n, p.dataset.pend)); return; }
+  const a = e.target.closest("[data-arq]"); if (a){ const n = expNotas.find(x => x.id === a.dataset.arq); if (n) run(() => abrirArquivos(n)); }
+});
 
 /* ---------- Estoque (planilha de contagem) × produção Veolia × saídas por NF ---------- */
 const COL_EC = "estoque_contagens";
