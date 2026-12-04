@@ -3396,16 +3396,16 @@ setInterval(renderLiveBal, 2000);
 function montarViewBalanca(){
   const sec = $("v-balanca");
   sec.innerHTML = `<div class="bal-top"><div><div class="page-head"><div><h1>Balança da prensa</h1><p>Todo peso que ficou estável na balança (dia e hora), e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; por enquanto isso ainda não altera o estoque.</p></div></div>
-    <div class="seg" id="balTabs" style="margin:10px 0"><button data-baltab="prod" class="on">Produção do dia</button><button data-baltab="todos">Todos os pesos</button></div></div><div id="balLive" class="bal-live"></div></div>
+    <div class="seg" id="balTabs" style="margin:10px 0"><button data-baltab="prod" class="on">Produção do dia</button><button data-baltab="todos">Todos os pesos</button></div><div id="balKpiBox" class="hide"><div class="kpis k4" id="balKpis"></div>
+    <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
+    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div></div></div><div id="balLive" class="bal-live"></div></div>
     <div id="balProdBox"></div>
     <div id="balTodosBox" class="hide">
     <div id="balErro"></div>
     <div class="toolbar"><select class="input" id="balDiaSel" style="max-width:200px"></select>
       <select class="input" id="balStSel" style="max-width:220px"><option value="">Todas as situações</option><option value="pesou">Só pesou</option><option value="pend">Gravado · pendente</option><option value="aprov">Aprovado</option><option value="desc">Descartado</option></select>
       <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button> <button class="btn sm" data-bal="add" id="balAdd">Adicionar peso</button> <button class="btn sm danger" data-bal="limpar" id="balLimpar">Limpar repetidos de 03/12</button><span class="muted" id="balInfo"></span></div>
-    <div class="kpis k4" id="balKpis"></div>
-    <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
-    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div>
+
     <h3 style="margin:18px 0 6px">Pesos estáveis</h3>
     <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div></div>`;
   sec.querySelectorAll("[data-baltab]").forEach(b => b.addEventListener("click", () => { balTab = b.dataset.baltab; renderBalanca(); }));
@@ -3426,7 +3426,7 @@ function montarViewBalanca(){
 function renderBalanca(){
   const tb = $("balLista"); if (!tb) return;
   document.querySelectorAll("#balTabs [data-baltab]").forEach(b => b.classList.toggle("on", b.dataset.baltab === balTab));
-  $("balProdBox").classList.toggle("hide", balTab !== "prod"); $("balTodosBox").classList.toggle("hide", balTab !== "todos"); renderBalProd();
+  $("balProdBox").classList.toggle("hide", balTab !== "prod"); $("balTodosBox").classList.toggle("hide", balTab !== "todos"); $("balKpiBox").classList.toggle("hide", balTab !== "todos"); renderBalProd();
   if (carTab === "bal") renderCarBal();
   $("balErro").innerHTML = balErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso a "${COL_BEV}" ou "${COL_APR}".</b><div class="txt mono" style="margin-top:6px">${esc(balErro)}</div><div class="muted" style="margin-top:6px">Acrescente as regras novas no Firestore (arquivo regras_firestore.txt) e publique.</div></div>` : "";
   const todas = balLinhas(), hj = diaKey(new Date());
