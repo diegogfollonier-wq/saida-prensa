@@ -2909,6 +2909,13 @@ async function anexarFotos(n){
   for (const f of fs){ try { aviso("Enviando foto " + (ok + 1) + " de " + fs.length + "…"); await gravarArquivo(n, "foto", f.name, await imgComprimir(f), ""); ok++; } catch (e){ console.error(e); } }
   aviso(ok + " foto(s) da carga gravada(s) ✔", ok !== fs.length);
 }
+function abrirImagemNova(dataUrl){
+  if (!dataUrl) return;
+  const i = dataUrl.indexOf(","), mime = (dataUrl.slice(0, i).match(/:(.*?);/) || [])[1] || "image/jpeg", bin = atob(dataUrl.slice(i + 1)), u8 = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+  const w = window.open(URL.createObjectURL(new Blob([u8], { type: mime })), "_blank");
+  if (!w) aviso("O navegador bloqueou a nova janela. Permita pop-ups para este site.", true);
+}
 async function abrirArquivos(n, tipoPref){
   const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
   const lista = []; snap.forEach(d => lista.push({ id: d.id, ...d.data() })); lista.sort((a, b) => ((a.em && a.em.seconds) || 0) - ((b.em && b.em.seconds) || 0));
@@ -2919,10 +2926,12 @@ async function abrirArquivos(n, tipoPref){
     ${lista.length ? `<div class="arqgal">${lista.map(a => `<figure data-ga="ver:${esc(a.id)}"><img src="${a.img || ""}" alt=""><figcaption>${esc(ARQ_TIT[a.tipo] || a.tipo)}<br>${esc((a.nome || "").slice(0, 18))}</figcaption></figure>`).join("")}</div>` : `<div class="muted">Nenhum arquivo ainda. As fotos da carga são opcionais e não geram pendência.</div>`}`;
   const p = abrirModal({ titulo: "Arquivos da carga", ok: "Fechar", livre: true, html });
   let acao = null;
-  const mostrar = a => { $("arqGrande").innerHTML = `<img src="${a.img}" style="max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line)"><div class="muted" style="margin-top:4px">${esc(ARQ_TIT[a.tipo] || a.tipo)} · ${esc(a.nome || "")}${ehAdmin ? ` · <a href="#" data-ga="del:${esc(a.id)}" style="color:var(--err)">excluir</a>` : ""}</div>`; };
+  const mostrar = a => { $("arqGrande").innerHTML = `<img src="${a.img}" style="max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line)"><div class="muted" style="margin-top:4px">${esc(ARQ_TIT[a.tipo] || a.tipo)} · ${esc(a.nome || "")} · <a href="#" data-ga="abrir:${esc(a.id)}" style="color:var(--blue)">abrir em nova janela</a>${ehAdmin ? ` · <a href="#" data-ga="del:${esc(a.id)}" style="color:var(--err)">excluir</a>` : ""}</div>`; };
   const h = e => {
     const b = e.target.closest("[data-ga]"); if (!b) return; const [k, v] = b.dataset.ga.split(":");
+    if (b.tagName === "A") e.preventDefault();
     if (k === "ver"){ const a = lista.find(x => x.id === v); if (a) mostrar(a); }
+    else if (k === "abrir"){ const a = lista.find(x => x.id === v); if (a) abrirImagemNova(a.img); }
     else { e.preventDefault(); acao = [k, v]; fecharModal(null); }
   };
   $("mCorpo").addEventListener("click", h);
