@@ -4638,6 +4638,7 @@ document.addEventListener("click", e => {
 });
 /* ---------- Enviar estoque para cliente (Estoque › Contagem) ---------- */
 let ecCliSel = "";
+const EC_TEL = { "Total Pet": "+55 47 9173-9093", "Wise Plásticos": "+55 11 98841-5360", "CR Metais": "+55 47 9934-0115", "Recicla": "+55 47 9718-0028", "MV Indústria": "+55 48 9914-1818", "CycleReuse": "+55 41 8519-4434", "Saturno": "+55 48 8465-8239" };
 const EC_UN = { "Ferroso": "caçamba(s)", "Aero. bag": "bags", "Eletr. bag": "bags" };
 const ecUn = l => l.fardo ? "fardos" : (EC_UN[l.m] || "");
 function ecCliMateriais(){
@@ -4673,9 +4674,13 @@ function renderEstCli(){
       const c = e.target.closest("[data-ecli]"); if (c){ ecCliSel = c.dataset.ecli; renderEstCli(); window.scrollTo({ top: 0 }); return; }
       if (e.target.closest("[data-ecvolta]")){ ecCliSel = ""; renderEstCli(); return; }
       const t = $("ecTxt");
-      if (e.target.closest("[data-ecwa]") && t){
-        const num = String(($("ecTel") || {}).value || "").replace(/\D/g, ""), n55 = num && !num.startsWith("55") ? "55" + num : num;
-        window.open("https://wa.me/" + (n55 || "") + "?text=" + encodeURIComponent(t.value), "_blank", "noopener"); return;
+      const wa = e.target.closest("[data-ecwa]");
+      if (wa && t){
+        e.preventDefault();
+        const num = String(($("ecTel") || {}).value || "").replace(/\D/g, ""), n55 = num && !num.startsWith("55") ? "55" + num : num, tx = encodeURIComponent(t.value), q = (n55 ? "phone=" + n55 + "&" : "") + "text=" + tx, modo = wa.dataset.ecwa;
+        if (modo === "web"){ window.open("https://wa.me/" + (n55 || "") + "?text=" + tx, "_blank", "noopener"); return; }
+        const a = document.createElement("a"); a.href = (modo === "biz" ? "whatsapp-business://send?" : "whatsapp://send?") + q; document.body.appendChild(a); a.click(); a.remove();
+        aviso("Abrindo o aplicativo… se nada abrir, use o outro botão abaixo."); return;
       }
       if (e.target.closest("[data-eccopia]") && t){ try { navigator.clipboard.writeText(t.value); aviso("Mensagem copiada ✔"); } catch (er){ t.select(); aviso("Selecionei a mensagem; copie com Ctrl+C."); } }
     });
@@ -4696,8 +4701,8 @@ function renderEstCli(){
     <div class="ecli-det"><div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Peso estimado (kg)</th></tr></thead><tbody>${L.map(l => `<tr><td>${badgeMat(l.m)}</td><td class="num"><b>${fmtNum(Math.round(l.q))}</b> <span class="muted">${ecUn(l)}</span></td><td class="num">${l.kg ? fmtNum(Math.round(l.kg)) : "—"}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Sem materiais desse cliente na contagem.</td></tr>'}</tbody></table></div>
       <h3 style="margin:18px 0 6px">Mensagem para o WhatsApp</h3><div class="muted" style="margin-bottom:6px">Você pode ajustar o texto antes de enviar.</div>
       <textarea class="input" id="ecTxt">${esc(txt)}</textarea>
-      <div class="ecli-act"><input class="input" id="ecTel" inputmode="tel" placeholder="WhatsApp do cliente (opcional, com DDD)" style="width:330px;max-width:100%" autocomplete="off"><button class="btn btn-wa" data-ecwa="1">Enviar pelo WhatsApp</button><button class="btn" data-eccopia="1">Copiar mensagem</button></div>
-      <div class="muted" style="margin-top:8px;font-size:12px">O WhatsApp abre com a mensagem pronta; você confirma o envio lá. Sem número, escolha o contato no próprio WhatsApp.</div></div>`;
+      <div class="ecli-act"><input class="input" id="ecTel" inputmode="tel" value="${esc(EC_TEL[ecCliSel] || "")}" placeholder="WhatsApp do cliente (opcional, com DDD)" style="width:330px;max-width:100%" autocomplete="off"><button class="btn btn-wa" data-ecwa="biz">Enviar pelo WhatsApp Business</button><button class="btn" data-ecwa="app">Abrir no WhatsApp (app comum)</button><button class="btn" data-eccopia="1">Copiar mensagem</button><a href="#" class="muted" data-ecwa="web" style="font-size:12px">abrir no navegador (web)</a></div>
+      <div class="muted" style="margin-top:8px;font-size:12px">O aplicativo abre com a mensagem pronta; você confirma o envio lá. O número do cliente já vem preenchido e pode ser corrigido aqui. Na primeira vez o navegador pergunta se pode abrir o aplicativo: marque para lembrar a escolha.</div></div>`;
 }
 
 function irPara(v){
