@@ -503,9 +503,9 @@ td.err{color:var(--err);font-weight:700}
 
       <div class="grid2">
         <div class="panel">
-          <div class="panel-head"><div><h3>Estoque atual por material</h3><div class="sub">Peso em kg dos fardos que estão no pátio</div></div></div>
+          <div class="panel-head"><div><h3>Estoque atual por material</h3><div class="sub">Peso estimado em kg, conforme o Estoque diário</div></div></div>
           <div class="chart" id="chEstoque"></div>
-          <div class="fonte">Fonte: Firestore · estoque_atual</div>
+          <div class="fonte">Fonte: Estoque diário</div>
         </div>
         <div class="panel">
           <div class="panel-head">
@@ -534,7 +534,7 @@ td.err{color:var(--err);font-weight:700}
       </div>
 
       <div class="panel">
-        <div class="panel-head"><div><h3>Estoque dividido por material</h3><div class="sub">Quantidade de fardos e peso, com a participação de cada material no peso total</div></div></div>
+        <div class="panel-head"><div><h3>Estoque dividido por material</h3><div class="sub">Estoque diário: quantidade e peso estimado, com a participação de cada material</div></div></div>
         <div class="mat-grid" id="gridMat"></div>
       </div>
     </section>
@@ -926,6 +926,20 @@ function calcConferencia(conf){
   return { itens, duplicados, vazios, outras, repetidos, lidos, sist, ok, sem, mats: Object.keys({ ...lidos, ...sist }) };
 }
 
+
+/* Visão geral: estoque vem do Estoque diário (última contagem − NFs); sem contagem, cai no RFID */
+function visaoEstDia(){
+  try{
+    const S = edSerie(); if (!S.length) return null;
+    const AT = edAtual(), PMX = pesoMedios(), ult = S[S.length - 1], ant = S[S.length - 2] || null;
+    const mats = ED_TODOS.filter(m => AT.v[m] != null), linhas = [];
+    let kg = 0;
+    mats.forEach(m => { const x = pmDe(m, PMX), k = x ? AT.v[m] * x.med : null; if (k != null) kg += k; linhas.push({ m, q: AT.v[m], kg: k, fardo: ED_FARDOS.includes(m) }); });
+    const tot = edTotal(AT.v), totA = ant ? edTotal(ant.v) : null;
+    return { data: ult.data, tot, totA, antData: ant ? ant.data : null, kg, linhas, ajust: Object.keys(AT.aj || {}).length > 0 };
+  }catch(e){ console.warn("visaoEstDia", e); return null; }
+}
+
 /* ---------- renderização ---------- */
 function renderKpisEGraficos(){
   const res = resumoEstoque();
@@ -934,6 +948,13 @@ function renderKpisEGraficos(){
   $("kQtdS").textContent = `${Object.values(res).filter(x => x.qtd > 0).length} material(is) em estoque`;
   $("kPeso").innerHTML = `${nf2.format(peso)}<small>kg</small>`;
   $("kPesoS").textContent = qtd ? `Média de ${nf2.format(peso / qtd)} kg por fardo` : "Sem fardos em estoque";
+  const VE = visaoEstDia();
+  if (VE){
+    $("kQtd").textContent = VE.tot == null ? "—" : fmtNum(Math.round(VE.tot));
+    $("kQtdS").textContent = `Estoque diário · contagem de ${fmtDiaKey(VE.data)}` + (VE.ajust ? " − NFs" : "") + (VE.totA != null && VE.tot != null ? ` · ${VE.tot - VE.totA >= 0 ? "▲ +" : "▼ "}${edF(VE.tot - VE.totA)} vs ${fmtDiaKey(VE.antData).slice(0, 5)}` : "");
+    $("kPeso").innerHTML = VE.kg ? `${fmtKgT(VE.kg)}` : "—";
+    $("kPesoS").textContent = "Estimado: fardos × peso médio dos últimos carregados";
+  }
 
   const hoje = diaKey(new Date());
   let inQ = 0, inP = 0, outQ = 0, outP = 0;
@@ -948,6 +969,12 @@ function renderKpisEGraficos(){
 
   /* material cards */
   const totalPeso = peso || 1;
+  if (VE){
+    const tk = VE.kg || 1;
+    $("gridMat").innerHTML = VE.linhas.filter(l => l.q > 0).sort((a, b) => (b.kg || 0) - (a.kg || 0)).map(l => { const pct = (l.kg || 0) / tk * 100;
+      return `<div class="mat"><div class="n"><span>${esc(rotMat(l.m))}</span><em>${l.kg != null ? pct.toFixed(1).replace(".", ",") + "%" : ""}</em></div>
+      <div class="k">${edF(l.q)}${l.fardo ? " fardo(s)" : ""} · ${l.kg != null ? fmtKg(l.kg) : "sem peso médio"}</div><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`; }).join("");
+  } else
   $("gridMat").innerHTML = Object.keys(res).map(m => {
     const i = res[m], pct = i.peso / totalPeso * 100;
     return `<div class="mat ${i.qtd === 0 ? "zero" : ""}"><div class="n"><span>${esc(m)}</span><em>${pct.toFixed(1).replace(".", ",")}%</em></div>
@@ -962,12 +989,23 @@ function renderKpisEGraficos(){
 function desenharGraficos(){
   if (viewAtual !== "visao") return;
   /* 1. estoque por material (kg) */
+  const VE = visaoEstDia();
+  if (VE){
+    const L = VE.linhas.filter(l => l.kg != null && l.kg > 0);
+    graficoColunas($("chEstoque"), {
+      titulo: "Estoque por material (Estoque diário)", labels: L.map(l => rotMat(l.m)),
+      series: [{ nome: "Peso estimado", cor: C.azul, values: L.map(l => Math.round(l.kg)) }],
+      fmt: v => nf0.format(v), fmtCompacto: compacto, fmtTip: v => nf0.format(v) + " kg", vazio: "Sem contagem de estoque."
+    });
+    const ft = document.querySelector("#v-visao #chEstoque + .fonte"); if (ft) ft.textContent = "Fonte: Estoque diário · contagem de " + fmtDiaKey(VE.data) + (VE.ajust ? " − NFs" : "") + " × peso médio";
+  } else {
   const res = resumoEstoque(), mats = Object.keys(res);
   graficoColunas($("chEstoque"), {
     titulo: "Estoque por material", labels: mats,
     series: [{ nome: "Peso em estoque", cor: C.azul, values: mats.map(m => Math.round(res[m].peso)) }],
     fmt: v => nf0.format(v), fmtCompacto: compacto, fmtTip: v => nf0.format(v) + " kg", vazio: "Nenhum fardo em estoque."
   });
+  }
 
   /* 2. entradas x saídas por dia (kg) */
   const dias = [];
@@ -3139,6 +3177,7 @@ function montarViewEstDia(){
   $("edJanSel").addEventListener("change", e => { edJan = e.target.value; renderEstDia(); });
 }
 function renderEstDia(){
+  try{ renderKpisEGraficos(); }catch(e){ console.warn("visao", e); }
   const sec = $("v-estDia"); if (!sec || !$("edCards")) return;
   $("edErro").innerHTML = estErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso aos dados de estoque.</b> <span class="muted">${esc(estErro)}</span></div>` : "";
   const S = edSerie(), nb = $("navEd");
