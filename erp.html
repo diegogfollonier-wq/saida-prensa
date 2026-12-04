@@ -1872,6 +1872,7 @@ const hh2 = (a, b) => (a || b) ? `${esc(a) || "—"} → ${esc(b) || "—"}` : "
 function pendNota(n){
   const p = [];
   if (n.status === "Cancelada") return p;
+  if (/ajuste|complement|devolu/i.test([n.obs].concat((n.obsx || []).map(o => o.texto)).join(" "))) return p;
   if (!n.nf) p.push(["e", "Sem NF", "nf"]);
   if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
   const rec = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
@@ -2572,7 +2573,7 @@ const nIdsMtr = t => (String(t || "").match(/\d{8,}/g) || []).length;
 function vendasPlano(notas){
   const exist = {}; expNotas.forEach(n => { exist[n.id] = n; });
   const novas = notas.filter(n => !exist[n.id]);
-  const comp = notas.filter(n => exist[n.id] && ((!(exist[n.id].mats || []).length && n.mats.length) || nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr) || (exist[n.id].veolia == null && n.veolia > 0)));
+  const comp = notas.filter(n => exist[n.id] && ((!(exist[n.id].mats || []).length && n.mats.length) || nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr) || (exist[n.id].veolia == null && n.veolia > 0) || (!exist[n.id].obs && n.obs)));
   const porMtr = {}; notas.filter(n => n.nf).forEach(n => (String(n.mtr).match(/\d{8,}/g) || []).forEach(m => { porMtr[m] = 1; }));
   const remover = expNotas.filter(n => /^SEM/.test(n.id) && (String(n.mtr || "").match(/\d{8,}/g) || []).some(m => porMtr[m]));
   return { exist, novas, comp, remover };
@@ -2582,7 +2583,7 @@ async function vendasGravar(plano, origem){
   await gravarLote(novas.concat(comp, remover.map(n => ({ id: n.id, _del: 1 }))), (b, n) => {
     const ref = doc(db, COL_EXP, n.id);
     if (n._del){ b.delete(ref); return; }
-    if (exist[n.id]){ const u = { atualizado_em: serverTimestamp() }; if (!(exist[n.id].mats || []).length && n.mats.length) u.materiais = n.mats; if (nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr)) u.mtr = n.mtr; if (exist[n.id].veolia == null && n.veolia > 0) u.peso_veolia = n.veolia; b.set(ref, u, { merge: true }); }
+    if (exist[n.id]){ const u = { atualizado_em: serverTimestamp() }; if (!(exist[n.id].mats || []).length && n.mats.length) u.materiais = n.mats; if (nIdsMtr(n.mtr) > nIdsMtr(exist[n.id].mtr)) u.mtr = n.mtr; if (exist[n.id].veolia == null && n.veolia > 0) u.peso_veolia = n.veolia; if (!exist[n.id].obs && n.obs) u.obs = n.obs; b.set(ref, u, { merge: true }); }
     else b.set(ref, { ...paraDoc(n), criado_em: serverTimestamp(), origem: "planilha Base Diária · " + origem });
   });
 }
