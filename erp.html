@@ -1878,7 +1878,7 @@ function pendNota(n){
   if (n.veolia == null && rec) p.push(["w", "Sem ticket", "ticket"]);
   const hj = diaKey(new Date()), ag = new Date(), minAg = ag.getHours() * 60 + ag.getMinutes(), mn = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   if (n.data === hj && n.ent && !n.hi && !n.sai && !n.nf && n.veolia == null && mn(n.ent) != null && minAg - mn(n.ent) > 180) p.push(["w", "No pátio há " + Math.floor((minAg - mn(n.ent)) / 60) + "h sem carga", ""]);
-  if (n.hf && !n.emi && (n.data < hj || (n.data === hj && mn(n.hf) != null && minAg - mn(n.hf) > 60))) p.push(["w", "Carga pronta sem NF emitida", ""]);
+  if (n.hf && !n.emi && !n.nf && (n.data < hj || (n.data === hj && mn(n.hf) != null && minAg - mn(n.hf) > 60))) p.push(["w", "Carga pronta sem NF emitida", ""]);
   if (n.data && n.data < hj && n.data >= addDiasIso(hj, -30) && n.ent && !n.sai) p.push(["w", "Sem saída do pátio", ""]);
   return p;
 }
