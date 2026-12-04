@@ -2837,10 +2837,11 @@ async function lerDocumento(arq){
 }
 const dataIsoDe = t => { const m = String(t).match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
 function lerNFtexto(t){
-  const T = String(t).replace(/\s+/g, " ");
+  const T = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
   const nf = ((T.match(/N[º°o]\.?\s*:?\s*0*(\d{1,3}(?:\.\d{3})+|\d{3,9})\b/i) || [])[1] || "").replace(/\./g, "").replace(/^0+(?=\d)/, "");
   const val = (T.match(/VALOR TOTAL DA NOTA[^\d]{0,12}([\d.]+,\d{2})/i) || [])[1];
-  const pl = (T.match(/PESO L[ÍI]QUIDO[^\d]{0,12}([\d.]+(?:,\d{1,3})?)/i) || [])[1];
+  let pl = (T.match(/PESO LIQUIDO[^\d]{0,40}(\d{1,3}(?:\.\d{3})*(?:,\d{1,3})?)/i) || [])[1];
+  if (!pl){ const ks = (T.match(/\d{1,3}(?:\.\d{3})+,\d{3}\s*kg/gi) || []).map(x => x.replace(/\s*kg/i, "")); if (ks.length) pl = ks[ks.length - 1]; }
   const placa = (T.match(/PLACA[^A-Z0-9]{0,15}([A-Z]{3}-?\d[A-Z0-9]\d{2})/i) || [])[1] || "";
   const mtr = (T.match(/MTR[^\d]{0,25}(\d{10})\b/i) || [])[1] || "";
   return { mtr, nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
@@ -3109,7 +3110,7 @@ async function anexarDoc(n, tipo){
   if (tipo === "nf"){
     const f = lerNFtexto(L.texto);
     r = await abrirModal({ titulo: "Nota fiscal · conferir antes de gravar", ok: "Gravar NF", html: nota + prev + avL
-      + grid(campo("Número da NF", inp("nf", f.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", f.peso ? String(f.peso).replace(".", ",") : (n.peso ? String(n.peso).replace(".", ",") : ""), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", f.valor != null ? String(f.valor).replace(".", ",") : (n.valor == null ? "" : String(n.valor).replace(".", ",")), 'inputmode="decimal"')) + campo("Data lida (só conferência)", inp("dt", f.data ? fmtIso(f.data) : "", "readonly")))
+      + grid(campo("Número da NF", inp("nf", f.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", f.peso ? f.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : (n.peso ? n.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : ""), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", f.valor != null ? String(f.valor).replace(".", ",") : (n.valor == null ? "" : String(n.valor).replace(".", ",")), 'inputmode="decimal"')) + campo("Data lida (só conferência)", inp("dt", f.data ? fmtIso(f.data) : "", "readonly")))
       + campo("MTR citado na NF (opcional)", inp("mtr", n.mtr ? "" : f.mtr, 'inputmode="numeric" maxlength="10"'))
       + (f.placa && n.placa && f.placa !== normPlaca(n.placa) ? `<div class="txt warn">A placa do documento (${esc(fmtPlaca(f.placa))}) é diferente da desta carga.</div>` : "") + bruto,
       validar: d => !String(d.nf).replace(/\D/g, "") ? "Informe o número da NF." : (String(d.peso).trim() && !(lerBR(d.peso) > 0)) ? "Peso inválido." : (String(d.valor).trim() && isNaN(lerBR(d.valor))) ? "Valor inválido." : "" });
