@@ -2367,12 +2367,19 @@ const porData = l => l.slice().sort((a, b) => a.data < b.data ? 1 : a.data > b.d
 const tabelaNotas = (l, mostrarMat) => `<div class="table-wrap"><table><thead><tr><th>Data</th><th>NF</th><th>Cliente</th><th>Placa</th><th>MTR</th><th class="num">Peso (kg)</th><th class="num">Valor</th><th>${mostrarMat ? "Material da busca" : "Materiais / Observação"}</th><th></th></tr></thead><tbody>${l.map(n => `<tr class="${n.status === "Cancelada" ? "dim" : ""}"><td>${fmtIso(n.data)}</td><td>${nfLink(n.nf)}${stBadge(n)}</td><td>${esc(n.cliente)}</td><td class="mono">${esc(n.placa)}</td><td class="mono">${esc(n.mtr)}</td><td class="num">${fmtNum(n.peso)}</td><td class="num">${brl(n.valor)}</td><td>${mostrarMat ? mostrarMat(n) : (matTxt(n) ? badgeMat(matTxt(n)) + " " : "") + `<span class="muted">${esc(n.obs)}</span>` + obsExtra(n)}</td>${exAc("notas", n)}</tr>`).join("") || vazio(9, "Nenhuma nota encontrada.")}</tbody></table></div>`;
 const totaisNotas = l => { const a = ativas(l); return `<div class="qtot"><span><b>${fmtNum(a.length)}</b> nota(s)</span><span><b>${fmtNum(a.reduce((s, n) => s + n.peso, 0))}</b> kg</span><span><b>${brl(a.reduce((s, n) => s + (n.valor || 0), 0))}</b></span></div>`; };
 const csvNotas = l => [["Data", "NF", "Cliente", "Placa", "MTR", "Peso (kg)", "Valor (R$)", "Materiais", "Observação", "Situação"]].concat(l.map(n => [fmtIso(n.data), n.nf, n.cliente, n.placa, n.mtr, n.peso, n.valor == null ? "" : String(n.valor).replace(".", ","), (n.mats || []).map(m => `${m.m} ${m.q} ${m.u}`).join(" | "), n.obs, n.status]));
+function docCards(n){
+  const a = n.arq || {}, id = esc(n.id);
+  const card = (t, rot) => { const c = a[t] || 0;
+    return `<div><span>${rot}</span><b>${c > 0 ? "✔ " + c + (t === "foto" ? " foto(s)" : " arquivo(s)") : "não carregado"}</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${c > 0 ? `<button class="btn xs" data-arq="${id}" data-tipo="${t}">Ver</button>` : ""}<button class="btn xs ${c > 0 ? "" : "pri"}" ${t === "foto" ? `data-fotos="${id}"` : `data-pend="${t}" data-id="${id}"`}>${c > 0 ? "＋ Outro" : "Carregar"}</button></div></div>`; };
+  return card("nf", "Nota fiscal") + card("mtr", "MTR") + card("ticket", "Ticket da Veolia") + card("foto", "Fotos da carga");
+}
 function fichaNota(n){
   const d = dwellMin(n), lt = leadMin(n), cm = cargaMin(n), sf = porFardoSeg(n);
   const it = (r, v) => `<div><span>${r}</span><b>${v}</b></div>`;
   return `<div class="panel ficha ${n.status === "Cancelada" ? "dim" : ""}"><div class="carga-h" style="cursor:default"><div><div class="carga-t">NF ${esc(n.nf)} ${stBadge(n)}</div><div class="carga-s">${esc(n.cliente)} · ${fmtIso(n.data)}${n.placa ? " · " + esc(fmtPlaca(n.placa)) : ""}</div></div>
     <div class="carga-m"><div><b>${fmtNum(n.peso)}</b><span>kg</span></div><div><b>${brl(n.valor)}</b><span>valor</span></div></div></div>
     <div class="tempos">${it("MTR", esc(n.mtr) || "—")}${it("Materiais", esc((n.mats || []).map(m => `${m.m} ${nf0.format(m.q)} ${m.u}`).join(" · ")) || "—")}${it("Entrada / saída do pátio", `${esc(n.ent) || "—"} → ${esc(n.sai) || "—"}`)}${it("Dwell time", fmtHM(d))}${it("Pedido / emissão da NF", `${esc(n.ped) || "—"} → ${esc(n.emi) || "—"}`)}${it("Tempo para sair a NF", fmtHM(lt))}${it("Início / fim da carga", `${esc(n.hi) || "—"} → ${esc(n.hf) || "—"}`)}${it("Tempo de carga", fmtHM(cm))}${it("Tempo por fardo", fmtSeg(sf))}${n.pesoRfid != null ? it("Peso lido no RFID", `${fmtNum(n.pesoRfid)} kg · ${fmtNum(n.fardosRfid)} fardos`) : ""}${n.obs ? it("Observação", esc(n.obs)) : ""}</div>
+    <div style="margin-top:12px"><b style="font-size:13px">Documentos desta carga</b><div class="tempos" style="margin-top:6px">${docCards(n)}</div></div>
     <div style="margin-top:10px"><b style="font-size:13px">Observações adicionais</b>${(n.obsx || []).map((o, i) => `<div class="obsx" style="display:flex;gap:8px;align-items:center">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i><span style="margin-left:auto"><button class="btn xs" data-act="obs-edit" data-id="${esc(n.id)}" data-idx="${i}">Editar</button> <button class="btn xs danger" data-act="obs-del" data-id="${esc(n.id)}" data-idx="${i}">Excluir</button></span></div>`).join("") || `<div class="muted" style="font-size:12.5px">Nenhuma.</div>`}</div>
     <div class="carga-info" style="border:0;padding-top:10px">${n.carga_id ? `<button class="btn sm" data-qfardos="${esc(n.nf)}">Listar fardos desta NF</button>` : ""}<button class="btn sm" data-act="obs-add" data-id="${esc(n.id)}">Adicionar observação</button><button class="btn sm" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="notas">Editar</button><button class="btn sm danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></div></div>`;
 }
@@ -2902,7 +2909,7 @@ async function anexarFotos(n){
   for (const f of fs){ try { aviso("Enviando foto " + (ok + 1) + " de " + fs.length + "…"); await gravarArquivo(n, "foto", f.name, await imgComprimir(f), ""); ok++; } catch (e){ console.error(e); } }
   aviso(ok + " foto(s) da carga gravada(s) ✔", ok !== fs.length);
 }
-async function abrirArquivos(n){
+async function abrirArquivos(n, tipoPref){
   const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
   const lista = []; snap.forEach(d => lista.push({ id: d.id, ...d.data() })); lista.sort((a, b) => ((a.em && a.em.seconds) || 0) - ((b.em && b.em.seconds) || 0));
   const bt = (t, rot) => `<button class="btn xs" type="button" data-ga="add:${t}" ${ehAdmin ? "" : "disabled"}>${rot}</button>`;
@@ -2912,12 +2919,15 @@ async function abrirArquivos(n){
     ${lista.length ? `<div class="arqgal">${lista.map(a => `<figure data-ga="ver:${esc(a.id)}"><img src="${a.img || ""}" alt=""><figcaption>${esc(ARQ_TIT[a.tipo] || a.tipo)}<br>${esc((a.nome || "").slice(0, 18))}</figcaption></figure>`).join("")}</div>` : `<div class="muted">Nenhum arquivo ainda. As fotos da carga são opcionais e não geram pendência.</div>`}`;
   const p = abrirModal({ titulo: "Arquivos da carga", ok: "Fechar", livre: true, html });
   let acao = null;
+  const mostrar = a => { $("arqGrande").innerHTML = `<img src="${a.img}" style="max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line)"><div class="muted" style="margin-top:4px">${esc(ARQ_TIT[a.tipo] || a.tipo)} · ${esc(a.nome || "")}${ehAdmin ? ` · <a href="#" data-ga="del:${esc(a.id)}" style="color:var(--err)">excluir</a>` : ""}</div>`; };
   const h = e => {
     const b = e.target.closest("[data-ga]"); if (!b) return; const [k, v] = b.dataset.ga.split(":");
-    if (k === "ver"){ const a = lista.find(x => x.id === v); if (a) $("arqGrande").innerHTML = `<img src="${a.img}" style="max-width:100%;max-height:55vh;border-radius:8px;border:1px solid var(--line)"><div class="muted" style="margin-top:4px">${esc(ARQ_TIT[a.tipo] || a.tipo)} · ${esc(a.nome || "")}${ehAdmin ? ` · <a href="#" data-ga="del:${esc(a.id)}" style="color:var(--err)">excluir</a>` : ""}</div>`; }
+    if (k === "ver"){ const a = lista.find(x => x.id === v); if (a) mostrar(a); }
     else { e.preventDefault(); acao = [k, v]; fecharModal(null); }
   };
-  $("mCorpo").addEventListener("click", h); await p; $("mCorpo").removeEventListener("click", h);
+  $("mCorpo").addEventListener("click", h);
+  if (tipoPref){ const a0 = lista.find(x => x.tipo === tipoPref && x.img); if (a0) mostrar(a0); }
+  await p; $("mCorpo").removeEventListener("click", h);
   if (!acao) return;
   if (acao[0] === "add") return acao[1] === "foto" ? anexarFotos(n) : anexarDoc(n, acao[1]);
   if (acao[0] === "del"){
@@ -2929,7 +2939,8 @@ async function abrirArquivos(n){
 }
 document.addEventListener("click", e => {
   const p = e.target.closest("[data-pend]"); if (p && p.dataset.pend){ const n = expNotas.find(x => x.id === p.dataset.id); if (n) run(() => anexarDoc(n, p.dataset.pend)); return; }
-  const a = e.target.closest("[data-arq]"); if (a){ const n = expNotas.find(x => x.id === a.dataset.arq); if (n) run(() => abrirArquivos(n)); }
+  const ft = e.target.closest("[data-fotos]"); if (ft){ const n = expNotas.find(x => x.id === ft.dataset.fotos); if (n) run(() => anexarFotos(n)); return; }
+  const a = e.target.closest("[data-arq]"); if (a){ const n = expNotas.find(x => x.id === a.dataset.arq); if (n) run(() => abrirArquivos(n, a.dataset.tipo)); }
 });
 
 /* ---------- Estoque (planilha de contagem) × produção Veolia × saídas por NF ---------- */
