@@ -2993,41 +2993,108 @@ async function backupArquivos(){
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   aviso("Cópia baixada: " + arq.length + " arquivo(s) e " + expNotas.length + " nota(s) ✔");
 }
-/* Buscar NFs novas: lê o CSV gerado pela rotina do Outlook e lança só o que ainda não existe */
-function csvLinhas(t){
-  const L = String(t).replace(/^﻿/, "").split(/\r?\n/).filter(x => x.trim());
-  return L.map(l => { const c = []; let cur = "", q = false;
-    for (let i = 0; i < l.length; i++){ const ch = l[i]; if (ch === '"'){ if (q && l[i + 1] === '"'){ cur += '"'; i++; } else q = !q; } else if (ch === ";" && !q){ c.push(cur); cur = ""; } else cur += ch; }
-    c.push(cur); return c.map(x => x.trim()); });
+/* Buscar NFs novas: lê as NF-e no Outlook (Microsoft Graph, só leitura) ou, se preferir, um CSV; lança só o que ainda não existe */
+const MS_CLIENT = "ffa78c17-bb53-4b63-a240-ee1c66d32db3", MS_TENANT = "52b48aeb-4e01-4de3-94a5-ad5079e41401", MS_REDIR = "https://diegogfollonier-wq.github.io/saida-prensa/";
+let msTok = null;
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function msEntrar(){
+  if (msTok && msTok.exp > Date.now() + 60000) return Promise.resolve(msTok.t);
+  const pop = window.open("about:blank", "msLogin", "width=520,height=720");
+  if (!pop) return Promise.reject(new Error("O navegador bloqueou a janela de login. Permita pop-ups para este site e tente de novo."));
+  return (async () => {
+    const ver = b64u(crypto.getRandomValues(new Uint8Array(48))), st = b64u(crypto.getRandomValues(new Uint8Array(12)));
+    const ch = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver)));
+    pop.location.href = `https://login.microsoftonline.com/${MS_TENANT}/oauth2/v2.0/authorize?client_id=${MS_CLIENT}&response_type=code&redirect_uri=${encodeURIComponent(MS_REDIR)}&response_mode=query&scope=${encodeURIComponent("Mail.Read User.Read")}&code_challenge=${ch}&code_challenge_method=S256&state=${st}`;
+    const code = await new Promise((ok, no) => {
+      const t0 = Date.now(), iv = setInterval(() => {
+        if (pop.closed){ clearInterval(iv); return no(new Error("Login cancelado.")); }
+        if (Date.now() - t0 > 180000){ clearInterval(iv); try { pop.close(); } catch (e) {} return no(new Error("Tempo do login esgotado.")); }
+        let u = ""; try { u = pop.location.href; } catch (e) { return; }
+        if (!u.startsWith(MS_REDIR)) return;
+        clearInterval(iv); const q = new URL(u).searchParams; try { pop.close(); } catch (e) {}
+        if (q.get("error")) return no(new Error("Microsoft: " + (q.get("error_description") || q.get("error")).slice(0, 200)));
+        if (q.get("state") !== st) return no(new Error("Resposta de login inválida."));
+        ok(q.get("code"));
+      }, 300);
+    });
+    const r = await fetch(`https://login.microsoftonline.com/${MS_TENANT}/oauth2/v2.0/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: MS_CLIENT, grant_type: "authorization_code", code, redirect_uri: MS_REDIR, code_verifier: ver, scope: "Mail.Read User.Read" }) });
+    const j = await r.json(); if (!j.access_token) throw new Error("Microsoft: " + (j.error_description || j.error || "sem token").slice(0, 200));
+    msTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3000) * 1000 }; return msTok.t;
+  })();
 }
-async function buscarNFsNovas(){
-  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
-  const ok = await abrirModal({ titulo: "Buscar NFs novas", ok: "Escolher o arquivo…", livre: true,
-    html: `<div class="txt">O ERP não acessa o seu e-mail sozinho. A rotina diária (16h47) lê as NFs no Outlook e entrega um arquivo <b>nfs_outlook_AAAA-MM-DD.csv</b>.</div><div class="txt" style="margin-top:6px">Para buscar agora, peça no chat: <b>"buscar NFs"</b>. Depois escolha aqui o arquivo; eu mostro só o que ainda não está lançado.</div>` });
-  if (!ok) return;
-  const arq = (await escolherArquivos(".csv,text/csv", false))[0]; if (!arq) return;
-  const lin = csvLinhas(await arq.text()); if (lin.length < 2){ aviso("Arquivo vazio.", true); return; }
-  const cab = lin[0].map(x => pvNorm(x)), ix = k => cab.indexOf(k);
-  const iNF = ix("NF"), iD = ix("DATA"), iC = ix("CLIENTE"), iP = ix("PLACA"), iPe = ix("PESO_KG"), iV = ix("VALOR"), iM = ix("MTR");
-  if (iNF < 0 || iC < 0){ aviso("Arquivo fora do formato esperado (coluna NF/Cliente).", true); return; }
+async function graph(tok, url, bin){
+  const r = await fetch(url.startsWith("http") ? url : "https://graph.microsoft.com/v1.0" + url, { headers: { Authorization: "Bearer " + tok } });
+  if (!r.ok) throw new Error("Outlook respondeu " + r.status + " (" + url.slice(0, 40) + ")");
+  return bin ? r.blob() : r.json();
+}
+async function lerNFsOutlook(tok, dias){
+  const de = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 19) + "Z";
+  const q = `/me/messages?$filter=${encodeURIComponent(`receivedDateTime ge ${de} and hasAttachments eq true and from/emailAddress/address eq 'ecotriagem.faturamento@aaconsulting.com.br'`)}&$select=id,subject,receivedDateTime&$top=50`;
+  const msgs = ((await graph(tok, q)).value || []).filter(m => !/cancel|corre[çc][ãa]o/i.test(m.subject || ""));
+  const regs = [], ilegiveis = [];
+  for (let i = 0; i < msgs.length; i++){
+    const m = msgs[i]; aviso("Lendo e-mail " + (i + 1) + " de " + msgs.length + "…");
+    const at = ((await graph(tok, `/me/messages/${encodeURIComponent(m.id)}/attachments?$select=id,name,contentType,size`)).value || []).filter(x => /pdf/i.test(x.contentType || "") || /\.pdf$/i.test(x.name || ""));
+    for (const a of at){
+      try {
+        const blob = await graph(tok, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(a.id)}/$value`, true);
+        const f = new File([blob], a.name || "nf.pdf", { type: "application/pdf" }), t = await textoPDF(f);
+        if (!/NF-?e|DANFE|NOTA FISCAL/i.test(t)) continue;
+        const d = lerNFtexto(t); if (!d.nf) continue;
+        const cli = acharClienteNC(t + " " + (m.subject || ""));
+        if (!cli){ ilegiveis.push(d.nf); continue; }
+        regs.push({ nf: nf6(d.nf), data: d.data || String(m.receivedDateTime || "").slice(0, 10), cliente: cli, placa: d.placa || "", peso: d.peso || 0, valor: d.valor, mtr: d.mtr || "" });
+      } catch (e){ console.warn("Anexo ignorado:", e); }
+    }
+  }
+  return { regs, ilegiveis };
+}
+async function lancarNFsNovas(regs, extraAviso){
   const novos = [], ja = [];
-  lin.slice(1).forEach(c => {
-    const nf = nf6(c[iNF]); if (!nf) return;
-    if (/sutco|engepe/i.test(c[iC] || "")) return;
-    if (expNotas.some(n => n.nf === nf)){ ja.push(nf); return; }
-    const d = (c[iD] || "").match(/^\d{4}-\d{2}-\d{2}/) ? c[iD].slice(0, 10) : dataIsoDe(c[iD] || ""), pl = normPlaca(c[iP] || "");
-    const cand = pl && d ? expNotas.find(n => !n.nf && n.placa === pl && n.data === d && n.status !== "Cancelada") : null;
-    novos.push({ nf, data: d, cliente: c[iC] || "", placa: pl, peso: iPe >= 0 && c[iPe] ? lerBR(c[iPe]) : 0, valor: iV >= 0 && c[iV] ? lerBR(c[iV]) : null, mtr: iM >= 0 ? (c[iM] || "").replace(/\D/g, "").slice(0, 10) : "", cand });
+  regs.forEach(c => {
+    const nf = nf6(c.nf); if (!nf || /sutco|engepe/i.test(c.cliente || "")) return;
+    if (expNotas.some(n => n.nf === nf) || novos.some(x => x.nf === nf)){ ja.push(nf); return; }
+    const pl = normPlaca(c.placa || ""), cand = pl && c.data ? expNotas.find(n => !n.nf && n.placa === pl && n.data === c.data && n.status !== "Cancelada") : null;
+    novos.push({ nf, data: c.data || "", cliente: c.cliente || "", placa: pl, peso: c.peso || 0, valor: c.valor == null ? null : c.valor, mtr: String(c.mtr || "").replace(/\D/g, "").slice(0, 10), cand });
   });
-  if (!novos.length){ aviso(ja.length ? "Nenhuma NF nova: as " + ja.length + " do arquivo já estão lançadas." : "Nenhuma NF encontrada no arquivo."); return; }
+  if (!novos.length){ aviso((ja.length ? "Nenhuma NF nova: as " + ja.length + " encontradas já estão lançadas." : "Nenhuma NF encontrada.") + (extraAviso || "")); return; }
   const r = await abrirModal({ titulo: "NFs novas encontradas", ok: "Lançar " + novos.length,
-    html: `<div class="txt">${novos.length} NF(s) ainda não lançada(s)${ja.length ? " · " + ja.length + " já existiam" : ""}:</div><div style="max-height:260px;overflow:auto;margin-top:6px">${novos.map(x => `<div class="txt"><b>NF ${esc(x.nf)}</b> · ${fmtIso(x.data)} · ${esc(x.cliente)} · ${esc(fmtPlaca(x.placa))} · ${fmtNum(x.peso)} kg${x.valor != null ? " · " + brl(x.valor) : ""}${x.cand ? ' <span class="muted">→ completa o caminhão já lançado (' + esc(x.cand.cliente) + ")</span>" : ""}</div>`).join("")}</div>` });
+    html: `<div class="txt">${novos.length} NF(s) ainda não lançada(s)${ja.length ? " · " + ja.length + " já existiam" : ""}:</div><div style="max-height:260px;overflow:auto;margin-top:6px">${novos.map(x => `<div class="txt"><b>NF ${esc(x.nf)}</b> · ${fmtIso(x.data)} · ${esc(x.cliente)} · ${esc(fmtPlaca(x.placa))} · ${fmtNum(x.peso)} kg${x.valor != null ? " · " + brl(x.valor) : ""}${x.cand ? ' <span class="muted">→ completa o caminhão já lançado (' + esc(x.cand.cliente) + ")</span>" : ""}</div>`).join("")}</div>${extraAviso ? `<div class="txt warn" style="margin-top:8px">${esc(extraAviso)}</div>` : ""}` });
   if (!r) return;
   const ops = novos.map(x => x.cand
     ? { id: x.cand.id, v: { nf: x.nf, ...(x.peso > 0 ? { peso_kg: Math.round(x.peso * 100) / 100 } : {}), ...(x.valor != null ? { valor: Math.round(x.valor * 100) / 100, valor_auto: false } : {}), ...(x.mtr && !x.cand.mtr ? { mtr: x.mtr } : {}) } }
     : { id: "NF" + x.nf, novo: true, v: { data: x.data, cliente: x.cliente, placa: x.placa, mtr: x.mtr, nf: x.nf, peso_kg: Math.round(x.peso * 100) / 100, peso_veolia: null, valor: x.valor != null ? Math.round(x.valor * 100) / 100 : null, materiais: [], obs: "", status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: "", hr_final: "", origem: "Outlook", criado_em: serverTimestamp() } });
   await gravarLote(ops, (b, o) => o.novo ? b.set(doc(db, COL_EXP, o.id), o.v) : b.update(doc(db, COL_EXP, o.id), o.v));
   aviso(ops.length + " NF(s) lançadas ✔ — complete MTR e ticket pelas pendências");
+}
+function csvLinhas(t){
+  const L = String(t).replace(/^﻿/, "").split(/\r?\n/).filter(x => x.trim());
+  return L.map(l => { const c = []; let cur = "", q = false;
+    for (let i = 0; i < l.length; i++){ const ch = l[i]; if (ch === '"'){ if (q && l[i + 1] === '"'){ cur += '"'; i++; } else q = !q; } else if (ch === ";" && !q){ c.push(cur); cur = ""; } else cur += ch; }
+    c.push(cur); return c.map(x => x.trim()); });
+}
+async function buscarNFsCsv(){
+  const arq = (await escolherArquivos(".csv,text/csv", false))[0]; if (!arq) return;
+  const lin = csvLinhas(await arq.text()); if (lin.length < 2){ aviso("Arquivo vazio.", true); return; }
+  const cab = lin[0].map(x => pvNorm(x)), ix = k => cab.indexOf(k);
+  const iNF = ix("NF"), iD = ix("DATA"), iC = ix("CLIENTE"), iP = ix("PLACA"), iPe = ix("PESO_KG"), iV = ix("VALOR"), iM = ix("MTR");
+  if (iNF < 0 || iC < 0){ aviso("Arquivo fora do formato esperado (coluna NF/Cliente).", true); return; }
+  await lancarNFsNovas(lin.slice(1).map(c => ({ nf: c[iNF], data: (c[iD] || "").match(/^\d{4}-\d{2}-\d{2}/) ? c[iD].slice(0, 10) : dataIsoDe(c[iD] || ""), cliente: c[iC] || "", placa: c[iP] || "", peso: iPe >= 0 && c[iPe] ? lerBR(c[iPe]) : 0, valor: iV >= 0 && c[iV] ? lerBR(c[iV]) : null, mtr: iM >= 0 ? c[iM] : "" })));
+}
+async function buscarNFsNovas(){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  let tok;
+  try { tok = await msEntrar(); }
+  catch (e){
+    const r = await abrirModal({ titulo: "Não consegui entrar no Outlook", ok: "Importar um arquivo CSV…", livre: true, html: `<div class="txt">${esc(e.message)}</div><div class="txt" style="margin-top:6px">Se preferir, importe o arquivo <b>nfs_outlook_….csv</b> gerado pela rotina diária.</div>` });
+    if (r) await buscarNFsCsv(); return;
+  }
+  try {
+    aviso("Procurando NF-e no Outlook (últimos 10 dias)…");
+    const { regs, ilegiveis } = await lerNFsOutlook(tok, 10);
+    await lancarNFsNovas(regs, ilegiveis.length ? "Não identifiquei o cliente das NFs " + [...new Set(ilegiveis)].join(", ") + "; lance-as manualmente." : "");
+  } catch (e){ console.error(e); msTok = null; aviso("Erro ao ler o Outlook: " + e.message, true); }
 }
 async function anexarDoc(n, tipo){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
