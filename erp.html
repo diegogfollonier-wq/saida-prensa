@@ -100,6 +100,8 @@ input,select{font:inherit;color:var(--txt)}
 .chips button:hover{border-color:var(--blue)}
 .chips button.on{background:rgba(94,170,236,.18);border-color:var(--blue);color:#fff}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#06202E}
+.bdtabs .bdnf{background:transparent;border:1px dashed var(--blue);color:var(--blue);font-weight:700}
+.bdtabs .bdnf:hover{background:rgba(94,170,236,.15)}
 .btn-novo{font-size:15px;font-weight:700;padding:10px 20px;border-radius:10px;box-shadow:0 0 0 3px rgba(94,170,236,.28);letter-spacing:.2px}
 .btn-novo:hover{box-shadow:0 0 0 5px rgba(94,170,236,.4)}
 .carga-info{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
@@ -1741,7 +1743,7 @@ function montarViewsExp(){
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
-      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button></div>
       <div id="bdSem">
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
@@ -1761,6 +1763,7 @@ function montarViewsExp(){
     [t.id + "Q", t.id + "De", t.id + "Ate", t.id + "Cli", t.id + "Mostrar", k === "fat" ? "expFatOrd" : "x_"].forEach(i => { const el = $(i); if (el) el.addEventListener(i.endsWith("Q") ? "input" : "change", () => renderExp(k)); });
     if (k === "notas"){ sec.addEventListener("input", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); sec.addEventListener("change", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); }
     sec.addEventListener("click", e => {
+      if (e.target.closest("[data-bdnf]")){ run(buscarNFsNovas); return; }
       const bt = e.target.closest("button[data-bdtab]"); if (bt){ bdAba(bt.dataset.bdtab); return; }
       const pb = e.target.closest("button[data-per]");
       if (pb){
@@ -2989,6 +2992,42 @@ async function backupArquivos(){
   a.download = "backup_base_diaria_" + diaKey(new Date()) + ".json"; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   aviso("Cópia baixada: " + arq.length + " arquivo(s) e " + expNotas.length + " nota(s) ✔");
+}
+/* Buscar NFs novas: lê o CSV gerado pela rotina do Outlook e lança só o que ainda não existe */
+function csvLinhas(t){
+  const L = String(t).replace(/^﻿/, "").split(/\r?\n/).filter(x => x.trim());
+  return L.map(l => { const c = []; let cur = "", q = false;
+    for (let i = 0; i < l.length; i++){ const ch = l[i]; if (ch === '"'){ if (q && l[i + 1] === '"'){ cur += '"'; i++; } else q = !q; } else if (ch === ";" && !q){ c.push(cur); cur = ""; } else cur += ch; }
+    c.push(cur); return c.map(x => x.trim()); });
+}
+async function buscarNFsNovas(){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const ok = await abrirModal({ titulo: "Buscar NFs novas", ok: "Escolher o arquivo…", livre: true,
+    html: `<div class="txt">O ERP não acessa o seu e-mail sozinho. A rotina diária (16h47) lê as NFs no Outlook e entrega um arquivo <b>nfs_outlook_AAAA-MM-DD.csv</b>.</div><div class="txt" style="margin-top:6px">Para buscar agora, peça no chat: <b>"buscar NFs"</b>. Depois escolha aqui o arquivo; eu mostro só o que ainda não está lançado.</div>` });
+  if (!ok) return;
+  const arq = (await escolherArquivos(".csv,text/csv", false))[0]; if (!arq) return;
+  const lin = csvLinhas(await arq.text()); if (lin.length < 2){ aviso("Arquivo vazio.", true); return; }
+  const cab = lin[0].map(x => pvNorm(x)), ix = k => cab.indexOf(k);
+  const iNF = ix("NF"), iD = ix("DATA"), iC = ix("CLIENTE"), iP = ix("PLACA"), iPe = ix("PESO_KG"), iV = ix("VALOR"), iM = ix("MTR");
+  if (iNF < 0 || iC < 0){ aviso("Arquivo fora do formato esperado (coluna NF/Cliente).", true); return; }
+  const novos = [], ja = [];
+  lin.slice(1).forEach(c => {
+    const nf = nf6(c[iNF]); if (!nf) return;
+    if (/sutco|engepe/i.test(c[iC] || "")) return;
+    if (expNotas.some(n => n.nf === nf)){ ja.push(nf); return; }
+    const d = (c[iD] || "").match(/^\d{4}-\d{2}-\d{2}/) ? c[iD].slice(0, 10) : dataIsoDe(c[iD] || ""), pl = normPlaca(c[iP] || "");
+    const cand = pl && d ? expNotas.find(n => !n.nf && n.placa === pl && n.data === d && n.status !== "Cancelada") : null;
+    novos.push({ nf, data: d, cliente: c[iC] || "", placa: pl, peso: iPe >= 0 && c[iPe] ? lerBR(c[iPe]) : 0, valor: iV >= 0 && c[iV] ? lerBR(c[iV]) : null, mtr: iM >= 0 ? (c[iM] || "").replace(/\D/g, "").slice(0, 10) : "", cand });
+  });
+  if (!novos.length){ aviso(ja.length ? "Nenhuma NF nova: as " + ja.length + " do arquivo já estão lançadas." : "Nenhuma NF encontrada no arquivo."); return; }
+  const r = await abrirModal({ titulo: "NFs novas encontradas", ok: "Lançar " + novos.length,
+    html: `<div class="txt">${novos.length} NF(s) ainda não lançada(s)${ja.length ? " · " + ja.length + " já existiam" : ""}:</div><div style="max-height:260px;overflow:auto;margin-top:6px">${novos.map(x => `<div class="txt"><b>NF ${esc(x.nf)}</b> · ${fmtIso(x.data)} · ${esc(x.cliente)} · ${esc(fmtPlaca(x.placa))} · ${fmtNum(x.peso)} kg${x.valor != null ? " · " + brl(x.valor) : ""}${x.cand ? ' <span class="muted">→ completa o caminhão já lançado (' + esc(x.cand.cliente) + ")</span>" : ""}</div>`).join("")}</div>` });
+  if (!r) return;
+  const ops = novos.map(x => x.cand
+    ? { id: x.cand.id, v: { nf: x.nf, ...(x.peso > 0 ? { peso_kg: Math.round(x.peso * 100) / 100 } : {}), ...(x.valor != null ? { valor: Math.round(x.valor * 100) / 100, valor_auto: false } : {}), ...(x.mtr && !x.cand.mtr ? { mtr: x.mtr } : {}) } }
+    : { id: "NF" + x.nf, novo: true, v: { data: x.data, cliente: x.cliente, placa: x.placa, mtr: x.mtr, nf: x.nf, peso_kg: Math.round(x.peso * 100) / 100, peso_veolia: null, valor: x.valor != null ? Math.round(x.valor * 100) / 100 : null, materiais: [], obs: "", status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: "", hr_final: "", origem: "Outlook", criado_em: serverTimestamp() } });
+  await gravarLote(ops, (b, o) => o.novo ? b.set(doc(db, COL_EXP, o.id), o.v) : b.update(doc(db, COL_EXP, o.id), o.v));
+  aviso(ops.length + " NF(s) lançadas ✔ — complete MTR e ticket pelas pendências");
 }
 async function anexarDoc(n, tipo){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
