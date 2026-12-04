@@ -49,7 +49,7 @@ function acha(s){
 async function envia(r){
   ultEnvio = Date.now(); ultEnviado = r.kg + "|" + r.est + "|" + evento;
   try {
-    await setDoc(REF, { kg: r.kg, estavel: r.est === true, evento: evento, n: ++seq, t: serverTimestamp(), ms: Date.now(), unidade: "kg" });
+    await setDoc(REF, { kg: r.kg, estavel: r.est === true, evento: evento, n: ++seq, t: serverTimestamp(), ms: Date.now(), unidade: "kg", nivel: nivel, saiu: saiu });
     $("nuvem").className = "s ok"; $("nuvem").textContent = "Nuvem: enviado às " + new Date().toLocaleTimeString("pt-BR");
   } catch (e) { $("nuvem").className = "s er"; $("nuvem").textContent = "Nuvem: ERRO ao enviar (" + (e.code || e.message) + ")"; }
 }

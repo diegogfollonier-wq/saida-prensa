@@ -360,6 +360,18 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .area-c .e{font-size:42px;display:block}.area-c b{display:block;font-size:19px;margin-top:10px}.area-c small{color:var(--muted);font-size:13.5px}
 .area-c .bd{position:absolute;right:14px;bottom:14px;background:var(--err);color:#fff;border-radius:99px;font-size:12px;padding:1px 9px;font-weight:700}
 .bdtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.bdtabs button{padding:8px 16px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--txt2);font-size:14px}.bdtabs button.on{background:var(--blue);color:#06202e;font-weight:700;border-color:var(--blue)}.bdtabs .count{margin-left:4px;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:rgba(229,115,107,.25);color:var(--err)}
+.bal-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,520px);gap:18px;align-items:start;margin-bottom:6px}@media(max-width:1100px){.bal-top{grid-template-columns:1fr}}
+.bal-live{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}.bl-st{font-weight:700}.bl-st.ok{color:var(--ok)}.bl-st.w{color:var(--warn)}.bl-st.e{color:var(--err)}
+.bl-peso{font-size:64px;font-weight:800;line-height:1.05;margin:6px 0 0}.bl-peso small{font-size:24px;font-weight:600;color:var(--muted)}
+.bl-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.bl-2 div{background:var(--card2);border-radius:10px;padding:8px 12px}.bl-2 span{color:var(--muted);font-size:12.5px}.bl-2 b{display:block;font-size:20px}
+.bl-l{margin-top:10px;font-size:13px}.bl-l div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--line)}
+/* Balança compacta */
+#v-balanca .kpis,#v-balanca .kpis.k4{grid-template-columns:repeat(auto-fit,minmax(150px,200px));gap:10px}
+#v-balanca .kpi{padding:10px 12px}#v-balanca .kpi .v{font-size:22px}
+#v-balanca .table-wrap{max-width:820px}
+#v-balanca table{width:auto;min-width:100%}
+#v-balanca th,#v-balanca td{padding:6px 10px;font-size:13px}
+#v-balanca .toolbar{gap:8px}
 .hj-sec{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}
 .hj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .hj-k>div,.hj-kb{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.hj-kb{font:inherit;text-align:left;color:var(--txt);cursor:pointer;transition:.15s}.hj-kb:hover{border-color:var(--blue);transform:translateY(-2px)}
@@ -3358,10 +3370,33 @@ function balLinhas(){
   linhas.forEach(l => { l.st = l.desc ? "desc" : (!l.p ? "pesou" : (balApr[l.p.id] ? "aprov" : "pend")); });
   return linhas.sort((a, b) => b.ms - a.ms);
 }
+let liveBal = null, liveBalErro = "";
+function renderLiveBal(){
+  const box = $("balLive"); if (!box) return;
+  const L = liveBal, idade = L && L.ms ? (Date.now() - L.ms) / 1000 : null;
+  let cls = "e", txt = "Sem sinal da ponte.";
+  if (liveBalErro) txt = "Sem acesso aos dados da ponte (" + liveBalErro + ").";
+  else if (idade != null){
+    if (idade < 10){ cls = "ok"; txt = "Ponte conectada · lendo a balança"; }
+    else if (idade < 60){ cls = "w"; txt = "Sinal instável · última leitura há " + Math.round(idade) + " s"; }
+    else { const m = Math.floor(idade / 60); txt = "Sem sinal da ponte há " + (m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"); }
+  }
+  const kg = L && L.kg != null ? Number(L.kg) : null, vivo = idade != null && idade < 60;
+  const nivelTxt = L && L.nivel != null ? (L.nivel < 20 ? "vazia" : fmtNum(Math.round(L.nivel)) + " kg") : "—", saiuTxt = L && L.saiu ? fmtNum(Math.round(L.saiu)) + " kg" : "—";
+  const ult = balEv.filter(e => !e.desc).slice(0, 6);
+  box.innerHTML = `<div class="muted" style="font-size:12.5px">Ponte da balança (cópia ao vivo, só leitura)</div><div class="bl-st ${cls}">${esc(txt)}</div>
+    <div class="bl-peso" style="${vivo ? "" : "opacity:.45"}">${kg != null ? fmtNum(Math.round(kg * 10) / 10) : "—"} <small>kg</small></div>
+    <div class="${vivo && L.estavel ? "bl-st ok" : "muted"}">${kg == null ? "" : (L.estavel ? "estável" : "oscilando")}</div>
+    <div class="muted" style="margin-top:4px;font-size:12.5px">${L && L.ms ? "Última leitura às " + new Date(L.ms).toLocaleTimeString("pt-BR", { timeZone: TZ }) : "Nenhuma leitura recebida"}</div>
+    <div class="bl-2"><div><span>Na balança agora (degrau confirmado)</span><b>${nivelTxt}</b></div><div><span>Já saiu desde que foi ocupada</span><b>${saiuTxt}</b></div></div>
+    <div class="bl-l"><b>Últimos registros no ERP</b>${ult.length ? ult.map(e => `<div><span>${esc(e.data ? e.data.split("-").reverse().slice(0, 2).join("/") : "")} ${esc(e.hora)}</span><b>${fmtNum(e.kg)} kg</b></div>`).join("") : '<div class="muted">Nenhum registro ainda.</div>'}</div>
+    <div class="muted" style="margin-top:8px;font-size:12px">A leitura da balança continua na página da ponte, que precisa ficar aberta no computador da balança. <a href="ponte_balanca.html" target="_blank" style="color:var(--blue)">Abrir a ponte</a></div>`;
+}
+setInterval(renderLiveBal, 2000);
 function montarViewBalanca(){
   const sec = $("v-balanca");
-  sec.innerHTML = `<div class="page-head"><div><h1>Balança da prensa</h1><p>Todo peso que ficou estável na balança (dia e hora), e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; por enquanto isso ainda não altera o estoque.</p></div></div>
-    <div class="seg" id="balTabs" style="margin:10px 0"><button data-baltab="prod" class="on">Produção do dia</button><button data-baltab="todos">Todos os pesos</button></div>
+  sec.innerHTML = `<div class="bal-top"><div><div class="page-head"><div><h1>Balança da prensa</h1><p>Todo peso que ficou estável na balança (dia e hora), e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; por enquanto isso ainda não altera o estoque.</p></div></div>
+    <div class="seg" id="balTabs" style="margin:10px 0"><button data-baltab="prod" class="on">Produção do dia</button><button data-baltab="todos">Todos os pesos</button></div></div><div id="balLive" class="bal-live"></div></div>
     <div id="balProdBox"></div>
     <div id="balTodosBox" class="hide">
     <div id="balErro"></div>
@@ -4101,8 +4136,8 @@ const AREAS = [
   { k: "exp", t: "Expedição", e: "🚚", d: "Base Diária · carregamentos · certificados", tabs: [
     { t: "Base Diária", vs: ["expNotas"] }, { t: "Carregamentos", vs: ["carregamentos"] }, { t: "Certificados", vs: ["certs"] }] },
   { k: "prod", t: "Produção", e: "♻️", d: "Prensa · Veolia · balança", tabs: [
-    { t: "Prensa", vs: ["prensa", "prensaV"], sub: { prensa: "RFID", prensaV: "Veolia" } },
-    { t: "Balança", vs: ["balanca", "pesTeste"], sub: { balanca: "Balança da prensa", pesTeste: "Pesagens (teste)" } }] },
+    { t: "Balança", vs: ["balanca", "pesTeste"], sub: { balanca: "Balança da prensa", pesTeste: "Pesagens (teste)" } },
+    { t: "Prensa", vs: ["prensa", "prensaV"], sub: { prensa: "RFID", prensaV: "Veolia" } }] },
   { k: "est", t: "Estoque", e: "📦", d: "Fardos · contagens · movimentos", tabs: [
     { t: "Contagem", vs: ["estDia", "conferencia"], sub: { estDia: "Estoque diário", conferencia: "Conferência" } }, { t: "Estoque atual", vs: ["estoque"] }, { t: "Movimentos", vs: ["historico"] }] },
   { k: "ana", t: "Análise", e: "📊", d: "Visão geral · tempos", tabs: [
@@ -4373,6 +4408,7 @@ function iniciarListeners(){
     snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "" }); });
     renderPesTeste();
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
+  unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
     balEv = []; balErro = "";
     snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null, desc: d.descartado === true }); });
