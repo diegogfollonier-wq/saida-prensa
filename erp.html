@@ -1875,7 +1875,7 @@ function expLinhasNotas(l){
     const ln = dias.get(d).slice().sort((a, b) => String(a.ent || a.hi || "99").localeCompare(String(b.ent || b.hi || "99"))), at = ativas(ln);
     const wd = d === "0000-00-00" ? "Sem data" : new Date(d + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
     const np = at.reduce((t, n) => t + (pendNota(n).some(x => x[0] === "e") ? 1 : 0), 0);
-    const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span>${np ? `<span class="badge b-err">${np} com pendência</span>` : `<span class="badge b-ok">tudo completo</span>`}</div>`;
+    const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span>${np ? "" : `<span class="badge b-ok">tudo completo</span>`}</div>`;
     const linhas = ln.map(n => {
       const pd = pendNota(n), dif = (n.veolia != null && n.peso) ? n.veolia - n.peso : null, difPct = dif != null && n.peso ? Math.abs(dif) / n.peso * 100 : 0;
       const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="Clique para carregar o documento que falta">${x[1]} ＋</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
@@ -2822,9 +2822,37 @@ async function gravarArquivo(n, tipo, nome, img, texto){
   await setDoc(ref, { nota_id: n.id, nf: n.nf || "", tipo, nome, img: img || "", texto: String(texto || "").slice(0, 4000), por: (auth.currentUser || {}).email || "", em: serverTimestamp() });
   await updateDoc(doc(db, COL_EXP, n.id), { ["arquivos." + tipo]: increment(1) });
 }
+
+/* Enviar documento: colar imagem da memória (Ctrl+V, print ou foto copiada) ou escolher arquivo */
+async function escolherOuColar(tipo){
+  let achado = null;
+  const p = abrirModal({ titulo: (ARQ_TIT[tipo] || "Documento") + " · enviar", ok: "Cancelar", livre: true,
+    html: `<div class="txt">Copie a imagem do ticket (um print ou uma foto) e aperte <b>Ctrl + V</b> aqui.</div>
+      <div id="colaBox" tabindex="0" style="margin:10px 0;padding:28px 10px;border:2px dashed var(--blue);border-radius:12px;text-align:center;color:var(--muted);outline:none">📋 Cole aqui com Ctrl + V</div>` });
+  const fim = f => { achado = f; fecharModal(null); };
+  const hp = e => {
+    const cd = e.clipboardData; if (!cd) return;
+    const it = Array.from(cd.items || []).find(x => x.kind === "file" && (x.type.startsWith("image/") || x.type === "application/pdf"));
+    const f = it ? it.getAsFile() : (cd.files && cd.files[0]);
+    if (!f) return;
+    e.preventDefault();
+    const ext = f.type === "application/pdf" ? ".pdf" : ".png";
+    fim(f.name && f.name !== "image.png" ? f : new File([f], "colado_" + Date.now() + ext, { type: f.type || "image/png" }));
+  };
+  const hc = e => {
+    if (!e.target.closest("[data-ga=arq]")) return;
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,application/pdf";
+    i.onchange = () => { if (i.files && i.files[0]) fim(i.files[0]); }; i.click();
+  };
+  document.addEventListener("paste", hp); $("mCorpo").addEventListener("click", hc);
+  setTimeout(() => { const b = $("colaBox"); if (b) b.focus(); }, 80);
+  await p;
+  document.removeEventListener("paste", hp); $("mCorpo").removeEventListener("click", hc);
+  return achado;
+}
 async function anexarDoc(n, tipo){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
-  const [arq] = await escolherArquivos("image/*,application/pdf", false); if (!arq) return;
+  const arq = tipo === "ticket" ? await escolherOuColar(tipo) : (await escolherArquivos("application/pdf,image/*", false))[0]; if (!arq) return;
   aviso("Lendo " + arq.name + "…");
   const L = await lerDocumento(arq);
   const prev = L.img ? `<img src="${L.img}" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--line);margin-bottom:6px">` : "";
