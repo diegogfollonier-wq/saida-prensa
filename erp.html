@@ -1717,7 +1717,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1783,6 +1783,8 @@ function montarViewsExp(){
       if (op === "limpar"){ [t.id + "Q", t.id + "De", t.id + "Ate", t.id + "Cli"].forEach(i => $(i).value = ""); renderExp(k); }
       else if (op === "novo") run(() => novoCaminhao());
       else if (op === "importar") run(importarSeed);
+      else if (op === "vincmtr") run(vincularMtrs);
+      else if (op === "backupArq") run(backupArquivos);
       else if (op === "vendas"){ const i = document.createElement("input"); i.type = "file"; i.accept = ".xlsx,.xlsm"; i.onchange = () => { const f = i.files[0]; if (f) run(() => importarVendas(f)); }; i.click(); }
       else if (op === "excluir") run(() => excluirExp(expFiltrado("notas"), "as notas exibidas"));
     });
@@ -1869,6 +1871,10 @@ function pendNota(n){
   if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
   const rec = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
   if (n.veolia == null && rec) p.push(["w", "Sem ticket", "ticket"]);
+  const hj = diaKey(new Date()), ag = new Date(), minAg = ag.getHours() * 60 + ag.getMinutes(), mn = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  if (n.data === hj && n.ent && !n.hi && mn(n.ent) != null && minAg - mn(n.ent) > 180) p.push(["w", "No pátio há " + Math.floor((minAg - mn(n.ent)) / 60) + "h sem carga", ""]);
+  if (n.hf && !n.emi && (n.data < hj || (n.data === hj && mn(n.hf) != null && minAg - mn(n.hf) > 60))) p.push(["w", "Carga pronta sem NF emitida", ""]);
+  if (n.data && n.data < hj && n.data >= addDiasIso(hj, -30) && n.ent && !n.sai) p.push(["w", "Sem saída do pátio", ""]);
   return p;
 }
 function expLinhasNotas(l){
@@ -2833,7 +2839,8 @@ function lerNFtexto(t){
   const val = (T.match(/VALOR TOTAL DA NOTA[^\d]{0,12}([\d.]+,\d{2})/i) || [])[1];
   const pl = (T.match(/PESO L[ÍI]QUIDO[^\d]{0,12}([\d.]+(?:,\d{1,3})?)/i) || [])[1];
   const placa = (T.match(/PLACA[^A-Z0-9]{0,15}([A-Z]{3}-?\d[A-Z0-9]\d{2})/i) || [])[1] || "";
-  return { nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
+  const mtr = (T.match(/MTR[^\d]{0,25}(\d{10})\b/i) || [])[1] || "";
+  return { mtr, nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
 }
 function lerTicketTexto(t){
   const T = String(t).replace(/\s+/g, " ");
@@ -2947,6 +2954,42 @@ async function novoCaminhao(){
     entrada_patio: r.hora || "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: "", hr_final: "", origem: "WhatsApp", whats_texto: String(texto || "").slice(0, 1500), criado_em: serverTimestamp() });
   aviso("Caminhão lançado ✔ — complete NF, MTR e ticket pelas pendências");
 }
+/* MTRs cadastrados (mtr_docs) que combinam com a carga: mesma placa, ainda sem uso, peso e data próximos */
+function mtrSugestoes(n){
+  const usados = new Set(); expNotas.forEach(x => (String(x.mtr || "").match(/\d{8,}/g) || []).forEach(m => usados.add(m)));
+  const pl = normPlaca(n.placa); if (!pl) return [];
+  return Object.keys(mtrDocs).map(k => ({ mtr: k, ...mtrDocs[k] })).filter(d => {
+    if (usados.has(d.mtr) || normPlaca(d.placa) !== pl) return false;
+    if (n.peso > 0 && d.qtd_kg > 0 && Math.abs(d.qtd_kg - n.peso) / n.peso > 0.08) return false;
+    const t = String(d.transporte || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t) && n.data && Math.abs((new Date(t + "T12:00:00Z") - new Date(n.data + "T12:00:00Z")) / 864e5) > 2) return false;
+    return true;
+  }).sort((a, b) => Math.abs(a.qtd_kg - n.peso) - Math.abs(b.qtd_kg - n.peso));
+}
+async function vincularMtrs(){
+  const usadosNovos = new Set(), prop = [];
+  expNotas.filter(n => n.status !== "Cancelada" && !n.mtr).forEach(n => {
+    const sg = mtrSugestoes(n).filter(x => !usadosNovos.has(x.mtr));
+    if (sg.length === 1){ usadosNovos.add(sg[0].mtr); prop.push({ n, m: sg[0] }); }
+  });
+  if (!prop.length){ aviso("Nenhuma carga sem MTR tem um único MTR compatível (placa, peso e data)."); return; }
+  const r = await abrirModal({ titulo: "Vincular MTRs sugeridos", ok: "Vincular " + prop.length,
+    html: `<div class="txt">Cada carga abaixo tem exatamente um MTR cadastrado com a mesma placa, peso próximo e data próxima:</div><div style="max-height:260px;overflow:auto;margin-top:6px">${prop.map(x => `<div class="txt">${fmtIso(x.n.data)} · ${esc(x.n.cliente)} · ${esc(fmtPlaca(x.n.placa))} (${fmtNum(x.n.peso)} kg) → MTR <b>${esc(x.m.mtr)}</b> (${fmtNum(x.m.qtd_kg)} kg)</div>`).join("")}</div>` });
+  if (!r) return;
+  await gravarLote(prop, (b, o) => b.update(doc(db, COL_EXP, o.n.id), { mtr: o.m.mtr }));
+  aviso(prop.length + " MTR(s) vinculados ✔");
+}
+async function backupArquivos(){
+  aviso("Reunindo a cópia…");
+  const snap = await getDocs(collection(db, COL_ARQ)), arq = [];
+  snap.forEach(d => { const v = d.data(); if (v.em && v.em.toDate) v.em = v.em.toDate().toISOString(); arq.push({ id: d.id, ...v }); });
+  const out = { gerado_em: new Date().toISOString(), notas: expNotas.map(n => ({ ...n })), arquivos: arq };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: "application/json" }));
+  a.download = "backup_base_diaria_" + diaKey(new Date()) + ".json"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  aviso("Cópia baixada: " + arq.length + " arquivo(s) e " + expNotas.length + " nota(s) ✔");
+}
 async function anexarDoc(n, tipo){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const arq = tipo === "ticket" ? await escolherOuColar(tipo) : (await escolherArquivos("application/pdf,image/*", false))[0]; if (!arq) return;
@@ -2961,12 +3004,14 @@ async function anexarDoc(n, tipo){
     const f = lerNFtexto(L.texto);
     r = await abrirModal({ titulo: "Nota fiscal · conferir antes de gravar", ok: "Gravar NF", html: nota + prev + avL
       + grid(campo("Número da NF", inp("nf", f.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", f.peso ? String(f.peso).replace(".", ",") : (n.peso ? String(n.peso).replace(".", ",") : ""), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", f.valor != null ? String(f.valor).replace(".", ",") : (n.valor == null ? "" : String(n.valor).replace(".", ",")), 'inputmode="decimal"')) + campo("Data lida (só conferência)", inp("dt", f.data ? fmtIso(f.data) : "", "readonly")))
+      + campo("MTR citado na NF (opcional)", inp("mtr", n.mtr ? "" : f.mtr, 'inputmode="numeric" maxlength="10"'))
       + (f.placa && n.placa && f.placa !== normPlaca(n.placa) ? `<div class="txt warn">A placa do documento (${esc(fmtPlaca(f.placa))}) é diferente da desta carga.</div>` : "") + bruto,
       validar: d => !String(d.nf).replace(/\D/g, "") ? "Informe o número da NF." : (String(d.peso).trim() && !(lerBR(d.peso) > 0)) ? "Peso inválido." : (String(d.valor).trim() && isNaN(lerBR(d.valor))) ? "Valor inválido." : "" });
     if (!r) return;
     const nf = String(r.nf).replace(/\D/g, "").padStart(6, "0");
     if (expNotas.some(x => x.nf === nf && x.id !== n.id)){ aviso("A NF " + nf + " já está lançada em outro caminhão.", true); return; }
     upd = { nf };
+    if (!n.mtr && /^\d{10}$/.test(String(r.mtr || "").trim())) upd.mtr = String(r.mtr).trim();
     if (String(r.peso).trim()) upd.peso_kg = Math.round(lerBR(r.peso) * 100) / 100;
     if (String(r.valor).trim()){ upd.valor = Math.round(lerBR(r.valor) * 100) / 100; upd.valor_auto = false; }
   } else if (tipo === "ticket"){
@@ -2974,13 +3019,19 @@ async function anexarDoc(n, tipo){
     r = await abrirModal({ titulo: "Ticket da Veolia · conferir antes de gravar", ok: "Gravar peso Veolia", html: nota + prev + avL
       + campo("Peso Veolia (kg)", inp("veolia", sug ? String(sug).replace(".", ",") : "", 'inputmode="decimal"'))
       + (f.nums.length ? `<div class="txt">Valores encontrados no ticket: ${f.nums.map(v => `<b>${fmtNum(v)}</b>`).join(" · ")}${n.peso ? `<br>Peso da NF desta carga: <b>${fmtNum(n.peso)} kg</b>` : ""}</div>` : "") + bruto,
-      validar: d => !(lerBR(d.veolia) > 0) ? "Informe o peso Veolia em kg." : "" });
+      validar: d => !(lerBR(d.veolia) > 0) ? "Informe o peso Veolia em kg." : "",
+      aoAbrir: () => {
+        const el = document.createElement("div"); el.className = "txt"; el.id = "tkDif"; $("mCorpo").appendChild(el);
+        const calc = () => { const v = lerBR((($("mCorpo").querySelector("[data-mf=veolia]") || {}).value) || ""); if (!(v > 0) || !(n.peso > 0)){ el.innerHTML = ""; return; }
+          const d = v - n.peso, pc = Math.abs(d) / n.peso * 100; el.innerHTML = pc > 1.5 ? `<span style="color:var(--err)">⚠ Diferença de ${d > 0 ? "+" : ""}${fmtNum(d)} kg (${pc.toFixed(1).replace(".", ",")}%) em relação ao peso da NF.</span>` : `Diferença de ${d > 0 ? "+" : ""}${fmtNum(d)} kg em relação à NF: dentro do normal.`; };
+        $("mCorpo").addEventListener("input", calc); calc(); } });
     if (!r) return;
     upd = { peso_veolia: Math.round(lerBR(r.veolia) * 100) / 100 };
   } else if (tipo === "mtr"){
-    const m = mtrLerTexto(L.texto) || { mtr: ((L.texto.match(/\b2\d{9}\b/) || [""])[0]) };
+    const m = mtrLerTexto(L.texto) || { mtr: ((L.texto.match(/\b2\d{9}\b/) || [""])[0]) }, sg = mtrSugestoes(n);
     r = await abrirModal({ titulo: "MTR · conferir antes de gravar", ok: "Gravar MTR", html: nota + prev + avL
       + campo("Número do MTR", inp("mtr", m.mtr, 'inputmode="numeric" maxlength="10"'))
+      + (sg.length ? `<div class="txt">MTRs já cadastrados com a placa desta carga e ainda sem uso: ${sg.map(x => `<b>${esc(x.mtr)}</b> (${fmtNum(x.qtd_kg)} kg)`).join(" · ")}</div>` : "")
       + (m.placa || m.qtd_kg ? `<div class="txt">Lido no MTR: placa <b>${esc(fmtPlaca(m.placa || ""))}</b> · quantidade <b>${fmtNum(m.qtd_kg || 0)} kg</b> · transporte ${m.transporte ? fmtIso(m.transporte) : "—"}</div>` : "") + bruto,
       validar: d => !/^\d{10}$/.test(String(d.mtr).trim()) ? "O MTR tem 10 dígitos." : "" });
     if (!r) return;
@@ -4838,7 +4889,7 @@ function iniciarListeners(){
 
   unsubs.push(onSnapshot(collection(db, COL_MTR), snap => {
     mtrDocs = {};
-    snap.forEach(dc => { const d = dc.data(); mtrDocs[dc.id] = { qtd_kg: d.qtd_kg || 0, placa: d.placa || "", residuo: d.residuo || "", destinador: d.destinador || "" }; });
+    snap.forEach(dc => { const d = dc.data(); mtrDocs[dc.id] = { qtd_kg: d.qtd_kg || 0, transporte: d.transporte || "", placa: d.placa || "", residuo: d.residuo || "", destinador: d.destinador || "" }; });
     renderCerts();
   }, err => { console.error("Erro " + COL_MTR + ":", err); }));
 
