@@ -372,6 +372,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .bl-l{margin-top:10px;font-size:13px}.bl-l div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--line)}
 /* Balança compacta */
 #v-balanca .kpis,#v-balanca .kpis.k4{grid-template-columns:repeat(auto-fit,minmax(150px,200px));gap:10px}
+.kpis-conf{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px;margin-bottom:12px}.kpis-conf .kpi{padding:8px 12px}.kpis-conf .kpi .v{font-size:20px;margin-top:3px}.kpis-conf .kpi .l{font-size:10.5px}@media(max-width:900px){.kpis-conf{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 #v-balanca .kpi{padding:10px 12px}#v-balanca .kpi .v{font-size:22px}
 #v-balanca .table-wrap{max-width:820px}
 #v-balanca table{width:auto;min-width:100%}
@@ -659,7 +660,8 @@ td.err{color:var(--err);font-weight:700}
         <button data-ct="rep" class="t-warn hide" id="ctRepBtn">Repetidos na ronda <b id="ctRep">0</b></button>
       </div>
       <div id="avisoConf" class="aviso hide">Nova conferência recebida e aberta. As anteriores continuam guardadas no histórico por dia e horário, logo acima.</div>
-      <div class="kpis k4">
+      <div class="kpis k4 kpis-conf">
+        <div class="kpi vio"><div class="l">Total de tags lidas</div><div class="v" id="cTotal">0</div></div>
         <div class="kpi"><div class="l">Fardos lidos</div><div class="v" id="cLidos">0</div></div>
         <div class="kpi ok"><div class="l">Com correspondência</div><div class="v" id="cOk">0</div></div>
         <div class="kpi err"><div class="l">Sem correspondência</div><div class="v" id="cSem">0</div></div>
@@ -1131,7 +1133,7 @@ function renderConferencia(){
   const conf = confs[Number($("selConf").value || 0)], cf = calcConferencia(conf);
   if (!cf){
     $("infoConf").textContent = "Nenhuma conferência em massa enviada ainda.";
-    ["cLidos","cOk","cSem"].forEach(i => $(i).textContent = "0"); $("cPeso").innerHTML = "0<small>kg</small>";
+    ["cTotal","cLidos","cOk","cSem"].forEach(i => $(i).textContent = "0"); $("cPeso").innerHTML = "0<small>kg</small>";
     $("tbConfSub").innerHTML = vazio(5, "Nenhuma leitura em massa recebida.");
     $("tbConfOk").innerHTML = vazio(5, "—"); $("tbConfSem").innerHTML = vazio(4, "—");
     atualizarTabsConf(0, 0, 0); $("confMatChips").innerHTML = ""; return;
@@ -1142,6 +1144,7 @@ function renderConferencia(){
   if (cf.vazios) extra.push(`${fmtNum(cf.vazios)} vazia(s) ignorada(s)`);
   $("infoConf").textContent = `Enviada em ${fmtData(conf.criado_em)}${conf.tipo_conferencia ? " · " + conf.tipo_conferencia : ""}${extra.length ? " · " + extra.join(" · ") : ""}`;
   const pesoOk = cf.ok.reduce((a, i) => a + i.peso, 0);
+  $("cTotal").textContent = fmtNum(cf.itens.length + (cf.outras || 0) + (cf.vazios || 0));
   $("cLidos").textContent = fmtNum(cf.itens.length); $("cOk").textContent = fmtNum(cf.ok.length); $("cSem").textContent = fmtNum(cf.sem.length);
   $("cPeso").innerHTML = `${nf2.format(pesoOk)}<small>kg</small>`;
 
@@ -1174,7 +1177,7 @@ function renderConferencia(){
 }
 
 function limparConferencia(){
-  ["cLidos","cOk","cSem"].forEach(i => $(i).textContent = "0"); $("cPeso").innerHTML = "0<small>kg</small>";
+  ["cTotal","cLidos","cOk","cSem"].forEach(i => $(i).textContent = "0"); $("cPeso").innerHTML = "0<small>kg</small>";
   $("tbConfSub").innerHTML = vazio(5, "Carregando nova conferência…");
   $("tbConfOk").innerHTML = vazio(5, "—"); $("tbConfSem").innerHTML = vazio(4, "—");
   $("infoConf").textContent = "";
