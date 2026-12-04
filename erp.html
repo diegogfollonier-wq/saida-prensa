@@ -348,7 +348,8 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 }
 .areabar{margin-bottom:16px}.areabar .crumb{color:var(--muted);font-size:13px;margin-bottom:8px}.areabar .crumb a{color:var(--blue);cursor:pointer}
 .areabar .tabs{display:flex;gap:6px;flex-wrap:wrap}.areabar .tabs button{padding:7px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--txt2);font-size:14px}
-.areabar .tabs.sub{margin-top:8px}.areabar .tabs.sub button{padding:5px 12px;font-size:13px;background:transparent}
+.ab-row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.areabar .tabs.sub{margin-top:0}
+.bal-head{display:flex;gap:14px;align-items:center;flex:1 1 320px;min-width:0}.bal-head .seg{margin:0;flex:none}.bal-desc{font-size:12.5px;line-height:1.3}.areabar .tabs.sub button{padding:5px 12px;font-size:13px;background:transparent}
 .areabar .tabs button.on{background:var(--blue);color:#06202e;font-weight:700;border-color:var(--blue)}
 .hero{text-align:center;padding:26px 10px 22px;margin-bottom:18px;border-radius:20px;background:radial-gradient(ellipse at top,#134760 0%,#0A2433 70%);border:1px solid var(--line)}
 .hero-s{letter-spacing:6px;font-size:14px;color:var(--blue);font-weight:700}
@@ -3395,8 +3396,8 @@ function renderLiveBal(){
 setInterval(renderLiveBal, 2000);
 function montarViewBalanca(){
   const sec = $("v-balanca");
-  sec.innerHTML = `<div class="bal-top"><div><div class="page-head"><div><h1>Balança da prensa</h1><p>Todo peso que ficou estável na balança (dia e hora), e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; por enquanto isso ainda não altera o estoque.</p></div></div>
-    <div class="seg" id="balTabs" style="margin:10px 0"><button data-baltab="prod" class="on">Produção do dia</button><button data-baltab="todos">Todos os pesos</button></div><div id="balKpiBox" class="hide"><div class="kpis k4" id="balKpis"></div>
+  sec.innerHTML = `<div id="balHeadStash"><div id="balHead" class="bal-head"><div class="seg" id="balTabs"><button data-baltab="prod">Produção do dia</button><button data-baltab="todos" class="on">Todos os pesos</button></div><span class="muted bal-desc">Todo peso estável na balança (dia e hora) e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; ainda não altera o estoque.</span></div></div>
+    <div class="bal-top"><div><div id="balKpiBox" class="hide"><div class="kpis k4" id="balKpis"></div>
     <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div></div></div><div id="balLive" class="bal-live"></div></div>
     <div id="balProdBox"></div>
@@ -3665,7 +3666,7 @@ function renderCarBal(soTotal){
   }).join("") || vazio(6, "Nenhum peso estável neste intervalo.");
 }
 /* ===== PRODUÇÃO PELA BALANÇA: tudo que a balança registrar fora de um carregamento (da abertura à finalização da carga) é produção, um fardo por vez ===== */
-let balTab = "prod", balProdDia = "";
+let balTab = "todos", balProdDia = "";
 const PROD_FIM_H = 22, PAUSA_MIN = 30;
 function carPeriodos(){
   const m = {};
@@ -4016,7 +4017,8 @@ document.addEventListener("click", e => {
   const l = e.target.closest("[data-nf]"); if (l) abrirNota(l.dataset.nf);
 });
 function irPara(v){
-  viewAtual = v; menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje();
+  const prevV = viewAtual; viewAtual = v; if (v === "balanca" && prevV !== "balanca" && prevV !== "pesTeste"){ balTab = "todos"; try { renderBalanca(); } catch (e) {} }
+  menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje();
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.querySelectorAll("#mbar button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
@@ -4155,11 +4157,13 @@ const ROT_V = { carregamentos: "Carregamentos", expNotas: "Base Diária", expPat
 window.PEND_RESUMO = { total: 0, semNf: 0, divs: 0, pendEmi: 0, diverg: 0 };
 function renderAreaBar(v){
   const bar = $("areaBar"); if (!bar) return;
+  const bh = $("balHead"), st = $("balHeadStash"); if (bh && st && bh.parentElement !== st) st.appendChild(bh);
   const r = areaDe(v);
   if (!r){ bar.classList.add("hide"); bar.innerHTML = ""; return; }
   bar.classList.remove("hide");
-  bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(r.t.t)}</div><div class="tabs">${r.a.tabs.map(x => `<button data-v="${x.vs[0]}" class="${x === r.t ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
-    + (r.t.vs.length > 1 ? `<div class="tabs sub">${r.t.vs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(r.t.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "");
+  bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(r.t.t)}</div><div class="ab-row"><div class="tabs">${r.a.tabs.map(x => `<button data-v="${x.vs[0]}" class="${x === r.t ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
+    + (r.t.vs.length > 1 ? `<div class="tabs sub">${r.t.vs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(r.t.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "") + `</div>`;
+  if (v === "balanca" && bh) bar.querySelector(".ab-row").appendChild(bh);
 }
 function renderHoje(){ try { renderHoje2(); } catch (e) { console.warn("renderHoje:", e); } }
 function renderHoje2(){
