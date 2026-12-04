@@ -1875,7 +1875,7 @@ function expLinhasNotas(l){
     const ln = dias.get(d).slice().sort((a, b) => String(a.ent || a.hi || "99").localeCompare(String(b.ent || b.hi || "99"))), at = ativas(ln);
     const wd = d === "0000-00-00" ? "Sem data" : new Date(d + "T12:00:00Z").toLocaleDateString("pt-BR", { weekday: "long", timeZone: "UTC" });
     const np = at.reduce((t, n) => t + (pendNota(n).some(x => x[0] === "e") ? 1 : 0), 0);
-    const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span>${np ? "" : `<span class="badge b-ok">tudo completo</span>`}</div>`;
+    const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span></div>`;
     const linhas = ln.map(n => {
       const pd = pendNota(n), dif = (n.veolia != null && n.peso) ? n.veolia - n.peso : null, difPct = dif != null && n.peso ? Math.abs(dif) / n.peso * 100 : 0;
       const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="Clique para carregar o documento que falta">${x[1]} ＋</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
