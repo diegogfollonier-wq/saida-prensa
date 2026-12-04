@@ -1875,7 +1875,7 @@ function pendNota(n){
   const rec = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
   if (n.veolia == null && rec) p.push(["w", "Sem ticket", "ticket"]);
   const hj = diaKey(new Date()), ag = new Date(), minAg = ag.getHours() * 60 + ag.getMinutes(), mn = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-  if (n.data === hj && n.ent && !n.hi && mn(n.ent) != null && minAg - mn(n.ent) > 180) p.push(["w", "No pátio há " + Math.floor((minAg - mn(n.ent)) / 60) + "h sem carga", ""]);
+  if (n.data === hj && n.ent && !n.hi && !n.sai && !n.nf && n.veolia == null && mn(n.ent) != null && minAg - mn(n.ent) > 180) p.push(["w", "No pátio há " + Math.floor((minAg - mn(n.ent)) / 60) + "h sem carga", ""]);
   if (n.hf && !n.emi && (n.data < hj || (n.data === hj && mn(n.hf) != null && minAg - mn(n.hf) > 60))) p.push(["w", "Carga pronta sem NF emitida", ""]);
   if (n.data && n.data < hj && n.data >= addDiasIso(hj, -30) && n.ent && !n.sai) p.push(["w", "Sem saída do pátio", ""]);
   return p;
@@ -3133,8 +3133,8 @@ async function anexarDoc(n, tipo){
     const f = lerTicketTexto(L.texto), hT = horasTicket(L.texto), sug = f.peso || (n.peso ? (f.nums.find(v => Math.abs(v - n.peso) / n.peso < 0.1) || null) : null);
     r = await abrirModal({ titulo: "Ticket da Veolia · conferir antes de gravar", ok: "Gravar peso Veolia", html: nota + prev + avL
       + campo("Peso Veolia (kg)", inp("veolia", sug ? String(sug).replace(".", ",") : "", 'inputmode="decimal"'))
-      + `<div class="txt" style="margin-top:8px">Horários do ticket${hT.ent || hT.sai ? " (o que li está preenchido; corrija se precisar)" : " (não consegui ler; preencha se souber)"}:</div>`
-      + grid(campo("Hora de entrada", inp("ent", hT.ent || n.ent || "", 'type="time"')) + campo("Hora de saída", inp("sai", hT.sai || n.sai || "", 'type="time"')))
+      + `<div class="txt" style="margin-top:8px">Horários do pátio. A <b>saída</b> é a do ticket${hT.sai ? " (li " + hT.sai + "; corrija se precisar)" : " (não consegui ler; preencha)"}. A <b>entrada</b> no pátio${n.ent ? " já estava lançada" : " ainda está em branco; preencha se souber"}${hT.ent ? ". O ticket marca entrada na balança da Veolia às " + hT.ent + ", que não é a entrada no pátio" : ""}.</div>`
+      + grid(campo("Hora de entrada", inp("ent", n.ent || "", 'type="time"')) + campo("Hora de saída", inp("sai", hT.sai || n.sai || "", 'type="time"')))
       + (f.nums.length ? `<div class="txt">Valores encontrados no ticket: ${f.nums.map(v => `<b>${fmtNum(v)}</b>`).join(" · ")}${n.peso ? `<br>Peso da NF desta carga: <b>${fmtNum(n.peso)} kg</b>` : ""}</div>` : "") + bruto,
       validar: d => !(lerBR(d.veolia) > 0) ? "Informe o peso Veolia em kg." : "",
       aoAbrir: () => {
