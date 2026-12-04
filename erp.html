@@ -1720,7 +1720,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="anexarPasta" title="Escolha a pasta 2026: anexa cada NF e MTR (PDF) à nota correspondente, uma única vez">Anexar PDFs da pasta 2026</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1789,6 +1789,7 @@ function montarViewsExp(){
       else if (op === "importar") run(importarSeed);
       else if (op === "vincmtr") run(vincularMtrs);
       else if (op === "backupArq") run(backupArquivos);
+      else if (op === "anexarPasta"){ const i = document.createElement("input"); i.type = "file"; i.webkitdirectory = true; i.multiple = true; i.onchange = () => { if (i.files && i.files.length) run(() => anexarPasta(i.files)); }; i.click(); }
       else if (op === "vendas"){ const i = document.createElement("input"); i.type = "file"; i.accept = ".xlsx,.xlsm"; i.onchange = () => { const f = i.files[0]; if (f) run(() => importarVendas(f)); }; i.click(); }
       else if (op === "excluir") run(() => excluirExp(expFiltrado("notas"), "as notas exibidas"));
     });
@@ -3106,6 +3107,42 @@ async function buscarNFsNovas(){
 /* CR Metais, coleta de ferroso: o peso do ticket manda; 70% Ferroso e 30% Fluffy */
 function ehCRFerroso(n){ return /CR METAIS/.test(pvNorm(n.cliente)) && (!(n.mats || []).length || n.mats.every(m => /FERROS|FLUF|FLUFF/.test(pvNorm(m.m)))); }
 function divideCR(p){ const fer = Math.round(p * 0.7), flu = Math.round((p - fer) * 100) / 100; return [{ m: "Ferroso", q: fer, u: "kg" }, { m: "Fluffy", q: flu, u: "kg" }]; }
+/* Carga única: anexa as NFs e MTRs (PDF) da pasta 2026 a cada nota, pelo nome do arquivo (AAAA-MM-DD_NF_cliente_numero_peso.pdf) */
+function planoPasta(files){
+  const plano = [], semNota = [], ja = [], outros = [];
+  Array.from(files).forEach(f => {
+    const nome = f.name, b = nome.replace(/\.pdf$/i, "").split("_");
+    if (!/\.pdf$/i.test(nome) || b.length < 5 || !/^(NF|MTR)$/.test(b[1])){ outros.push(nome); return; }
+    if (/sutco|engepe/i.test(b[2])) return;
+    if (b.slice(5).some(x => /CANCELADA|INVALIDA|COMPLEMENTAR|DEVOLUCAO/.test(x))){ outros.push(nome); return; }
+    const tipo = b[1].toLowerCase(), num = b[3];
+    const n = tipo === "nf" ? expNotas.find(x => x.nf === nf6(num)) : expNotas.find(x => (String(x.mtr || "").match(/\d{8,}/g) || []).includes(num));
+    if (!n){ semNota.push(nome); return; }
+    if (((n.arq || {})[tipo] || 0) > 0){ ja.push(nome); return; }
+    plano.push({ f, n, tipo, nome });
+  });
+  return { plano, semNota, ja, outros };
+}
+async function anexarPasta(files){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const P = planoPasta(files), nNF = P.plano.filter(x => x.tipo === "nf").length, nMTR = P.plano.length - nNF;
+  if (!P.plano.length){ aviso("Nada para anexar: " + P.ja.length + " já anexados, " + P.semNota.length + " sem nota correspondente no ERP."); return; }
+  const r = await abrirModal({ titulo: "Anexar PDFs da pasta às notas", ok: "Anexar " + P.plano.length,
+    html: `<div class="txt"><b>${fmtNum(nNF)}</b> NF(s) e <b>${fmtNum(nMTR)}</b> MTR(s) serão anexados, cada um à nota correspondente.</div><div class="txt" style="margin-top:6px">Já anexados antes (pulados): ${fmtNum(P.ja.length)}<br>Sem nota correspondente no ERP: ${fmtNum(P.semNota.length)}<br>Ignorados (cancelada, complementar, devolução ou outro tipo): ${fmtNum(P.outros.length)}</div><div class="txt warn" style="margin-top:8px">Pode levar vários minutos. Deixe esta aba aberta até aparecer "Concluído".</div>` });
+  if (!r) return;
+  let feitos = 0, erros = [];
+  for (const it of P.plano){
+    try {
+      let texto = ""; try { texto = await textoPDF(it.f); } catch (e) {}
+      let img = ""; try { img = await imgComprimir(await pdfParaImagem(it.f), 1400); } catch (e) {}
+      await gravarArquivo(it.n, it.tipo, it.nome, img, texto);
+      it.n.arq = Object.assign({}, it.n.arq || {}, { [it.tipo]: ((it.n.arq || {})[it.tipo] || 0) + 1 });
+      feitos++;
+    } catch (e){ console.error(it.nome, e); erros.push(it.nome); }
+    if ((feitos + erros.length) % 5 === 0 || feitos + erros.length === P.plano.length) aviso("Anexando… " + (feitos + erros.length) + " de " + P.plano.length);
+  }
+  aviso("Concluído: " + feitos + " arquivo(s) anexados" + (erros.length ? "; " + erros.length + " falharam (rode de novo para completar)" : "") + " ✔", !!erros.length);
+}
 async function anexarDoc(n, tipo){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const arq = tipo === "ticket" ? await escolherOuColar(tipo) : (await escolherArquivos("application/pdf,image/*", false))[0]; if (!arq) return;
