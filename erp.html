@@ -100,6 +100,8 @@ input,select{font:inherit;color:var(--txt)}
 .chips button:hover{border-color:var(--blue)}
 .chips button.on{background:rgba(94,170,236,.18);border-color:var(--blue);color:#fff}
 .btn.pri{background:var(--blue);border-color:var(--blue);color:#06202E}
+.btn-novo{font-size:15px;font-weight:700;padding:10px 20px;border-radius:10px;box-shadow:0 0 0 3px rgba(94,170,236,.28);letter-spacing:.2px}
+.btn-novo:hover{box-shadow:0 0 0 5px rgba(94,170,236,.4)}
 .carga-info{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .carga-info label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .carga-info .input{min-width:190px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--txt)}
@@ -1715,7 +1717,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn sm pri" data-expbtn="novo">+ Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1735,7 +1737,7 @@ function montarViewsExp(){
       <div id="${t.id}Lista"></div>${k === "notas" ? "</div>" : ""}`;
 
     if (k === "notas"){
-      const nova = `<button class="btn sm pri" data-expbtn="novo">+ Novo caminhão</button>`, ferr = extra.replace(nova, "");
+      const nova = `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button>`, ferr = extra.replace(nova, "");
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
@@ -1779,7 +1781,7 @@ function montarViewsExp(){
       const b = e.target.closest("button[data-expbtn]"); if (!b) return;
       const op = b.dataset.expbtn;
       if (op === "limpar"){ [t.id + "Q", t.id + "De", t.id + "Ate", t.id + "Cli"].forEach(i => $(i).value = ""); renderExp(k); }
-      else if (op === "novo") run(() => editarExp(null, "notas"));
+      else if (op === "novo") run(() => novoCaminhao());
       else if (op === "importar") run(importarSeed);
       else if (op === "vendas"){ const i = document.createElement("input"); i.type = "file"; i.accept = ".xlsx,.xlsm"; i.onchange = () => { const f = i.files[0]; if (f) run(() => importarVendas(f)); }; i.click(); }
       else if (op === "excluir") run(() => excluirExp(expFiltrado("notas"), "as notas exibidas"));
@@ -2115,8 +2117,12 @@ async function sincronizarNotas(){
   try {
     const ops = [];
     montarCargas().forEach(d => d.cargas.forEach(c => {
-      const inf = infoCargas[c.id] || {}, nf = nf6(inf.nf); if (!nf) return;
-      const id = "NF" + nf, ex = expNotas.find(n => n.id === id);
+      const inf = infoCargas[c.id] || {}, nf = nf6(inf.nf);
+      let ex = nf ? expNotas.find(n => n.id === "NF" + nf) : null;
+      if (!ex) ex = expNotas.find(n => n.carga_id === c.id);
+      if (!ex && inf.placa){ const pl = normPlaca(inf.placa); ex = expNotas.find(n => !n.nf && !n.carga_id && n.placa === pl && n.data === c.dia); }
+      if (!nf && !ex) return;
+      const id = ex ? ex.id : "NF" + nf;
       const mats = Object.keys(c.mats).sort().map(m => ({ m, q: Math.round(c.mats[m].peso), u: "kg" }));
       const auto = { data: c.dia, cliente: CLI_ALIAS[inf.cliente] || inf.cliente || "", placa: inf.placa || "", peso_kg: Math.round(c.peso), materiais: mats, hr_inicio: hhmm(c.ini), hr_final: hhmm(c.fim) };
       const rfid = { carga_id: c.id, peso_rfid_kg: Math.round(c.peso * 100) / 100, fardos_rfid: c.qtd };
@@ -2124,6 +2130,7 @@ async function sincronizarNotas(){
       if (!ex){ ops.push({ id, novo: true, v: { ...auto, ...rfid, nf, mtr: "", obs: "", valor: vEst, valor_auto: true, entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", status: "Ativa", auto_sync: true, origem: "carregamento", criado_em: serverTimestamp() } }); return; }
       const patch = {};
       if (ex.carga_id !== rfid.carga_id || ex.pesoRfid !== rfid.peso_rfid_kg || ex.fardosRfid !== rfid.fardos_rfid) Object.assign(patch, rfid);
+      if (nf && !ex.nf && !expNotas.some(n => n.nf === nf)) patch.nf = nf;
       if (ex.autoSync){
         if (ex.data !== auto.data) patch.data = auto.data;
         if (auto.cliente && ex.cliente !== auto.cliente) patch.cliente = auto.cliente;
@@ -2136,6 +2143,10 @@ async function sincronizarNotas(){
       } else {
         if (!ex.hi && auto.hr_inicio) patch.hr_inicio = auto.hr_inicio;
         if (!ex.hf && auto.hr_final) patch.hr_final = auto.hr_final;
+        if (!ex.cliente && auto.cliente) patch.cliente = auto.cliente;
+        if (!ex.placa && auto.placa) patch.placa = auto.placa;
+        if (!(ex.peso > 0) && auto.peso_kg) patch.peso_kg = auto.peso_kg;
+        if (!(ex.mats || []).length && mats.length) patch.materiais = mats;
       }
       if (Object.keys(patch).length) ops.push({ id, v: patch });
     }));
@@ -2837,11 +2848,11 @@ async function gravarArquivo(n, tipo, nome, img, texto){
 }
 
 /* Enviar documento: colar imagem da memória (Ctrl+V, print ou foto copiada) ou escolher arquivo */
-async function escolherOuColar(tipo){
-  let achado = null;
-  const p = abrirModal({ titulo: (ARQ_TIT[tipo] || "Documento") + " · enviar", ok: "Cancelar", livre: true,
-    html: `<div class="txt">Copie a imagem do ticket (um print ou uma foto) e aperte <b>Ctrl + V</b> aqui.</div>
-      <div id="colaBox" tabindex="0" style="margin:10px 0;padding:28px 10px;border:2px dashed var(--blue);border-radius:12px;text-align:center;color:var(--muted);outline:none">📋 Cole aqui com Ctrl + V</div>` });
+async function escolherOuColar(tipo, opt){
+  opt = opt || {}; let achado = null;
+  const p = abrirModal({ titulo: opt.titulo || ((ARQ_TIT[tipo] || "Documento") + " · enviar"), ok: "Cancelar", livre: true,
+    html: `<div class="txt">${opt.texto || "Copie a imagem do ticket (um print ou uma foto) e aperte <b>Ctrl + V</b> aqui."}</div>
+      <div id="colaBox" tabindex="0" style="margin:10px 0;padding:28px 10px;border:2px dashed var(--blue);border-radius:12px;text-align:center;color:var(--muted);outline:none">📋 Cole aqui com Ctrl + V</div>${opt.extra || ""}` });
   const fim = f => { achado = f; fecharModal(null); };
   const hp = e => {
     const cd = e.clipboardData; if (!cd) return;
@@ -2853,6 +2864,7 @@ async function escolherOuColar(tipo){
     fim(f.name && f.name !== "image.png" ? f : new File([f], "colado_" + Date.now() + ext, { type: f.type || "image/png" }));
   };
   const hc = e => {
+    if (e.target.closest("[data-ga=manual]")){ achado = "manual"; fecharModal(null); return; }
     if (!e.target.closest("[data-ga=arq]")) return;
     const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,application/pdf";
     i.onchange = () => { if (i.files && i.files[0]) fim(i.files[0]); }; i.click();
@@ -2862,6 +2874,78 @@ async function escolherOuColar(tipo){
   await p;
   document.removeEventListener("paste", hp); $("mCorpo").removeEventListener("click", hc);
   return achado;
+}
+/* Novo caminhão: 1) colar o print do WhatsApp (cliente + horário) 2) confirmar data/hora/cliente/placa (lista de placas do cliente) */
+function listaClientesNC(){
+  const set = new Set(CLIENTES_EXP.concat(Object.values(CLI_ALIAS), expNotas.map(n => n.cliente)).map(x => String(x || "").trim()).filter(Boolean));
+  return [...set].filter(c => !/sutco|engepe/i.test(c)).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+function acharClienteNC(texto){
+  const T = pvNorm(texto); let melhor = "", pts = 0;
+  listaClientesNC().forEach(c => {
+    const C = pvNorm(c); let sc = 0;
+    if (C && T.includes(C)) sc = 100 + C.length;
+    else {
+      const ws = C.split(" ").filter(w => w.length >= 3), ach = ws.filter(w => T.includes(w));
+      if (ws.length && ach.length / ws.length >= 0.5 && ach.some(w => w.length >= 4)) sc = 50 * ach.length / ws.length;
+    }
+    if (sc > pts){ pts = sc; melhor = c; }
+  });
+  return melhor;
+}
+function horaNC(texto){
+  const m = [...String(texto).matchAll(/\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)\b/g)];
+  if (!m.length) return "";
+  const u = m[m.length - 1]; return String(u[1]).padStart(2, "0") + ":" + u[2];
+}
+function placasDoCliente(cli){
+  const C = pvNorm(cli), mapa = {};
+  if (!C) return [];
+  expNotas.forEach(n => { if (n.placa && pvNorm(n.cliente) === C){ const m = mapa[n.placa] || (mapa[n.placa] = { p: n.placa, q: 0, ult: "" }); m.q++; if ((n.data || "") > m.ult) m.ult = n.data || ""; } });
+  return Object.values(mapa).sort((a, b) => (b.ult || "").localeCompare(a.ult || "") || b.q - a.q);
+}
+async function novoCaminhao(){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const arq = await escolherOuColar("whats", { titulo: "Novo caminhão · passo 1", texto: "Copie o <b>print da conversa do WhatsApp</b> (o aviso de que o caminhão está na fila / entrando) e aperte <b>Ctrl + V</b> aqui. Eu leio o cliente e o horário.",
+    extra: `<div style="text-align:center;margin-top:6px"><button class="btn sm" data-ga="manual">Digitar à mão (sem print)</button></div>` });
+  if (!arq) return;
+  let texto = "";
+  if (arq !== "manual"){
+    try { aviso("Lendo o print… (na primeira vez pode levar 1 minuto)"); texto = await ocrImagem(arq); }
+    catch (e){ aviso("Não consegui ler o print; preencha à mão.", true); }
+  }
+  const cli0 = acharClienteNC(texto), hora0 = horaNC(texto), hoje = diaKey(new Date());
+  const cab = arq === "manual" ? "" : `<div class="txt" style="margin-bottom:8px">Li no print: cliente <b>${esc(cli0 || "não identificado")}</b>, horário <b>${esc(hora0 || "não identificado")}</b>. Confira abaixo.</div>`;
+  const r = await abrirModal({ titulo: "Novo caminhão · passo 2", ok: "Lançar caminhão",
+    html: cab + grid(campo("Data", inp("data", hoje, 'type="date"')) + campo("Hora de entrada", inp("hora", hora0, 'type="time"')))
+      + campo("Cliente", `<input class="input" data-mf="cliente" id="ncCli" list="dlCliNC" value="${esc(cli0)}"><datalist id="dlCliNC">${listaClientesNC().map(c => `<option value="${esc(c)}">`).join("")}</datalist>`)
+      + campo("Placa (escolha da lista deste cliente ou digite uma nova)", `<select class="input" data-mf="placaSel" id="ncPl"></select><input class="input" data-mf="placaNova" id="ncPlN" placeholder="Digite a nova placa" style="margin-top:6px">`)
+      + `<div class="txt" style="margin-top:8px">NF, MTR, ticket e fotos você completa depois, abrindo a pendência na Base Diária.</div>`,
+    validar: d => {
+      if (!d.data) return "Informe a data.";
+      if (!String(d.cliente).trim()) return "Informe o cliente.";
+      const pl = d.placaSel === "__novo" ? normPlaca(d.placaNova) : d.placaSel;
+      if (!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(pl || "")) return "Informe uma placa válida (ex.: ABC1D23).";
+      return "";
+    },
+    aoAbrir: () => {
+      const sel = $("ncPl"), nov = $("ncPlN"), cli = $("ncCli");
+      const refaz = () => {
+        const L = placasDoCliente(cli.value);
+        sel.innerHTML = L.map(x => `<option value="${esc(x.p)}">${esc(fmtPlaca(x.p))} · ${x.q}× · última ${esc(fmtIso(x.ult))}</option>`).join("") + `<option value="__novo">➕ Outra placa (digitar)</option>`;
+        mostra();
+      };
+      const mostra = () => { nov.style.display = sel.value === "__novo" ? "" : "none"; };
+      cli.addEventListener("input", refaz); cli.addEventListener("change", refaz); sel.addEventListener("change", mostra);
+      refaz();
+    } });
+  if (!r) return;
+  const placa = r.placaSel === "__novo" ? normPlaca(r.placaNova) : r.placaSel, cliente = r.cliente.trim();
+  if (expNotas.some(x => !x.nf && x.placa === placa && x.data === r.data && pvNorm(x.cliente) === pvNorm(cliente))){ aviso("Já existe um caminhão sem NF dessa placa neste dia.", true); return; }
+  const id = "CAM" + r.data.replace(/-/g, "") + "_" + placa + "_" + Date.now().toString(36);
+  await setDoc(doc(db, COL_EXP, id), { data: r.data, cliente, placa, mtr: "", nf: "", peso_kg: 0, peso_veolia: null, valor: null, materiais: [], obs: "", status: "Ativa",
+    entrada_patio: r.hora || "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: "", hr_final: "", origem: "WhatsApp", whats_texto: String(texto || "").slice(0, 1500), criado_em: serverTimestamp() });
+  aviso("Caminhão lançado ✔ — complete NF, MTR e ticket pelas pendências");
 }
 async function anexarDoc(n, tipo){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
