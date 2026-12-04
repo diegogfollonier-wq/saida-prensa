@@ -80,6 +80,12 @@
       .teclado { gap: 6px; }
       .btn-acao { padding: 11px; font-size: 0.95rem; }
     }
+    @media (max-height: 640px) {
+      #win-senha-massa .status-box { gap: 4px !important; }
+      #win-senha-massa .input-senha { padding: 6px; font-size: 1.5rem; margin: 2px 0; }
+      #win-senha-massa #erroSenhaMassa { min-height: 14px !important; font-size: 0.8rem !important; }
+      #win-senha-massa .acoes-grid { display: none; }
+    }
     .foto-mini { max-width: 100%; max-height: 110px; border-radius: 10px; border: 1px solid #334155; }
 
     /* CAMPO DE SENHA COMPATÍVEL COM TECLADO INJETADO PELO APP */
