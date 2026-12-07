@@ -44,6 +44,9 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .nome{margin-top:30px}.nome h1{font-size:28px;text-align:center}
 .nome .b{display:block;width:100%;min-height:60px;margin:8px 0;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
 .nome input{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:22px;padding:0 14px;margin-top:10px}
+.matG{text-align:center;margin:6px 0 12px}.matG b{font-size:34px;font-weight:900}
+.okBox{margin-top:40px;background:rgba(52,210,123,.16);border:3px solid var(--ok);border-radius:24px;padding:34px 12px;text-align:center}
+.okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:40px;font-weight:900;color:var(--ok)}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
 </style>
 </head>
@@ -55,12 +58,22 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <button class="b" id="bNome" style="background:var(--ok);color:#042a14;border-color:var(--ok)">ENTRAR</button>
 </div>
 <div id="sMain" class="tela hide">
-  <div class="top"><button class="op" id="bOp">—</button><div class="sinal" id="sinal">…</div></div>
-  <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
-  <div class="mat">Material: <b id="matNome">escolha abaixo</b></div>
-  <div class="grid" id="tiles"></div>
-  <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
-  <div class="hoje"><h3>Hoje neste celular</h3><div class="tot" id="tot"></div><div id="lista"></div></div>
+  <div id="vMat">
+    <div class="top"><button class="op" id="bOp">—</button></div>
+    <div class="mat">Escolha o material</div>
+    <div class="grid" id="tiles"></div>
+    <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
+    <div class="hide"><div class="tot" id="tot"></div><div id="lista"></div></div>
+  </div>
+  <div id="vPeso" class="hide">
+    <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
+    <div class="matG"><b id="matNome"></b></div>
+    <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
+  </div>
+  <div id="vOk" class="hide">
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
+    <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
+  </div>
 </div>
 <div id="toast" class="hide"></div>
 
@@ -96,24 +109,31 @@ const ls = {
 };
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
-let operador = ls.get("opNome", ""), material = ls.get("opMat", "");
+let operador = ls.get("opNome", ""), material = "", tela = "mat";
 let vazioDesde = 0;
 let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
 let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
 
+function mostra(v){
+  tela = v;
+  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok");
+  if (v === "mat") material = "";
+  pinta();
+}
 /* ---------- operador ---------- */
 function telaNome(){
   $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
   $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
 }
-function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("opNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; pinta(); }
+function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("opNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra("mat"); }
 $("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
 $("bNome").onclick = () => entrar($("nomeNovo").value);
 $("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
 
 /* ---------- materiais ---------- */
 $("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
-$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("opMat", material); vibra(30); pinta(); };
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; vibra(30); mostra("peso"); };
+$("bVolta").onclick = () => mostra("mat");
 
 /* ---------- balança ao vivo ---------- */
 try {
@@ -161,7 +181,7 @@ function capturar(kg){
   ult = { id: id, kg: d.peso_kg, mat: material }; ultT = agora;
   $("ult").classList.remove("hide"); $("uTxt").textContent = rotulo(material) + " · " + fmt(d.peso_kg) + " kg";
   $("peso").classList.add("cap"); setTimeout(() => $("peso").classList.remove("cap"), 1500);
-  vibra([80, 40, 80]); pinta(); enviarFila();
+  vibra([80, 40, 80]); $("okMat").textContent = rotulo(material); $("okKg").textContent = fmt(d.peso_kg) + " kg"; mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("mat"); }, 3000); enviarFila();
 }
 async function enviarFila(){
   if (enviarFila.rodando) return; enviarFila.rodando = true;
@@ -175,7 +195,7 @@ async function enviarFila(){
   } finally { enviarFila.rodando = false; pinta(); }
 }
 $("bDesf").onclick = async () => {
-  if (!ult) return; const id = ult.id; $("ult").classList.add("hide"); ult = null;
+  if (!ult) return; trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
   const h = hist.find(x => x.id === id);
   if (fila.some(x => x.id === id)){ fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
   try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
@@ -183,6 +203,7 @@ $("bDesf").onclick = async () => {
   pinta();
 };
 
+$("bDesf2").onclick = () => { $("bDesf").click(); mostra("mat"); };
 /* ---------- tela ---------- */
 function pinta(){
   document.querySelectorAll("#tiles .tl").forEach(b => b.classList.toggle("on", b.dataset.m === material));
