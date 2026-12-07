@@ -112,6 +112,7 @@ function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remov
 let operador = ls.get("opNome", ""), material = "", tela = "mat";
 let vazioDesde = 0;
 let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
+let erroEnvio = "";
 let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
 
 function mostra(v){
@@ -187,8 +188,9 @@ async function enviarFila(){
   if (enviarFila.rodando) return; enviarFila.rodando = true;
   try {
     for (const it of fila.slice()) {
-      try { await setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() })); }
-      catch (e) { break; }
+      try { await Promise.race([setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() })), new Promise((_, rej) => setTimeout(() => rej(new Error("demorou")), 12000))]); }
+      catch (e) { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; break; }
+      erroEnvio = "";
       fila = fila.filter(x => x.id !== it.id); ls.set("opFila", fila);
       const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("opHist", hist);
     }
@@ -215,6 +217,7 @@ function pinta(){
 }
 setInterval(tick, 300);
 setInterval(enviarFila, 8000);
+setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
 window.addEventListener("online", enviarFila);
 try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
 if (operador) entrar(operador); else telaNome();
