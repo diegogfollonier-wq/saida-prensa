@@ -4154,8 +4154,9 @@ const fmtLocalDt = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: TZ }).
 function carResumo(){
   const pers = carPeriodos().filter(p => p.nome), grupos = {};
   const comApp = new Set(pesDocsT.filter(p => p.leitura === "carregamento" && p.carga).map(p => normCarga(p.carga)));
+  const SC = typeof SEM_CARGA !== "undefined" ? SEM_CARGA : "Sem carga (app)";
   const todos = Object.values(balCarga).filter(c => !comApp.has(normCarga(c.carga))).map(c => ({ carga: c.carga, ms: c.ms, kg: c.kg, material: c.material }))
-    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.carga && p.ms).map(p => ({ carga: p.carga, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
+    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.ms).map(p => ({ carga: p.carga || SC, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
   todos.forEach(c => {
     if (!c.carga || !c.ms) return;
     const n = normCarga(c.carga), p = pers.find(x => normCarga(x.nome) === n && c.ms >= x.de && c.ms <= x.ate);
@@ -4199,7 +4200,8 @@ function carDadosCaminhao(nome){
   const h = carHist.filter(x => normCarga(x.nome) === n && tem(x)).sort((a, b) => (b.aberta_ms || 0) - (a.aberta_ms || 0))[0];
   return h || (carEstado && normCarga(carEstado.nome) === n ? carEstado : {});
 }
-const carPesosApp = n => pesDocsT.filter(p => p.leitura === "carregamento" && n && normCarga(p.carga) === n);
+const SEM_CARGA = "Sem carga (app)";
+const carPesosApp = n => pesDocsT.filter(p => p.leitura === "carregamento" && n && normCarga(p.carga || SEM_CARGA) === n);
 async function carBalPedido(){
   const nome = carNome.trim(), n = normCarga(nome), cam = carDadosCaminhao(nome);
   const app = carPesosApp(n), mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
