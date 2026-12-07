@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1f2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carregamento">
+<title>Carregamento · TESTE</title>
+<style>
+:root{--bg:#0a1f2c;--card:#10303f;--card2:#16425a;--line:#245b78;--txt:#f2f8fb;--txt2:#9bbccb;--blue:#5EAAEC;--ok:#34d27b;--warn:#f5b84a;--err:#ef5350}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+input{font:inherit;user-select:text;-webkit-user-select:text}
+.hide{display:none!important}
+.tela{padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px);max-width:560px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.op{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px}
+.sinal{font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.sinal.ok{color:var(--ok)}.sinal.er{color:var(--err)}.sinal.w{color:var(--warn)}
+.peso{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;text-align:center}
+.peso.cap{border-color:var(--ok);background:rgba(52,210,123,.12)}
+#kg{font-size:76px;font-weight:900;line-height:1}
+#kg small{font-size:26px;color:var(--txt2);font-weight:700;margin-left:6px}
+#hint{font-size:19px;font-weight:700;margin-top:6px;min-height:26px}
+.bar{height:10px;background:var(--card2);border-radius:99px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+.mat{margin:12px 0 8px;font-size:15px;color:var(--txt2);font-weight:700;text-align:center}
+.mat b{color:var(--txt);font-size:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tl{min-height:74px;border-radius:16px;font-size:21px;font-weight:800;background:var(--card2);border:3px solid transparent;color:#fff;position:relative}
+.tl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:13px 0 0 13px;background:var(--c)}
+.tl.on{border-color:var(--ok);background:#1d5a45}
+.ult{margin-top:12px;background:rgba(52,210,123,.14);border:2px solid var(--ok);border-radius:16px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ult b{font-size:22px}.ult span{display:block;color:var(--txt2);font-size:14px}
+.desf{background:var(--err);color:#fff;font-weight:800;font-size:20px;border-radius:14px;padding:14px 18px}
+.hoje{margin-top:14px}
+.hoje h3{margin:0 0 6px;font-size:15px;color:var(--txt2)}
+.lin{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.lin.d{opacity:.45;text-decoration:line-through}.lin .st{font-size:13px;color:var(--warn)}
+.tot{font-size:14px;color:var(--txt2);margin:2px 0 8px}
+.nome{margin-top:30px}.nome h1{font-size:28px;text-align:center}
+.nome .b{display:block;width:100%;min-height:60px;margin:8px 0;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
+.nome input{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:22px;padding:0 14px;margin-top:10px}
+.matG{text-align:center;margin:6px 0 12px}.matG b{font-size:34px;font-weight:900}
+.okBox{margin-top:40px;background:rgba(52,210,123,.16);border:3px solid var(--ok);border-radius:24px;padding:34px 12px;text-align:center}
+.okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:40px;font-weight:900;color:var(--ok)}
+#manual{margin-top:14px;background:var(--card);border:2px solid var(--warn);border-radius:18px;padding:14px;text-align:center}
+.mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
+#kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
+#bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
+
+.qtd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.qtd button{min-height:84px;border-radius:18px;background:var(--card2);border:3px solid transparent;font-size:40px;font-weight:900;color:#fff}
+.qtd button small{display:block;font-size:13px;font-weight:700;color:var(--txt2)}
+.qtd button.on{border-color:var(--ok);background:#1d5a45}
+.qtd.pisca button{border-color:var(--warn)}
+.res{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--txt2)}
+.res b{color:var(--txt)}
+.carga{width:100%;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:18px;padding:0 12px;margin:6px 0 10px}
+.okQ{font-size:30px;font-weight:800;margin:4px 0}
+</style>
+</head>
+<body>
+<div id="sNome" class="tela nome hide">
+  <h1>Quem está carregando?</h1>
+  <div id="nomes"></div>
+  <input id="nomeNovo" placeholder="Digite seu nome" maxlength="30" autocomplete="off">
+  <button class="b" id="bNome" style="background:var(--ok);color:#042a14;border-color:var(--ok)">ENTRAR</button>
+</div>
+<div id="sMain" class="tela hide">
+  <div id="vMat">
+    <div class="top"><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
+    <input class="carga" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
+    <div class="mat">Escolha o material</div>
+    <div class="grid" id="tiles"></div>
+  </div>
+  <div id="vPeso" class="hide">
+    <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
+    <div class="matG"><b id="matNome"></b></div>
+    <div class="qtd" id="qtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div>
+    <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
+    <div class="res" id="res"></div>
+    <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
+  </div>
+  <div id="vOk" class="hide">
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
+    <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
+  </div>
+</div>
+<div id="toast" class="hide"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app = initializeApp({
+  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
+  storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
+});
+const db = getFirestore(app);
+const COL = "teste_pesagens";            // TESTE: area aberta e separada da producao; nao entra no estoque
+const OPERADORES = [];
+
+const MATS = [
+  ["PET cristal", "PET Cristal", "#5EAAEC"], ["PET azul", "PET Azul", "#5EAAEC"],
+  ["PET verde", "PET Verde", "#5EAAEC"], ["PET misto", "PET Misto/Cor", "#5EAAEC"],
+  ["PET óleo", "PET Óleo", "#5EAAEC"], ["PP natural", "PP Natural", "#f5b84a"],
+  ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
+  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"]
+];
+const MIN_KG = 100, VAZIA_KG = 20, TOL = 2, CONF_MS = 2500, DESFAZ_MS = 10000, VIVO_MS = 75000;
+
+const $ = i => document.getElementById(i);
+const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
+const fmt = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const hojeBR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const horaBR = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const vibra = p => { try { navigator.vibrate && navigator.vibrate(p || 60); } catch (e) {} };
+const ls = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
+
+let operador = ls.get("cgNome", ""), material = ls.get("cgMat", ""), carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
+let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
+let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []);
+
+function mostra(v){
+  tela = v;
+  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok");
+  pinta();
+}
+/* ---------- operador ---------- */
+function telaNome(){
+  $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
+  $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
+}
+function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("cgNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra(material ? "peso" : "mat"); }
+$("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
+$("bNome").onclick = () => entrar($("nomeNovo").value);
+$("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
+$("carga").value = carga; $("carga").oninput = e => { carga = e.target.value.trim(); ls.set("cgCarga", carga); };
+
+/* ---------- material (fica ate o operador trocar) ---------- */
+$("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("cgMat", material); qtd = 0; vibra(30); mostra("peso"); };
+$("bVolta").onclick = () => { material = ""; ls.set("cgMat", ""); qtd = 0; mostra("mat"); };
+$("qtd").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; qtd = Number(b.dataset.q); vibra(25); pinta(); };
+
+/* ---------- balança ao vivo ---------- */
+try {
+  onSnapshot(doc(db, "teste_balanca", "atual"), s => {
+    const d = s.data(); if (!d) return;
+    bal = { kg: Number(d.kg), est: d.estavel === true, ms: Number(d.ms) || 0, rec: Date.now() };
+  }, err => { bal = null; erroLeitura = err && err.code ? err.code : "erro"; });
+} catch (e) {}
+try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
+const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
+
+/* ---------- captura ---------- */
+function tick(){
+  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"];
+  if (!vivo()){
+    sin = ["Sem sinal da balança", "er"]; estIni = 0; $("kg").innerHTML = "—<small>kg</small>";
+    const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
+    hint = erroLeitura ? "Celular sem acesso aos dados (" + erroLeitura + ")" : (pi != null && pi < 90 ? "Placa ligada, mas a balança não manda dados" : "Placa desligada ou sem Wi-Fi");
+  } else {
+    sin = ["Balança conectada", "ok"]; const kg = bal.kg;
+    $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
+    if (kg < VAZIA_KG){
+      if (!vazioDesde) vazioDesde = agora;
+      if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("cgTrava", false); }
+      estIni = 0; hint = qtd ? "Balança vazia · pode pesar " + qtd + (qtd > 1 ? " fardos" : " fardo") : "Balança vazia · escolha 1, 2 ou 3 fardos";
+    }
+    else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire os fardos para pesar de novo"; }
+    else if (!bal.est){ vazioDesde = 0; estIni = 0; hint = "Aguarde estabilizar…"; }
+    else if (kg < MIN_KG){ vazioDesde = 0; estIni = 0; hint = "Peso baixo (mínimo " + MIN_KG + " kg)"; }
+    else {
+      vazioDesde = 0;
+      if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
+      pct = Math.min(1, (agora - estIni) / CONF_MS);
+      if (!qtd){ hint = "ESCOLHA 1, 2 OU 3 FARDOS"; }
+      else if (pct < 1){ hint = "Estabilizando…"; }
+      else if (tela === "peso"){ capturar(kg); hint = ""; pct = 1; }
+    }
+  }
+  $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
+  $("qtd").classList.toggle("pisca", !qtd && vivo() && !!bal && bal.kg >= MIN_KG && !trava);
+  const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
+  if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
+  else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
+}
+function capturar(kg){
+  const n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  trava = true; ls.set("cgTrava", true); estIni = 0; vazioDesde = 0; qtd = 0;
+  const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
+    peso_lido_kg: kg, fardos: n, leitura: "carregamento", evento: "", carga: carga, operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+  fila.push({ id: id, d: d }); ls.set("cgFila", fila);
+  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
+  ult = { id: id }; ultT = agora;
+  $("ult").classList.remove("hide"); $("uTxt").textContent = n + (n > 1 ? " fardos · " : " fardo · ") + fmt(d.peso_kg) + " kg";
+  $("okMat").textContent = rotulo(material); $("okQ").textContent = n + (n > 1 ? " fardos" : " fardo"); $("okKg").textContent = fmt(d.peso_kg) + " kg";
+  vibra([80, 40, 80]); mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("peso"); }, 3000); enviarFila();
+}
+const voando = {}, cancelados = {};
+function enviarFila(){
+  for (const it of fila.slice()) {
+    if (voando[it.id]) continue;
+    voando[it.id] = true;
+    setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }))
+      .then(() => {
+        erroEnvio = "";
+        if (cancelados[it.id]) { delete cancelados[it.id]; deleteDoc(doc(db, COL, it.id)).catch(() => {}); }
+        fila = fila.filter(x => x.id !== it.id); ls.set("cgFila", fila);
+        const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("cgHist", hist); pinta();
+      })
+      .catch(e => { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; })
+      .finally(() => { delete voando[it.id]; });
+  }
+}
+async function desfazer(){
+  if (!ult) return; const id = ult.id; $("ult").classList.add("hide"); ult = null; trava = false; ls.set("cgTrava", false);
+  const h = hist.find(x => x.id === id);
+  if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("cgFila", fila); if (h) h.st = "desf"; ls.set("cgHist", hist); toast("Desfeito"); pinta(); return; }
+  try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("cgHist", hist); toast("Desfeito"); }
+  catch (e) { toast("Não consegui desfazer. Avise o responsável."); }
+  pinta();
+}
+$("bDesf").onclick = desfazer;
+$("bDesf2").onclick = () => { desfazer(); mostra("peso"); };
+
+/* ---------- tela ---------- */
+function pinta(){
+  $("matNome").textContent = material ? rotulo(material) : "";
+  document.querySelectorAll("#qtd [data-q]").forEach(b => b.classList.toggle("on", Number(b.dataset.q) === qtd));
+  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && (!carga || h.carga === carga));
+  const dest = hj.filter(h => h.material === material), soma = a => a.reduce((t, h) => t + h.kg, 0), fd = a => a.reduce((t, h) => t + (h.fardos || 1), 0);
+  $("res").innerHTML = "<b>" + (material ? rotulo(material) : "") + ":</b> " + dest.length + " pesada(s) · " + fd(dest) + " fardo(s) · <b>" + fmt(soma(dest)) + " kg</b><br>Carga toda: " + hj.length + " pesada(s) · " + fd(hj) + " fardo(s) · <b>" + fmt(soma(hj)) + " kg</b>" + (carga ? " (" + carga + ")" : "");
+}
+setInterval(tick, 300);
+setInterval(enviarFila, 8000);
+setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
+window.addEventListener("online", enviarFila);
+try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
+if (operador) entrar(operador); else telaNome();
+pinta(); enviarFila();
+</script>
+</body>
+</html>
