@@ -216,22 +216,26 @@ function capturar(kg, manual){
   $("peso").classList.add("cap"); setTimeout(() => $("peso").classList.remove("cap"), 1500);
   vibra([80, 40, 80]); $("okMat").textContent = rotulo(material); $("okKg").textContent = fmt(d.peso_kg) + " kg"; mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("mat"); }, 3000); enviarFila();
 }
-async function enviarFila(){
-  if (enviarFila.rodando) return; enviarFila.rodando = true;
-  try {
-    for (const it of fila.slice()) {
-      try { await Promise.race([setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() })), new Promise((_, rej) => setTimeout(() => rej(new Error("demorou")), 12000))]); }
-      catch (e) { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; break; }
-      erroEnvio = "";
-      fila = fila.filter(x => x.id !== it.id); ls.set("opFila", fila);
-      const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("opHist", hist);
-    }
-  } finally { enviarFila.rodando = false; pinta(); }
+const voando = {}, cancelados = {};
+function enviarFila(){
+  for (const it of fila.slice()) {
+    if (voando[it.id]) continue;            // ja esta sendo enviado: nao manda de novo
+    voando[it.id] = true;
+    setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }))
+      .then(() => {
+        erroEnvio = "";
+        if (cancelados[it.id]) { delete cancelados[it.id]; deleteDoc(doc(db, COL, it.id)).catch(() => {}); }
+        fila = fila.filter(x => x.id !== it.id); ls.set("opFila", fila);
+        const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("opHist", hist); pinta();
+      })
+      .catch(e => { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; })
+      .finally(() => { delete voando[it.id]; });
+  }
 }
 $("bDesf").onclick = async () => {
   if (!ult) return; trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
   const h = hist.find(x => x.id === id);
-  if (fila.some(x => x.id === id)){ fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
+  if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
   try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
   catch (e) { toast("Não consegui desfazer. Avise o responsável."); }
   pinta();
