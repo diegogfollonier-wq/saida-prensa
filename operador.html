@@ -82,7 +82,7 @@ const MATS = [
   ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
   ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"]
 ];
-const MIN_KG = 125, VAZIA_KG = 20, TOL = 2, CONF_MS = 3000, DESFAZ_MS = 10000, VIVO_MS = 45000;
+const MIN_KG = 125, VAZIA_KG = 20, TOL = 2, CONF_MS = 3000, DESFAZ_MS = 10000, VIVO_MS = 75000;
 
 const $ = i => document.getElementById(i);
 const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
@@ -97,7 +97,8 @@ const ls = {
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
 let operador = ls.get("opNome", ""), material = ls.get("opMat", "");
-let bal = null, trava = false, estKg = 0, estIni = 0, ult = null, ultT = 0;
+let vazioDesde = 0;
+let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
 let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
 
 /* ---------- operador ---------- */
@@ -119,19 +120,23 @@ try {
   onSnapshot(doc(db, "teste_balanca", "atual"), s => {
     const d = s.data(); if (!d) return;
     bal = { kg: Number(d.kg), est: d.estavel === true, ms: Number(d.ms) || 0, evento: d.evento || "", rec: Date.now() };
-  }, () => { bal = null; });
+  }, err => { bal = null; erroLeitura = err && err.code ? err.code : "erro"; });
 } catch (e) {}
+let placa = null, erroLeitura = "";
+try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
 const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
 
 /* ---------- captura automática ---------- */
 function tick(){
   const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"];
-  if (!vivo()){ trava = trava; sin = ["Sem sinal da balança", "er"]; hint = "Aguardando a balança…"; estIni = 0; $("kg").innerHTML = "—<small>kg</small>"; }
+  if (!vivo()){ trava = trava; sin = ["Sem sinal da balança", "er"];
+    const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
+    hint = erroLeitura ? "Celular sem acesso aos dados (" + erroLeitura + ")" : (pi != null && pi < 90 ? "Placa ligada, mas a balança não manda dados" : "Placa desligada ou sem Wi-Fi"); estIni = 0; $("kg").innerHTML = "—<small>kg</small>"; }
   else {
     sin = ["Balança conectada", "ok"]; const kg = bal.kg;
     $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
-    if (kg < VAZIA_KG){ trava = false; estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material"; }
-    else if (trava){ estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
+    if (kg < VAZIA_KG){ if (!vazioDesde) vazioDesde = agora; if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("opTrava", false); } estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material"; }
+    else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
     else if (!bal.est){ estIni = 0; hint = "Aguarde estabilizar…"; }
     else if (kg < MIN_KG){ estIni = 0; hint = "Peso baixo (mínimo " + MIN_KG + " kg)"; }
     else {
@@ -148,7 +153,7 @@ function tick(){
   else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
 }
 function capturar(kg){
-  trava = true; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  trava = true; ls.set("opTrava", true); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
     peso_lido_kg: kg, leitura: "balanca", evento: bal && bal.evento || "", operador: operador, origem: "app operador", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("opFila", fila);
