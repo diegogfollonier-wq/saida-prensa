@@ -2405,7 +2405,7 @@ function docCards(n){
   const a = n.arq || {}, id = esc(n.id);
   const card = (t, rot) => { const c = a[t] || 0;
     return `<div><span>${rot}</span><b>${c > 0 ? "✔ " + c + (t === "foto" ? " foto(s)" : " arquivo(s)") : "não carregado"}</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${c > 0 ? `<button class="btn xs" data-arq="${id}" data-tipo="${t}">Ver</button>` : ""}<button class="btn xs ${c > 0 ? "" : "pri"}" ${t === "foto" ? `data-fotos="${id}"` : `data-pend="${t}" data-id="${id}"`}>${c > 0 ? "＋ Outro" : "Carregar"}</button></div></div>`; };
-  return card("nf", "Nota fiscal") + card("mtr", "MTR") + card("ticket", "Ticket da Veolia") + card("foto", "Fotos da carga");
+  return card("pedido", "Pedido de NF") + card("nf", "Nota fiscal") + card("mtr", "MTR") + card("ticket", "Ticket da Veolia") + card("foto", "Fotos da carga");
 }
 function fichaNota(n){
   const d = dwellMin(n), lt = leadMin(n), cm = cargaMin(n), sf = porFardoSeg(n);
@@ -2803,13 +2803,13 @@ async function subirMTRs(arqs){
 
 /* ---------- Arquivos da carga: ticket da Veolia, NF, MTR (com leitura dos dados) e fotos da carga ---------- */
 const COL_ARQ = "expedicao_arquivos";
-const ARQ_TIT = { ticket: "Ticket da Veolia", nf: "Nota fiscal", mtr: "MTR", foto: "Foto da carga" };
+const ARQ_TIT = { ticket: "Ticket da Veolia", nf: "Nota fiscal", mtr: "MTR", foto: "Foto da carga", pedido: "Pedido de NF" };
 const arqCell = n => {
-  const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0), id = esc(n.id);
+  const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0), id = esc(n.id);
   const chip = (k, r) => { const c = a[k] || 0; return `<span class="ach ${c > 0 ? "ok" : ""}" ${c > 0 ? `data-arq="${id}" data-tipo="${k}"` : (k === "foto" ? `data-fotos="${id}"` : `data-pend="${k}" data-id="${id}"`)} title="${ARQ_TIT[k]}: ${c > 0 ? c + " arquivo(s). Clique para ver" : "não carregado. Clique para carregar"}">${r}${k === "foto" && c > 0 ? " " + c : ""}</span>`; };
-  return `<button class="arqmain ${t ? "tem" : ""}" data-arq="${id}" title="Abrir os arquivos desta carga (ticket, NF, MTR e fotos)">📎 Arquivos${t ? " · " + t : ""}</button><div class="arqchips">${chip("nf", "NF")}${chip("mtr", "MTR")}${chip("ticket", "Ticket")}${chip("foto", "Fotos")}</div>`;
+  return `<button class="arqmain ${t ? "tem" : ""}" data-arq="${id}" title="Abrir os arquivos desta carga (ticket, NF, MTR e fotos)">📎 Arquivos${t ? " · " + t : ""}</button><div class="arqchips">${chip("pedido", "Pedido")}${chip("nf", "NF")}${chip("mtr", "MTR")}${chip("ticket", "Ticket")}${chip("foto", "Fotos")}</div>`;
 };
-const arqBtn = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0); return `<button class="arqbtn" data-arq="${esc(n.id)}" title="Arquivos desta carga (ticket, NF, MTR e fotos)">📎${t ? " " + t : ""}</button>`; };
+const arqBtn = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0); return `<button class="arqbtn" data-arq="${esc(n.id)}" title="Arquivos desta carga (ticket, NF, MTR e fotos)">📎${t ? " " + t : ""}</button>`; };
 const escolherArquivos = (accept, multi) => new Promise(ok => { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = !!multi; i.onchange = () => ok(Array.from(i.files || [])); i.oncancel = () => ok([]); i.click(); });
 async function imgComprimir(fonte, max){
   max = max || 1600;
@@ -2858,6 +2858,17 @@ function lerNFtexto(t){
   const placa = (T.match(/PLACA[^A-Z0-9]{0,15}([A-Z]{3}-?\d[A-Z0-9]\d{2})/i) || [])[1] || "";
   const mtr = (T.match(/MTR[^\d]{0,25}(\d{10})\b/i) || [])[1] || "";
   return { mtr, nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
+}
+function lerPedidoTexto(t){
+  const T = String(t).replace(/\s+/g, " ");
+  const num = (T.match(/Pedido de vendas\s*N[º°o]\.?\s*(\d{1,9})/i) || [])[1] || "";
+  const tot = (T.match(/Total do Documento\s*:?\s*R\$\s*([\d.]+,\d{2})/i) || [])[1];
+  const kg = (T.match(/\bKG\s+([\d.]+(?:,\d+)?)\s+R\$/i) || [])[1] || (T.match(/\bTotal\s+([\d.]+(?:,\d+)?)\s+R\$/i) || [])[1];
+  const preco = (T.match(/\bKG\s+[\d.]+(?:,\d+)?\s+R\$\s*([\d.]+,\d{2})/i) || [])[1];
+  const imp = T.match(/Data de Impress[ãa]o:\s*(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2})/i) || [];
+  const cli = (T.match(/Cliente\s+(.+?)\s+CNPJ\/CPF/i) || [])[1] || "";
+  const mat = (T.match(/\b[A-Z]{2,}-[A-Z0-9]{1,}\s+([^R$]{3,60}?)\s+KG\s+[\d.]/) || [])[1] || "";
+  return { num, valor: tot ? lerBR(tot) : null, peso: kg ? lerBR(kg) : null, preco: preco ? lerBR(preco) : null, data: dataIsoDe(imp[1] || ""), hora: imp[2] || "", cliente: cli.trim(), material: mat.trim() };
 }
 function horasTicket(t){
   const T = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
@@ -3164,7 +3175,21 @@ async function anexarDoc(n, tipo){
   const avL = L.avisoLeit ? `<div class="txt warn">${esc(L.avisoLeit)} Preencha à mão.</div>` : "";
   const bruto = L.texto.trim() ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:160px;overflow:auto">${esc(L.texto.slice(0, 2500))}</pre></details>` : "";
   let r, upd = null;
-  if (tipo === "nf"){
+  if (tipo === "pedido"){
+    const f = lerPedidoTexto(L.texto), difP = f.peso && n.peso > 0 ? f.peso - n.peso : null;
+    r = await abrirModal({ titulo: "Pedido de NF · conferir antes de gravar", ok: "Gravar pedido", html: nota + prev + avL
+      + (f.cliente ? `<div class="txt">Cliente no pedido: <b>${esc(f.cliente)}</b>${f.material ? " · " + esc(f.material) : ""}</div>` : "")
+      + grid(campo("Nº do pedido", inp("pnum", f.num, 'inputmode="numeric"')) + campo("Peso (kg)", inp("peso", f.peso ? f.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : "", 'inputmode="decimal"')))
+      + grid(campo("Valor total (R$)", inp("valor", f.valor != null ? f.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "", 'inputmode="decimal"')) + campo("Hora do pedido (impressão no PDF)", inp("hora", f.hora || n.ped || "", 'type="time"')))
+      + (f.preco ? `<div class="txt">Preço no pedido: <b>R$ ${f.preco.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}/kg</b></div>` : "")
+      + (difP != null && Math.abs(difP) > 1 ? `<div class="txt warn">⚠ O peso do pedido (${fmtNum(f.peso)} kg) é diferente do peso desta carga (${fmtNum(n.peso)} kg): ${difP > 0 ? "+" : ""}${fmtNum(difP)} kg.</div>` : (difP != null ? `<div class="txt">Peso confere com o da carga (${fmtNum(n.peso)} kg).</div>` : ""))
+      + (f.cliente && n.cliente && !pvNorm(f.cliente).includes(pvNorm(n.cliente).split(" ")[0]) ? `<div class="txt warn">O cliente do pedido parece diferente do desta carga.</div>` : "") + bruto,
+      validar: d => !String(d.pnum).replace(/\D/g, "") ? "Informe o número do pedido." : (String(d.valor).trim() && isNaN(lerBR(d.valor))) ? "Valor inválido." : "" });
+    if (!r) return;
+    upd = { pedido_num: String(r.pnum).replace(/\D/g, "") };
+    if (String(r.valor).trim()){ upd.pedido_valor = Math.round(lerBR(r.valor) * 100) / 100; if (!n.valor) upd.valor = upd.pedido_valor; }
+    if (r.hora) upd.pedido_nf = r.hora;
+  } else if (tipo === "nf"){
     const f = lerNFtexto(L.texto);
     r = await abrirModal({ titulo: "Nota fiscal · conferir antes de gravar", ok: "Gravar NF", html: nota + prev + avL
       + grid(campo("Número da NF", inp("nf", f.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", f.peso ? f.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : (n.peso ? n.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : ""), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", f.valor != null ? String(f.valor).replace(".", ",") : (n.valor == null ? "" : String(n.valor).replace(".", ",")), 'inputmode="decimal"')) + campo("Data lida (só conferência)", inp("dt", f.data ? fmtIso(f.data) : "", "readonly")))
@@ -3262,7 +3287,7 @@ async function abrirArquivos(n, tipoPref){
   const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
   const lista = []; snap.forEach(d => lista.push({ id: d.id, ...d.data() })); lista.sort((a, b) => ((a.em && a.em.seconds) || 0) - ((b.em && b.em.seconds) || 0));
   const bt = (t, rot) => `<button class="btn sm" type="button" data-ga="add:${t}" ${ehAdmin ? "" : "disabled"}>${rot}</button>`;
-  const ordemT = ["nf", "mtr", "ticket", "foto"];
+  const ordemT = ["pedido", "nf", "mtr", "ticket", "foto"];
   const secoes = ordemT.map(t => { const ls = lista.filter(a => a.tipo === t); if (!ls.length) return "";
     return `<div class="arq-sec">${esc(ARQ_TIT[t])} · ${ls.length}</div><div class="arqgal">${ls.map(a => `<figure data-ga="ver:${esc(a.id)}" data-aid="${esc(a.id)}"><img src="${a.img || ""}" alt=""><figcaption>${esc((a.nome || "").slice(0, 22))}</figcaption></figure>`).join("")}</div>`; }).join("");
   const html = `<div class="txt"><b>${esc(n.cliente)}</b> · ${esc(fmtPlaca(n.placa))} · ${fmtIso(n.data)}${n.nf ? " · NF " + esc(n.nf) : ""}</div>
