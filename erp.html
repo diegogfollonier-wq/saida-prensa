@@ -625,6 +625,7 @@ td.err{color:var(--err);font-weight:700}
     <!-- ===== CARREGAMENTOS ===== -->
     <section class="view" id="v-carregamentos">
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
+      <div id="carApps" class="panel" style="margin:0 0 12px;max-width:640px"></div>
       <div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
@@ -4032,8 +4033,8 @@ function renderLiveBal(){
 }
 /* celulares conectados (apps operador / carregamento): cada um avisa a cada 15 s o que esta fazendo */
 let appsPres = {};
-function appsHtml(){
-  const agora = Date.now(), L = Object.values(appsPres).filter(a => a.ms && agora - a.ms < 600000).sort((x, y) => y.ms - x.ms);
+function appsHtml(so){
+  const agora = Date.now(), L = Object.values(appsPres).filter(a => (!so || a.app === so) && a.ms && agora - a.ms < 600000).sort((x, y) => y.ms - x.ms);
   const hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   const linha = a => {
     const idade = (agora - a.ms) / 1000, on = idade < 45 && a.tela !== "fechado";
@@ -4047,9 +4048,10 @@ function appsHtml(){
     const av = (a.fila ? ` · <span class="warn">${a.fila} aguardando envio</span>` : "") + (a.net === false ? ` · <span class="warn">sem internet</span>` : "");
     return `<div style="padding:6px 0;border-top:1px solid var(--line,#e3e3e3)"><b>${nome}</b> · ${esc(a.operador || "sem nome")} <span class="${cor}">· ${st}</span>${det ? `<div>${det}</div>` : ""}<div class="muted" style="font-size:12px">${ult}${av}</div></div>`;
   };
-  return `<div class="bl-l" style="margin-top:10px"><b>Celulares conectados (${L.filter(a => (agora - a.ms) < 45000 && a.tela !== "fechado").length})</b>${L.length ? L.map(linha).join("") : '<div class="muted">Nenhum celular com o app aberto agora.</div>'}</div>`;
+  return `<div class="bl-l" style="margin-top:10px"><b>${so === "carregamento" ? "App de carregamento" : "Celulares conectados"} (${L.filter(a => (agora - a.ms) < 45000 && a.tela !== "fechado").length})</b>${L.length ? L.map(linha).join("") : '<div class="muted">Nenhum celular com o app aberto agora.</div>'}</div>`;
 }
-setInterval(renderLiveBal, 2000);
+function renderCarApps(){ const b = $("carApps"); if (b) b.innerHTML = appsHtml("carregamento"); }
+setInterval(() => { renderLiveBal(); renderCarApps(); }, 2000);
 function montarViewBalanca(){
   const sec = $("v-balanca");
   sec.innerHTML = `<div id="balHeadStash"><div id="balHead" class="bal-head"><div class="seg" id="balTabs"><button data-baltab="prod">Produção do dia</button><button data-baltab="todos" class="on">Todos os pesos</button></div><span class="muted bal-desc">Todo peso estável na balança (dia e hora) e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; ainda não altera o estoque.</span></div></div>
@@ -4135,6 +4137,7 @@ function carBalMontar(){
       <button class="btn sm" data-cb="nf">Pedidos NF + MTR (WhatsApp)</button>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
     <div id="carBalEst" class="muted" style="margin:8px 0"></div>
+    <div id="carBalApp"></div>
     <div id="carBalTot"></div>
     <div id="carBalSub"></div>
     <div class="table-wrap"><table><thead><tr><th style="width:44px"></th><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação / material</th><th>Corte</th></tr></thead><tbody id="carBalLista"></tbody></table></div>`;
@@ -4150,7 +4153,10 @@ function carBalMontar(){
 const fmtLocalDt = ms => new Date(ms).toLocaleString("sv-SE", { timeZone: TZ }).replace(" ", "T").slice(0, 16);
 function carResumo(){
   const pers = carPeriodos().filter(p => p.nome), grupos = {};
-  Object.values(balCarga).forEach(c => {
+  const comApp = new Set(pesDocsT.filter(p => p.leitura === "carregamento" && p.carga).map(p => normCarga(p.carga)));
+  const todos = Object.values(balCarga).filter(c => !comApp.has(normCarga(c.carga))).map(c => ({ carga: c.carga, ms: c.ms, kg: c.kg, material: c.material }))
+    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.carga && p.ms).map(p => ({ carga: p.carga, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
+  todos.forEach(c => {
     if (!c.carga || !c.ms) return;
     const n = normCarga(c.carga), p = pers.find(x => normCarga(x.nome) === n && c.ms >= x.de && c.ms <= x.ate);
     const key = p ? n + "|" + p.de : n + "|d" + diaKey(new Date(c.ms));
@@ -4340,6 +4346,15 @@ function renderCarBal(soTotal){
         <div class="muted">${fmtNum(mine.length)} peso(s) marcado(s)${ms.length ? " · de " + hh(ms[0]) + " até " + hh(ms[ms.length - 1]) : ""}</div>
         <div class="muted" style="margin-top:4px">No intervalo escolhido, ainda sem marcar: ${fmtNum(noInt.length)} peso(s), ${fmtNum(Math.round(kgLivre))} kg (não entram no total)</div></div>`
     : `<div class="panel" style="margin:12px 0"><div class="vazio-box">Digite o nome da carga (placa ou cliente) para marcar os pesos e ver o total carregado.</div></div>`;
+  const appL = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && p.ms <= carSel.ate)).sort((a, b) => a.ms - b.ms);
+  if ($("carBalApp")){
+    const gm = {}; appL.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { n: 0, f: 0, kg: 0 }); gm[m].n++; gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
+    const tk = appL.reduce((t, p) => t + p.peso, 0), tf = appL.reduce((t, p) => t + (p.fardos || 1), 0);
+    $("carBalApp").innerHTML = appL.length ? `<div class="panel" style="margin:12px 0"><b>Fardos pesados no app de carregamento · ${esc(carNome.trim())}</b> <span class="muted">(estes pesos é que valem para o total e para o WhatsApp)</span>
+      <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th></tr></thead><tbody>`
+      + appL.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td></tr>`).join("")
+      + `</tbody></table></div><div class="muted" style="margin-top:6px">` + Object.keys(gm).map(m => `${esc(m)}: ${gm[m].f} fardo(s), ${fmtNum(Math.round(gm[m].kg))} kg`).join(" · ") + `<br><b>Total: ${fmtNum(tf)} fardo(s), ${fmtNum(Math.round(tk))} kg</b></div></div>` : "";
+  }
   const grp = {}; mine.forEach(c => { const m = c.material || ""; (grp[m] ||= { n: 0, kg: 0 }); grp[m].n++; grp[m].kg += Number(c.kg) || 0; });
   const ordem = Object.keys(grp).filter(m => m).sort((a, b) => grp[b].kg - grp[a].kg);
   $("carBalSub").innerHTML = (n && mine.length) ? `<div class="table-wrap" style="margin-bottom:12px"><table><thead><tr><th>Subtotal por material</th><th class="num">Pesos</th><th class="num">kg</th><th></th></tr></thead><tbody>` +
@@ -5178,15 +5193,15 @@ function iniciarListeners(){
   }, err => console.warn("Erro pedidos:", err))); }
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsT = []; pesErro = "";
-    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "" }); });
-    pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste();
+    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "", operador: d.operador || "" }); });
+    pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste(); try { if (carTab === "res") renderCarRes(); if (carTab === "bal") renderCarBal(); } catch (e) {}
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsO = [];
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
     pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste(); carAuto();
   }, err => console.warn("Erro " + COL_PESOP + ":", err)));
-  unsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsPres = {}; snap.forEach(dc => { appsPres[dc.id] = dc.data(); }); renderLiveBal(); }, () => {}));
+  unsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsPres = {}; snap.forEach(dc => { appsPres[dc.id] = dc.data(); }); renderLiveBal(); renderCarApps(); }, () => {}));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "placa"), snap => { livePlaca = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
