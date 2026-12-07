@@ -258,6 +258,34 @@ window.addEventListener("online", enviarFila);
 try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
 if (operador) entrar(operador); else telaNome();
 pinta(); enviarFila();
+
+/* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */
+(function(){
+  const APP = "operador"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
+  let ultSig = "", ultW = 0, vooP = false, vooT = 0;
+  function estado(fechado){
+    const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf")) || null;
+    return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
+      qtd: (typeof qtd !== "undefined" ? qtd : 0) || 0, carga: (typeof carga !== "undefined" ? carga : "") || "",
+      sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
+      fila: (typeof fila !== "undefined" ? fila.length : 0), net: (typeof semNet !== "undefined" ? !semNet : navigator.onLine !== false),
+      ult_kg: h ? h.kg : 0, ult_mat: h ? rotulo(h.material) : "", ult_ms: h ? h.ms : 0, ult_fardos: h && h.fardos ? h.fardos : 0, ms: Date.now() };
+  }
+  function envia(fechado){
+    const e = estado(fechado), agora = Date.now();
+    if (vooP && agora - vooT < 20000) return;
+    vooP = true; vooT = agora;
+    Promise.resolve(setDoc(doc(db, "teste_balanca", "app_" + pid), e)).catch(() => {}).finally(() => { vooP = false; });
+    ultW = agora;
+  }
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    const e = estado(false), sig = [e.operador, e.tela, e.material, e.qtd, e.carga, e.sinal, e.trava, e.fila, e.net, e.ult_ms, e.est, Math.round((e.kg || 0) / 5)].join("|"), agora = Date.now();
+    if ((sig !== ultSig && agora - ultW > 3000) || agora - ultW > 15000){ ultSig = sig; envia(false); }
+  }, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") envia(true); });
+  window.addEventListener("pagehide", () => envia(true));
+})();
 </script>
 </body>
 </html>

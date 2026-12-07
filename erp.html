@@ -4028,7 +4028,26 @@ function renderLiveBal(){
     <div class="muted" style="margin-top:4px;font-size:12.5px">${L && L.ms ? "Última leitura às " + new Date(L.ms).toLocaleTimeString("pt-BR", { timeZone: TZ }) : "Nenhuma leitura recebida"}</div>
         <div class="bl-2"><div><span>Na balança agora (degrau confirmado)</span><b>${nivelTxt}</b></div><div><span>Já saiu desde que foi ocupada</span><b>${saiuTxt}</b></div></div>
     <div class="bl-l"><b>Últimos registros no ERP</b>${ult.length ? ult.map(e => `<div><span>${esc(e.data ? e.data.split("-").reverse().slice(0, 2).join("/") : "")} ${esc(e.hora)}</span><b>${fmtNum(e.kg)} kg</b></div>`).join("") : '<div class="muted">Nenhum registro ainda.</div>'}</div>
-    <div class="muted" style="margin-top:8px;font-size:12px">Peso lido pela placa ESP32 ligada ao conversor da balança (não depende de computador).</div>`;
+    <div class="muted" style="margin-top:8px;font-size:12px">Peso lido pela placa ESP32 ligada ao conversor da balança (não depende de computador).</div>${appsHtml()}`;
+}
+/* celulares conectados (apps operador / carregamento): cada um avisa a cada 15 s o que esta fazendo */
+let appsPres = {};
+function appsHtml(){
+  const agora = Date.now(), L = Object.values(appsPres).filter(a => a.ms && agora - a.ms < 600000).sort((x, y) => y.ms - x.ms);
+  const hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  const linha = a => {
+    const idade = (agora - a.ms) / 1000, on = idade < 45 && a.tela !== "fechado";
+    const cor = on ? "ok" : "muted", nome = a.app === "carregamento" ? "Carregamento" : "Operador";
+    let st = a.tela === "fechado" ? "app fechado" : idade >= 45 ? "sem sinal há " + (idade < 120 ? Math.round(idade) + " s" : Math.round(idade / 60) + " min") : a.tela === "peso" ? "pesando" : a.tela === "ok" ? "gravou agora" : "escolhendo material";
+    let det = "";
+    if (on && a.tela === "peso"){ det = esc(a.material) + (a.app === "carregamento" ? (a.qtd ? " · " + a.qtd + (a.qtd > 1 ? " fardos" : " fardo") : " · escolher 1, 2 ou 3 fardos") : "") + (a.kg != null ? " · " + fmtNum(a.kg) + " kg" + (a.est ? " estável" : "") : " · sem sinal da balança"); }
+    else if (on && a.material){ det = esc(a.material); }
+    if (a.carga) det += (det ? " · " : "") + "carga " + esc(a.carga);
+    const ult = a.ult_ms ? "último: " + esc(a.ult_mat) + " " + fmtNum(a.ult_kg) + " kg" + (a.ult_fardos ? " (" + a.ult_fardos + "f)" : "") + " às " + hm(a.ult_ms) : "nada gravado ainda";
+    const av = (a.fila ? ` · <span class="warn">${a.fila} aguardando envio</span>` : "") + (a.net === false ? ` · <span class="warn">sem internet</span>` : "");
+    return `<div style="padding:6px 0;border-top:1px solid var(--line,#e3e3e3)"><b>${nome}</b> · ${esc(a.operador || "sem nome")} <span class="${cor}">· ${st}</span>${det ? `<div>${det}</div>` : ""}<div class="muted" style="font-size:12px">${ult}${av}</div></div>`;
+  };
+  return `<div class="bl-l" style="margin-top:10px"><b>Celulares conectados (${L.filter(a => (agora - a.ms) < 45000 && a.tela !== "fechado").length})</b>${L.length ? L.map(linha).join("") : '<div class="muted">Nenhum celular com o app aberto agora.</div>'}</div>`;
 }
 setInterval(renderLiveBal, 2000);
 function montarViewBalanca(){
@@ -5167,6 +5186,7 @@ function iniciarListeners(){
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
     pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste(); carAuto();
   }, err => console.warn("Erro " + COL_PESOP + ":", err)));
+  unsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsPres = {}; snap.forEach(dc => { appsPres[dc.id] = dc.data(); }); renderLiveBal(); }, () => {}));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "placa"), snap => { livePlaca = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
