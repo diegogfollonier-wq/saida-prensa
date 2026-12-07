@@ -4094,9 +4094,10 @@ function renderCarTopo(){
   const bl = $("carTopoLista"), bt = $("carTopoTot"); if (!bl || !bt) return;
   const todos = pesDocsT.filter(p => p.leitura === "carregamento").sort((a, b) => b.ms - a.ms);
   if (!todos.length){ const h = `<div class="panel"><div class="vazio-box">Nenhum fardo pesado no app de carregamento ainda.</div></div>`; if (carTopoSig !== "v"){ carTopoSig = "v"; bl.innerHTML = h; bt.innerHTML = ""; } return; }
-  const nome = todos[0].carga || SEM_CARGA, n = normCarga(nome), dia = diaKey(new Date(todos[0].ms));
-  const L = carPesosApp(n).filter(p => diaKey(new Date(p.ms)) === dia).sort((a, b) => b.ms - a.ms);
-  const sig = L.map(p => p.id).join(",") + "|" + nome; if (sig === carTopoSig) return; carTopoSig = sig;
+  const nome = todos[0].carga || SEM_CARGA, n = normCarga(nome), dia = diaKey(new Date(todos[0].ms)), seg = carSegApp(n, todos[0].ms), fim = carFims(n)[seg] || null;
+  carTopoSel = { nome, seg };
+  const L = carRecsApp(n, seg, dia);
+  const sig = L.map(p => p.id).join(",") + "|" + nome + "|" + (fim ? fim.fechada_ms : "") + "|" + ehAdmin; if (sig === carTopoSig) return; carTopoSig = sig;
   const tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0), hh = m => new Date(m).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   const gm = {}; L.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { f: 0, kg: 0 }); gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
   const st = bl.firstElementChild ? bl.firstElementChild.querySelector(".car-rol") : null, y = st ? st.scrollTop : 0;
@@ -4107,7 +4108,12 @@ function renderCarTopo(){
   bt.innerHTML = `<div class="panel" style="text-align:center;padding:18px 12px;margin:0"><div class="muted" style="font-size:14px">TOTAL CARREGADO · ${esc(nome)}</div>
     <div style="font-size:72px;font-weight:800;line-height:1.05;margin:6px 0">${fmtNum(Math.round(tk))} <span style="font-size:28px;font-weight:600">kg</span></div>
     <div class="muted">${fmtNum(tf)} fardo(s) em ${fmtNum(L.length)} pesada(s) · de ${hh(L[L.length - 1].ms)} até ${hh(L[0].ms)}</div>
-    <div class="muted" style="margin-top:8px;text-align:left">${Object.keys(gm).map(m => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,#2a3f4f);padding:4px 0"><span>${esc(m)}</span><b>${gm[m].f} fardo(s) · ${fmtNum(Math.round(gm[m].kg))} kg</b></div>`).join("")}</div></div>`;
+    <div class="muted" style="margin-top:8px;text-align:left">${Object.keys(gm).map(m => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,#2a3f4f);padding:4px 0"><span>${esc(m)}</span><b>${gm[m].f} fardo(s) · ${fmtNum(Math.round(gm[m].kg))} kg</b></div>`).join("")}</div></div>`
+    + `<div class="panel" style="margin:12px 0 0;text-align:center">` + (fim
+      ? `<span class="badge b-ok">Carregamento encerrado</span><div class="muted" style="margin:8px 0">${esc(fim.cliente || "")} · placa ${esc(fim.placa || "")}${fim.motorista ? " · " + esc(fim.motorista) : ""}</div>
+         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button></div>
+         ${ehAdmin ? `<div style="margin-top:8px"><button class="btn sm" data-topfim="1">Reabrir</button></div>` : ""}`
+      : (ehAdmin ? `<button class="btn danger" data-encerrar="1" style="width:100%;padding:14px;font-size:16px">Encerrar Carregamento</button><div class="muted" style="margin-top:6px;font-size:12px">Pede cliente, placa e senha. Depois libera os pedidos de NF e MTR.</div>` : `<span class="muted">Carregamento em andamento</span>`)) + `</div>`;
 }
 setInterval(() => { renderLiveBal(); renderCarApps(); }, 2000);
 function montarViewBalanca(){
@@ -4202,7 +4208,7 @@ function carBalMontar(){
   $("carBalDe").addEventListener("change", e => { carDe = e.target.value; renderCarBal(); });
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
-  box.addEventListener("click", e => { const af = e.target.closest("button[data-appfim]"); if (af){ run(() => carAppFinalizar(af.dataset.appfim, af.dataset.dia)); return; } const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
+  box.addEventListener("click", e => { const af = e.target.closest("button[data-appfim]"); if (af){ run(() => carAppFinalizar(af.dataset.appfim, carNome.trim(), Number(af.dataset.seg))); return; } const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
     const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; } if (b.dataset.cb === "nf"){ run(() => carBalPedido()); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
@@ -4213,17 +4219,16 @@ function carResumo(){
   const comApp = new Set(pesDocsT.filter(p => p.leitura === "carregamento" && p.carga).map(p => normCarga(p.carga)));
   const SC = typeof SEM_CARGA !== "undefined" ? SEM_CARGA : "Sem carga (app)";
   const todos = Object.values(balCarga).filter(c => !comApp.has(normCarga(c.carga))).map(c => ({ carga: c.carga, ms: c.ms, kg: c.kg, material: c.material }))
-    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.ms).map(p => ({ fardos: p.fardos || 1, carga: p.carga || SC, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
+    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.ms).map(p => ({ app: true, fardos: p.fardos || 1, carga: p.carga || SC, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
   todos.forEach(c => {
     if (!c.carga || !c.ms) return;
     const n = normCarga(c.carga), p = pers.find(x => normCarga(x.nome) === n && c.ms >= x.de && c.ms <= x.ate);
-    const key = p ? n + "|" + p.de : n + "|d" + diaKey(new Date(c.ms));
-    const g = (grupos[key] ||= { key, nome: c.carga, de: p ? p.de : 0, ate: p ? p.ate : 0, aberta: !!p && p.ate === Infinity && carAberta() === n, n: 0, kg: 0, ini: Infinity, fim: 0, mats: {} });
+    const seg = c.app ? carSegApp(n, c.ms) : null, key = c.app ? n + "|a" + diaKey(new Date(c.ms)) + "|" + seg : (p ? n + "|" + p.de : n + "|d" + diaKey(new Date(c.ms)));
+    const g = (grupos[key] ||= { key, seg, nome: c.carga, de: p && !c.app ? p.de : 0, ate: p && !c.app ? p.ate : 0, aberta: !c.app && !!p && p.ate === Infinity && carAberta() === n, n: 0, kg: 0, ini: Infinity, fim: 0, mats: {} });
     g.n++; g.f = (g.f || 0) + (c.fardos || 1); g.kg += Number(c.kg) || 0; g.ini = Math.min(g.ini, c.ms); g.fim = Math.max(g.fim, c.ms);
     const m = c.material || ""; if (m) g.mats[m] = (g.mats[m] || 0) + (Number(c.kg) || 0);
   });
-  Object.values(grupos).forEach(g => { const nn = normCarga(g.nome), dk = diaKey(new Date(g.ini));
-    if (pesDocsT.some(p => p.leitura === "carregamento" && normCarga(p.carga || SEM_CARGA) === nn && diaKey(new Date(p.ms)) === dk)){ g.app = true; g.fimApp = carHist.some(h => h.app && h.finalizada && normCarga(h.nome) === nn && h.dia === dk); } });
+  Object.values(grupos).forEach(g => { if (g.seg != null){ g.app = true; g.fimApp = !!carFims(normCarga(g.nome))[g.seg]; } });
   return Object.values(grupos).sort((a, b) => b.ini - a.ini);
 }
 function renderCarRes(){
@@ -4240,7 +4245,7 @@ function renderCarRes(){
 function carAbrirRes(key){
   const g = carResMap[key]; if (!g) return;
   carBalMontar();
-  carNome = g.nome; carSel = { de: g.de || g.ini, ate: (g.ate && isFinite(g.ate)) ? g.ate : g.fim + 1000 };
+  carNome = g.nome; carSel = { de: g.de || g.ini, ate: (g.ate && isFinite(g.ate)) ? g.ate : g.fim + 1000, seg: g.seg != null ? g.seg : null, dia: g.seg != null ? diaKey(new Date(g.ini)) : null };
   carDe = fmtLocalDt(g.ini); carAte = fmtLocalDt(g.fim);
   const a = $("carBalNome"), b = $("carBalDe"), c = $("carBalAte"); if (a) a.value = carNome; if (b) b.value = carDe; if (c) c.value = carAte;
   carAutoOk = true; carTab = "bal"; renderCarregamentos();
@@ -4261,9 +4266,67 @@ function carDadosCaminhao(nome){
 }
 const SEM_CARGA = "Sem carga (app)";
 const carPesosApp = n => pesDocsT.filter(p => p.leitura === "carregamento" && n && normCarga(p.carga || SEM_CARGA) === n);
+/* um carregamento do app = pesos de uma carga entre dois "Encerrar Carregamento"; depois de encerrar, o proximo fardo comeca outro carregamento */
+const carFims = n => carHist.filter(h => h.app && h.finalizada && normCarga(h.nome) === n).sort((a, b) => (a.fechada_ms || 0) - (b.fechada_ms || 0));
+const carSegApp = (n, ms) => carFims(n).filter(h => (h.fechada_ms || 0) < ms).length;
+function carRecsApp(n, seg, dia){
+  const all = carPesosApp(n); if (!all.length) return [];
+  if (seg == null) seg = carSegApp(n, Math.max(...all.map(p => p.ms)));
+  return all.filter(p => carSegApp(n, p.ms) === seg && (!dia || diaKey(new Date(p.ms)) === dia)).sort((a, b) => b.ms - a.ms);
+}
+const carDadosSeg = (n, seg) => { const h = carFims(n)[seg]; return h && (h.cliente || h.placa || h.motorista) ? h : null; };
+function carMontarPedidos(L, r){
+  const por = {}, fard = {}; L.forEach(p => { const m = p.rot || p.material || ""; por[m] = (por[m] || 0) + p.peso; fard[m] = (fard[m] || 0) + (p.fardos || 1); });
+  const total = Object.values(por).reduce((t, v) => t + v, 0), semMat = por[""] || 0;
+  const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
+  const dia = L.length ? diaKey(new Date(L[0].ms)) : diaKey(new Date()), data = "Data: " + fmtDiaKey(dia) + "\n";
+  const linhas = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)"));
+  if (semMat) linhas.push("• Material a definir: " + fmtNum(Math.round(semMat)) + " kg");
+  const totTxt = fmtNum(Math.round(total)) + " kg";
+  return { nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
+    mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + totTxt + "*" };
+}
+async function carEnviarPedido(tipo, nome, seg){
+  const n = normCarga(nome), L = carRecsApp(n, seg), h = carDadosSeg(n, seg);
+  if (!L.length || !h){ aviso("Encerre o carregamento primeiro.", true); return; }
+  const t = carMontarPedidos(L, h), txt = tipo === "mtr" ? t.mtr : t.nf;
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+  try { await navigator.clipboard.writeText(txt); } catch (e) {}
+  aviso((tipo === "mtr" ? "Pedido de MTR" : "Pedido de NF") + " aberto no WhatsApp (e copiado)");
+}
+async function carEncerrar(nome){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const n = normCarga(nome), L = carRecsApp(n); if (!L.length){ aviso("Nenhum fardo para encerrar.", true); return; }
+  const seg = carSegApp(n, L[0].ms); if (carFims(n)[seg]){ aviso("Este carregamento já está encerrado.", true); return; }
+  const ant = carDadosCaminhao(nome), cl = listaClientesNC(), tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0);
+  const r = await abrirModal({ titulo: "Encerrar carregamento", ok: "Encerrar", perigo: true,
+    html: `<div class="txt"><b>${esc(nome)}</b> · ${fmtNum(tf)} fardo(s) · <b>${fmtNum(Math.round(tk))} kg</b> em ${fmtNum(L.length)} pesada(s).<br>Informe o cliente e a placa e confirme com a senha. Depois você envia os pedidos de NF e MTR.</div>
+      <label>Cliente</label><select class="input" data-mf="cliente"><option value="">Selecione o cliente…</option>${cl.map(c => `<option value="${esc(c)}"${ant.cliente === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <label>Placa</label><input class="input" type="text" data-mf="placa" list="dlPlacaEnc" value="${esc(ant.placa || "")}" placeholder="Ex.: ABC1D23"><datalist id="dlPlacaEnc"></datalist>
+      <label>Motorista (opcional)</label><input class="input" type="text" data-mf="motorista" value="">`,
+    aoAbrir: () => { const sel = document.querySelector("#mCorpo select[data-mf=cliente]"), dl = $("dlPlacaEnc"); if (!sel || !dl) return; const f = () => { try { dl.innerHTML = placasDoCliente(sel.value).map(x => `<option value="${esc(x.p)}">`).join(""); } catch (e) {} }; sel.addEventListener("change", f); f(); },
+    validar: d => !d.cliente ? "Selecione o cliente." : !String(d.placa || "").trim() ? "Informe a placa." : "" });
+  if (!r) return;
+  const t = Date.now(), fid = "_carga_fim_app_" + (n + "_" + t).replace(/[^A-Z0-9_-]/g, "_");
+  await setDoc(doc(db, COL_BCG, fid), { nome, app: true, finalizada: true, fid, dia: diaKey(new Date(L[0].ms)), fechada_ms: t, cliente: r.cliente, placa: String(r.placa).trim().toUpperCase(), motorista: String(r.motorista || "").trim(), total_kg: Math.round(tk * 10) / 10, fardos: tf });
+  aviso("Carregamento encerrado ✔ — agora envie os pedidos de NF e MTR");
+}
+async function carAppFinalizar(acao, nome, seg){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  if (acao === "reabrir"){ const h = carFims(normCarga(nome))[seg]; if (!h) return; await deleteDoc(doc(db, COL_BCG, h.fid || carFimId(h.nome, h.dia))); aviso("Carregamento reaberto"); return; }
+  await carEncerrar(nome);
+}
+let carTopoSel = { nome: "", seg: 0 };
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-encerrar],[data-penv],[data-topfim]"); if (!a) return;
+  if (a.dataset.encerrar) run(() => carEncerrar(carTopoSel.nome));
+  else if (a.dataset.penv) run(() => carEnviarPedido(a.dataset.penv, carTopoSel.nome, carTopoSel.seg));
+  else if (a.dataset.topfim) run(() => carAppFinalizar("reabrir", carTopoSel.nome, carTopoSel.seg));
+});
 async function carBalPedido(){
-  const nome = carNome.trim(), n = normCarga(nome), cam = carDadosCaminhao(nome);
-  const app = carPesosApp(n), mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
+  const nome = carNome.trim(), n = normCarga(nome), app = carRecsApp(n, carSel ? carSel.seg : undefined, carSel ? carSel.dia : undefined);
+  const cam = (app.length && carDadosSeg(n, carSegApp(n, app[0].ms))) || carDadosCaminhao(nome);
+  const mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
   if (!app.length && !mine.length){ aviso("Esta carga ainda não tem pesos marcados.", true); return; }
   const por = {}, fard = {};
   if (app.length) app.forEach(p => { const m = p.rot || p.material || ""; por[m] = (por[m] || 0) + p.peso; fard[m] = (fard[m] || 0) + (p.fardos || 1); });
@@ -4292,15 +4355,6 @@ async function carBalPedido(){
   window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
 }
 const carFimId = (nome, dia) => "_carga_fim_app_" + (normCarga(nome) + "_" + dia).replace(/[^A-Z0-9_-]/g, "_");
-async function carAppFinalizar(acao, dia){
-  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
-  const nome = carNome.trim(); if (!nome || !dia) return;
-  if (acao === "reabrir"){ await deleteDoc(doc(db, COL_BCG, carFimId(nome, dia))); aviso("Carregamento reaberto"); return; }
-  const r = await abrirModal({ titulo: "Finalizar carregamento", ok: "Finalizar", perigo: true, html: `<div class="txt">Finalizar o carregamento <b>${esc(nome)}</b> de ${fmtDiaKey(dia)}?<br>Faça isso depois de emitir a nota e o MTR. Você poderá reabrir depois.</div>` });
-  if (!r) return;
-  await setDoc(doc(db, COL_BCG, carFimId(nome, dia)), { nome, app: true, finalizada: true, dia, fechada_ms: Date.now() });
-  aviso("Carregamento finalizado ✔");
-}
 async function carBalAbrir(){ carSel = null;
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   if (carAberta()){ aviso("Já existe uma carga aberta (" + carEstado.nome + "). Finalize-a antes de abrir outra.", true); return; }
@@ -4411,7 +4465,7 @@ function renderCarBal(soTotal){
   const kg = mine.reduce((t, c) => t + (Number(c.kg) || 0), 0), ms = mine.map(c => c.ms).sort((a, b) => a - b);
   const hh = m => new Date(m).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const noInt = L.filter(l => !l.marcado && !l.outra), kgLivre = noInt.reduce((t, l) => t + l.e.kg, 0);
-  const appT = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && diaKey(new Date(p.ms)) === diaKey(new Date(carSel.de))));
+  const appT = carRecsApp(n, carSel ? carSel.seg : undefined, carSel ? carSel.dia : undefined);
   const tkA = appT.reduce((t, p) => t + p.peso, 0), tfA = appT.reduce((t, p) => t + (p.fardos || 1), 0), msA = appT.map(p => p.ms).sort((a, b) => a - b);
   $("carBalTot").innerHTML = (n && appT.length)
     ? `<div class="panel" style="text-align:center;padding:22px 12px;margin:12px 0"><div class="muted" style="font-size:15px">TOTAL CARREGADO · ${esc(carNome.trim())}</div>
@@ -4423,12 +4477,12 @@ function renderCarBal(soTotal){
         <div class="muted">${fmtNum(mine.length)} peso(s) marcado(s)${ms.length ? " · de " + hh(ms[0]) + " até " + hh(ms[ms.length - 1]) : ""}</div>
         <div class="muted" style="margin-top:4px">No intervalo escolhido, ainda sem marcar: ${fmtNum(noInt.length)} peso(s), ${fmtNum(Math.round(kgLivre))} kg (não entram no total)</div></div>`
     : `<div class="panel" style="margin:12px 0"><div class="vazio-box">Digite o nome da carga (placa ou cliente) para marcar os pesos e ver o total carregado.</div></div>`;
-  const appL = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && diaKey(new Date(p.ms)) === diaKey(new Date(carSel.de)))).sort((a, b) => b.ms - a.ms);
+  const appL = carRecsApp(n, carSel ? carSel.seg : undefined, carSel ? carSel.dia : undefined);
   if ($("carBalApp")){
-    const diaApp = appL.length ? diaKey(new Date(appL[0].ms)) : "", fimApp = carHist.some(h => h.app && h.finalizada && normCarga(h.nome) === n && h.dia === diaApp);
+    const segApp = appL.length ? carSegApp(n, appL[0].ms) : 0, fimApp = !!carFims(n)[segApp], diaApp = segApp;
     const gm = {}; appL.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { n: 0, f: 0, kg: 0 }); gm[m].n++; gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
     const tk = appL.reduce((t, p) => t + p.peso, 0), tf = appL.reduce((t, p) => t + (p.fardos || 1), 0);
-    $("carBalApp").innerHTML = appL.length ? `<div class="panel" style="margin:12px 0"><b>Fardos pesados no app de carregamento · ${esc(carNome.trim())}</b> <span class="muted">(estes pesos é que valem para o total e para o WhatsApp)</span> ${ehAdmin ? (fimApp ? `<span class="badge b-ok">Finalizado</span> <button class="btn sm" data-appfim="reabrir" data-dia="${diaApp}">Reabrir</button>` : `<button class="btn sm danger" data-appfim="fim" data-dia="${diaApp}">Finalizar carregamento</button>`) : ""}
+    $("carBalApp").innerHTML = appL.length ? `<div class="panel" style="margin:12px 0"><b>Fardos pesados no app de carregamento · ${esc(carNome.trim())}</b> <span class="muted">(estes pesos é que valem para o total e para o WhatsApp)</span> ${ehAdmin ? (fimApp ? `<span class="badge b-ok">Finalizado</span> <button class="btn sm" data-appfim="reabrir" data-seg="${diaApp}">Reabrir</button>` : `<button class="btn sm danger" data-appfim="fim" data-seg="${diaApp}">Encerrar Carregamento</button>`) : ""}
       <div class="table-wrap" style="margin-top:8px;display:block;width:fit-content;max-width:100%"><table style="width:auto"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th></tr></thead><tbody>`
       + appL.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td></tr>`).join("")
       + `</tbody></table></div><div class="muted" style="margin-top:6px">` + Object.keys(gm).map(m => `${esc(m)}: ${gm[m].f} fardo(s), ${fmtNum(Math.round(gm[m].kg))} kg`).join(" · ") + `<br><b>Total: ${fmtNum(tf)} fardo(s), ${fmtNum(Math.round(tk))} kg</b></div></div>` : "";
