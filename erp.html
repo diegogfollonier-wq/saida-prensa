@@ -4348,7 +4348,7 @@ function renderCarBal(soTotal){
         <div class="muted">${fmtNum(mine.length)} peso(s) marcado(s)${ms.length ? " · de " + hh(ms[0]) + " até " + hh(ms[ms.length - 1]) : ""}</div>
         <div class="muted" style="margin-top:4px">No intervalo escolhido, ainda sem marcar: ${fmtNum(noInt.length)} peso(s), ${fmtNum(Math.round(kgLivre))} kg (não entram no total)</div></div>`
     : `<div class="panel" style="margin:12px 0"><div class="vazio-box">Digite o nome da carga (placa ou cliente) para marcar os pesos e ver o total carregado.</div></div>`;
-  const appL = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && p.ms <= carSel.ate)).sort((a, b) => a.ms - b.ms);
+  const appL = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && diaKey(new Date(p.ms)) === diaKey(new Date(carSel.de)))).sort((a, b) => a.ms - b.ms);
   if ($("carBalApp")){
     const gm = {}; appL.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { n: 0, f: 0, kg: 0 }); gm[m].n++; gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
     const tk = appL.reduce((t, p) => t + p.peso, 0), tf = appL.reduce((t, p) => t + (p.fardos || 1), 0);
