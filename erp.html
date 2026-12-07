@@ -4053,6 +4053,7 @@ function montarViewBalanca(){
     else if (a === "des") run(() => balDesfazer(b.dataset.id));
     else if (a === "aju") run(() => balAjustarPeso(b.dataset.id));
     else if (a === "dsc") run(() => balDescartar(b.dataset.id));
+    else if (a === "dop") run(async () => { if (!confirm("Apagar este registro do operador? Não dá para desfazer.")) return; await deleteDoc(doc(db, COL_PESOP, b.dataset.id)); });
     else if (a === "rest") run(() => balRestaurar(b.dataset.id));
     else if (a === "limpar") run(() => balLimparRepetidos());
     else if (a === "add") run(() => balAdicionarPeso(false));
@@ -4082,7 +4083,7 @@ function renderBalanca(){
   const por = {}; G.forEach(l => { const o = (por[l.p.material] ||= { n: 0, kg: 0, ap: 0, pe: 0 }); o.n++; o.kg += l.kg; if (l.st === "aprov") o.ap += l.kg; else o.pe += l.kg; });
   $("balResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].n - por[a].n).map(m => { const o = por[m]; return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(o.n)}</td><td class="num">${fmtNum(Math.round(o.kg))}</td><td class="num">${fmtNum(Math.round(o.ap))}</td><td class="num">${fmtNum(Math.round(o.pe))}</td></tr>`; }).join("") || vazio(5, "Nenhum fardo gravado neste período.");
   tb.innerHTML = L.map(l => {
-    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p.id)}">Desfazer</button>` : "", aju = !balEv.some(x => x.id === l.k) ? "" : (l.st === "desc" ? ` <button class="btn sm" data-bal="rest" data-id="${esc(l.k)}">Restaurar</button>` : ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button> <button class="btn sm danger" data-bal="dsc" data-id="${esc(l.k)}">Descartar</button>`);
+    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p.id)}">Desfazer</button>` : "", aju = !balEv.some(x => x.id === l.k) ? (pesDocsO.some(x => x.id === l.k) && l.st === "pend" ? ` <button class="btn sm danger" data-bal="dop" data-id="${esc(l.k)}">Descartar</button>` : "") : (l.st === "desc" ? ` <button class="btn sm" data-bal="rest" data-id="${esc(l.k)}">Restaurar</button>` : ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button> <button class="btn sm danger" data-bal="dsc" data-id="${esc(l.k)}">Descartar</button>`);
     return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b></td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${aju}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso neste período.");
 }
