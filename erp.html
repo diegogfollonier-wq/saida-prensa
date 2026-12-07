@@ -714,7 +714,7 @@ td.err{color:var(--err);font-weight:700}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, collectionGroup, query, where, increment, orderBy, limit, onSnapshot, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, collectionGroup, query, where, increment, orderBy, limit, onSnapshot, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -726,7 +726,8 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
+/* cache local no navegador: ao recarregar (Ctrl+F5) o ERP le do computador o que ja tinha e busca no Firebase so o que mudou (poupa leituras) */
+let db; try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { console.warn("cache local indisponivel:", e); db = getFirestore(app); }
 
 /* FAMÍLIAS DE ETIQUETAS DOS FARDOS (conferência): só EPCs que começam com um destes prefixos são considerados.
    Ao receber tags de outro fabricante/lote, reavalie os códigos lidos e acrescente o novo prefixo aqui (ex.: "3400E280117", "3400E2801190").
@@ -4324,6 +4325,7 @@ async function carEncerrar(nome){
       await setDoc(doc(db, COL_EXP, notaId), { data: dia, cliente: cli, placa: placaN, mtr: "", nf: "", peso_kg: Math.round(tk), peso_veolia: null, valor: null, materiais: mats, obs: obsApp, status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: hm(ini), hr_final: hm(fimMs), origem: "app carregamento", criado_em: serverTimestamp() }); }
   } catch (e) { console.warn("base diaria:", e); aviso("Encerrou, mas não consegui lançar na Base Diária: " + (e && e.message ? e.message : e), true); notaId = ""; }
   await setDoc(doc(db, COL_BCG, fid), { nome, app: true, finalizada: true, fid, nota_id: notaId, dia, fechada_ms: t, cliente: cli, placa: String(r.placa).trim().toUpperCase(), motorista: String(r.motorista || "").trim(), total_kg: Math.round(tk * 10) / 10, fardos: tf });
+  try { await setDoc(doc(db, "teste_balanca", "encerrado"), { nome, ms: t, total_kg: Math.round(tk * 10) / 10, fardos: tf }); } catch (x) { console.warn(x); }
   if (notaId) aviso("Carregamento encerrado ✔ e lançado na Base Diária — agora envie os pedidos de NF e MTR");
   else aviso("Carregamento encerrado ✔ — agora envie os pedidos de NF e MTR");
 }

@@ -65,6 +65,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
+<div id="encBox" class="hide" style="position:fixed;inset:0;z-index:50;background:#0b3d2e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px"><div style="font-size:44px;font-weight:900">CARREGAMENTO ENCERRADO</div><div id="encTxt" style="font-size:26px;margin:16px 0"></div><div style="font-size:30px;font-weight:800">Próximo caminhão</div></div>
 <div id="sNome" class="tela nome hide">
   <h1>Quem está carregando?</h1>
   <div id="nomes"></div>
@@ -127,7 +128,7 @@ const ls = {
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
 let operador = ls.get("cgNome", ""), material = ls.get("cgMat", ""), carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
-let semQtd = false, ultVibQ = 0;
+let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0);
 let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
 let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []);
 
@@ -160,6 +161,14 @@ try {
     bal = { kg: Number(d.kg), est: d.estavel === true, ms: Number(d.ms) || 0, rec: Date.now() };
   }, err => { bal = null; erroLeitura = err && err.code ? err.code : "erro"; });
 } catch (e) {}
+/* quando o escritorio encerra o carregamento no ERP: mostra o aviso, zera o resumo e limpa o campo Carga */
+try { onSnapshot(doc(db, "teste_balanca", "encerrado"), s => {
+  const d = s.data(); if (!d || !d.ms || d.ms <= encMs) return;
+  const nome = String(d.nome || "").trim().toUpperCase(), meu = String(carga || "Sem carga (app)").trim().toUpperCase();
+  if (nome !== meu) return;
+  encMs = d.ms; ls.set("cgEnc", encMs); carga = ""; $("carga").value = ""; ls.set("cgCarga", ""); qtd = 0; pinta();
+  if (Date.now() - d.ms < 120000){ $("encTxt").textContent = (d.fardos || 0) + " fardo(s) · " + fmt(Math.round(d.total_kg || 0)) + " kg"; $("encBox").classList.remove("hide"); vibra([200, 100, 200]); setTimeout(() => $("encBox").classList.add("hide"), 6000); }
+}, () => {}); } catch (e) {}
 try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
 const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
 
@@ -240,7 +249,7 @@ $("bDesf2").onclick = () => { desfazer(); mostra("peso"); };
 function pinta(){
   $("matNome").textContent = material ? rotulo(material) : "";
   document.querySelectorAll("#qtd [data-q]").forEach(b => b.classList.toggle("on", Number(b.dataset.q) === qtd));
-  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && (!carga || h.carga === carga));
+  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.ms > encMs && (!carga || h.carga === carga));
   const dest = hj.filter(h => h.material === material), soma = a => a.reduce((t, h) => t + h.kg, 0), fd = a => a.reduce((t, h) => t + (h.fardos || 1), 0);
   $("res").innerHTML = "<b>" + (material ? rotulo(material) : "") + ":</b> " + dest.length + " pesada(s) · " + fd(dest) + " fardo(s) · <b>" + fmt(soma(dest)) + " kg</b><br>Carga toda: " + hj.length + " pesada(s) · " + fd(hj) + " fardo(s) · <b>" + fmt(soma(hj)) + " kg</b>" + (carga ? " (" + carga + ")" : "");
 }
