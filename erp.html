@@ -625,7 +625,7 @@ td.err{color:var(--err);font-weight:700}
     <!-- ===== CARREGAMENTOS ===== -->
     <section class="view" id="v-carregamentos">
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
-      <div id="carApps" class="panel" style="margin:0 0 12px;max-width:640px"></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin:0 0 12px"><div id="carApps" class="panel" style="flex:1 1 320px;max-width:640px;margin:0"></div><div id="carLive" class="bal-live" style="flex:0 1 430px;min-width:300px"></div></div>
       <div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
@@ -4009,7 +4009,7 @@ function balLinhas(){
 }
 let liveBal = null, liveBalErro = "", liveEsp = null, livePlaca = null;   // liveEsp = peso enviado pela placa ESP32 (teste em paralelo)
 function renderLiveBal(){
-  const box = $("balLive"); if (!box) return;
+  const box = $("balLive"), box2 = $("carLive"); if (!box && !box2) return;
   const L = liveBal, idade = L && L.ms ? (Date.now() - L.ms) / 1000 : null;
   let cls = "e", txt = "Sem sinal da balança.";
   if (liveBalErro) txt = "Sem acesso aos dados da balança (" + liveBalErro + ").";
@@ -4023,13 +4023,15 @@ function renderLiveBal(){
   const kg = L && L.kg != null ? Number(L.kg) : null, vivo = idade != null && idade < 120;
   const nivelTxt = L && L.nivel != null ? (L.nivel < 20 ? "vazia" : fmtNum(Math.round(L.nivel)) + " kg") : "—", saiuTxt = L && L.saiu ? fmtNum(Math.round(L.saiu)) + " kg" : "—";
   const ult = balEv.filter(e => !e.desc).slice(0, 6);
-  box.innerHTML = `<div class="muted" style="font-size:12.5px">Balança da prensa (leitura ao vivo)</div><div class="bl-st ${cls}">${esc(txt)}</div>
+  const base = `<div class="muted" style="font-size:12.5px">Balança da prensa (leitura ao vivo)</div><div class="bl-st ${cls}">${esc(txt)}</div>
     <div class="bl-peso" style="${vivo ? "" : "opacity:.45"}">${kg != null ? fmtNum(Math.round(kg * 10) / 10) : "—"} <small>kg</small></div>
     <div class="${vivo && L.estavel ? "bl-st ok" : "muted"}">${kg == null ? "" : (L.estavel ? "estável" : "oscilando")}</div>
     <div class="muted" style="margin-top:4px;font-size:12.5px">${L && L.ms ? "Última leitura às " + new Date(L.ms).toLocaleTimeString("pt-BR", { timeZone: TZ }) : "Nenhuma leitura recebida"}</div>
         <div class="bl-2"><div><span>Na balança agora (degrau confirmado)</span><b>${nivelTxt}</b></div><div><span>Já saiu desde que foi ocupada</span><b>${saiuTxt}</b></div></div>
     <div class="bl-l"><b>Últimos registros no ERP</b>${ult.length ? ult.map(e => `<div><span>${esc(e.data ? e.data.split("-").reverse().slice(0, 2).join("/") : "")} ${esc(e.hora)}</span><b>${fmtNum(e.kg)} kg</b></div>`).join("") : '<div class="muted">Nenhum registro ainda.</div>'}</div>
-    <div class="muted" style="margin-top:8px;font-size:12px">Peso lido pela placa ESP32 ligada ao conversor da balança (não depende de computador).</div>${appsHtml()}`;
+    <div class="muted" style="margin-top:8px;font-size:12px">Peso lido pela placa ESP32 ligada ao conversor da balança (não depende de computador).</div>`;
+  if (box) box.innerHTML = base + appsHtml();
+  if (box2) box2.innerHTML = base;
 }
 /* celulares conectados (apps operador / carregamento): cada um avisa a cada 15 s o que esta fazendo */
 let appsPres = {};
@@ -4137,8 +4139,7 @@ function carBalMontar(){
       <button class="btn sm" data-cb="nf">Pedidos NF + MTR (WhatsApp)</button>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
     <div id="carBalEst" class="muted" style="margin:8px 0"></div>
-    <div id="carBalApp"></div>
-    <div id="carBalTot"></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div id="carBalApp" style="flex:1 1 520px;min-width:300px"></div><div id="carBalTot" style="flex:0 1 460px;min-width:300px"></div></div>
     <div id="carBalSub"></div>
     <div class="table-wrap"><table><thead><tr><th style="width:44px"></th><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação / material</th><th>Corte</th></tr></thead><tbody id="carBalLista"></tbody></table></div>`;
   $("carBalNome").addEventListener("input", e => { carNome = e.target.value; carSel = null; try { localStorage.setItem("carBalNome", carNome); } catch (x) {} renderCarBal(true); });
