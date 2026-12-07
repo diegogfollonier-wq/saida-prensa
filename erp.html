@@ -3986,7 +3986,19 @@ function renderPesTeste(){
 const COL_BEV = "balanca_eventos", COL_APR = "pesagens_aprovadas";
 let balEv = [], balApr = {}, balErro = "", balDia = "", balSt = "";
 const BAL_ST = { pesou: ["", "só pesou"], pend: ["b-warn", "gravado · pendente"], aprov: ["b-ok", "aprovado"], desc: ["", "descartado"] };
+/* Liga cada pesagem do app do operador ao evento (saida) criado pela placa: mesmo peso (+-3 kg) e horario proximo (+-15 min). Evita linha duplicada. */
+function ligaOperador(){
+  const usados = new Set(); pesDocsT.forEach(p => { if (p.evento) usados.add(p.evento); });
+  const livres = balEv.filter(e => !e.desc && !usados.has(e.id));
+  pesDocsO.slice().sort((a, b) => a.ms - b.ms).forEach(p => {
+    p.evento = ""; let melhor = null, dm = 15 * 60000 + 1;
+    livres.forEach(e => { if (e.usado) return; const d = Math.abs(e.ms - p.ms); if (Math.abs(e.kg - p.peso) <= 3 && d < dm) { dm = d; melhor = e; } });
+    if (melhor) { melhor.usado = true; p.evento = melhor.id; }
+  });
+  livres.forEach(e => { delete e.usado; });
+}
 function balLinhas(){
+  ligaOperador();
   const porEv = {}; pesDocs.forEach(p => { if (p.evento) porEv[p.evento] = p; });
   const linhas = [], usados = new Set();
   balEv.forEach(e => { const p = porEv[e.id]; if (p) usados.add(p.id); linhas.push({ k: e.id, data: e.data, hora: e.hora, ms: e.ms, kg: e.kg, p, desc: e.desc }); });
@@ -5105,13 +5117,13 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsO = [];
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
-    pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste();
+    pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste();
   }, err => console.warn("Erro " + COL_PESOP + ":", err)));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
     balEv = []; balErro = "";
     snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null, desc: d.descartado === true }); });
-    renderBalanca();
+    ligaOperador(); renderBalanca();
   }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
   unsubs.push(onSnapshot(collection(db, COL_BCG), snap => {
     balCarga = {}; carEstado = null; carHist = []; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else if (dc.id.startsWith("_carga_")) carHist.push(dc.data()); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal(); if (carTab === "res") renderCarRes(); renderBalProd();
