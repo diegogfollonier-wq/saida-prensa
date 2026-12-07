@@ -4057,6 +4057,37 @@ function appsHtml(so){
   };
   return `<div class="bl-l" style="margin-top:10px"><b>${so === "carregamento" ? "App de carregamento" : "Celulares conectados"} (${L.filter(a => (agora - a.ms) < 45000 && a.tela !== "fechado").length})</b>${L.length ? L.map(linha).join("") : '<div class="muted">Nenhum celular com o app aberto agora.</div>'}</div>`;
 }
+
+/* exporta os ultimos 1000 registros (pesos estaveis + fardos dos apps) para uma planilha Excel; salvar no Drive/OneDrive */
+async function exportarHistorico(){
+  aviso("Preparando a planilha…");
+  await carregarXLSX();
+  const lim = 1000, v = d => d == null ? "" : d;
+  const [sc, so] = await Promise.all([
+    getDocs(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(lim))),
+    getDocs(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(lim)))]);
+  const pesos = balEv.slice(0, lim).map(e => ({ Data: fmtDiaKey(e.data), Hora: e.hora, "Peso (kg)": e.kg, "Peso original (kg)": e.kgOrig != null ? e.kgOrig : "", Descartado: e.desc ? "sim" : "" }));
+  const car = [], op = [];
+  sc.forEach(dc => { const d = dc.data(); if (d.leitura === "carregamento") car.push({ Data: fmtDiaKey(d.data || ""), Hora: d.hora || "", Carga: d.carga || "", Material: d.material_rotulo || d.material || "", Fardos: v(d.fardos), "Peso (kg)": v(d.peso_kg), Operador: d.operador || "" }); });
+  so.forEach(dc => { const d = dc.data(); op.push({ Data: fmtDiaKey(d.data || ""), Hora: d.hora || "", Material: d.material_rotulo || d.material || "", "Peso (kg)": v(d.peso_kg), Origem: d.leitura === "manual" ? "digitado" : "balança", Operador: d.operador || "" }); });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pesos), "Pesos da balança");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(car), "Fardos carregamento");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(op), "Fardos operador");
+  XLSX.writeFile(wb, "historico_balanca_" + diaKey(new Date()) + ".xlsx");
+  aviso("Planilha baixada ✔ — salve no Drive ou no OneDrive (" + fmtNum(pesos.length) + " pesos, " + fmtNum(car.length) + " fardos de carregamento, " + fmtNum(op.length) + " do operador)");
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-exphist]")) run(exportarHistorico); });
+/* leituras ao vivo (peso, placa, celulares): so ficam ligadas com a aba do ERP visivel — aba escondida nao gasta leituras */
+let liveUnsubs = [];
+function liveLigar(){
+  if (liveUnsubs.length || document.visibilityState === "hidden") return;
+  liveUnsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsPres = {}; snap.forEach(dc => { appsPres[dc.id] = dc.data(); }); renderLiveBal(); renderCarApps(); }, () => {}));
+  liveUnsubs.push(onSnapshot(doc(db, "teste_balanca", "placa"), snap => { livePlaca = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
+  liveUnsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
+}
+function liveDesligar(){ liveUnsubs.forEach(u => { try { u(); } catch (e) {} }); liveUnsubs = []; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") liveDesligar(); else if (auth.currentUser) liveLigar(); });
 function renderCarApps(){ const b = $("carApps"); if (b) b.innerHTML = appsHtml("carregamento"); renderCarTopo(); }
 let carTopoSig = "";
 function renderCarTopo(){
@@ -4087,7 +4118,7 @@ function montarViewBalanca(){
     <div class="table-wrap bal-scroll"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div>
     <div class="toolbar" style="margin-top:12px"><select class="input" id="balDiaSel" style="max-width:200px"></select>
       <select class="input" id="balStSel" style="max-width:220px"><option value="">Todas as situações</option><option value="pesou">Só pesou</option><option value="pend">Gravado · pendente</option><option value="aprov">Aprovado</option><option value="desc">Descartado</option></select>
-      <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button> <button class="btn sm" data-bal="add" id="balAdd">Adicionar peso</button> <button class="btn sm danger" data-bal="limpar" id="balLimpar">Limpar repetidos de 03/12</button></div>
+      <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button> <button class="btn sm" data-bal="add" id="balAdd">Adicionar peso</button> <button class="btn sm" data-exphist="1">Exportar histórico (Excel)</button> <button class="btn sm danger" data-bal="limpar" id="balLimpar">Limpar repetidos de 03/12</button></div>
     <div style="display:flex;align-items:baseline;gap:12px;margin:12px 0 6px;flex-wrap:wrap"><h3 style="margin:0">Pesos estáveis</h3><span class="muted" id="balInfo"></span></div>
     <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div></div></div><div id="balLive" class="bal-live"></div></div>
     <div id="balProdBox"></div>
@@ -5248,10 +5279,8 @@ function iniciarListeners(){
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
     pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste(); carAuto();
   }, err => console.warn("Erro " + COL_PESOP + ":", err)));
-  unsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsPres = {}; snap.forEach(dc => { appsPres[dc.id] = dc.data(); }); renderLiveBal(); renderCarApps(); }, () => {}));
-  unsubs.push(onSnapshot(doc(db, "teste_balanca", "placa"), snap => { livePlaca = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
-  unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
-  unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
+  unsubs.push(() => liveDesligar()); liveLigar();
+  unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1000)), snap => {
     balEv = []; balErro = "";
     snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null, desc: d.descartado === true }); });
     ligaOperador(); renderBalanca(); carAuto();
