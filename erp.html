@@ -4156,13 +4156,13 @@ function carResumo(){
   const comApp = new Set(pesDocsT.filter(p => p.leitura === "carregamento" && p.carga).map(p => normCarga(p.carga)));
   const SC = typeof SEM_CARGA !== "undefined" ? SEM_CARGA : "Sem carga (app)";
   const todos = Object.values(balCarga).filter(c => !comApp.has(normCarga(c.carga))).map(c => ({ carga: c.carga, ms: c.ms, kg: c.kg, material: c.material }))
-    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.ms).map(p => ({ carga: p.carga || SC, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
+    .concat(pesDocsT.filter(p => p.leitura === "carregamento" && p.ms).map(p => ({ fardos: p.fardos || 1, carga: p.carga || SC, ms: p.ms, kg: p.peso, material: p.rot || p.material })));
   todos.forEach(c => {
     if (!c.carga || !c.ms) return;
     const n = normCarga(c.carga), p = pers.find(x => normCarga(x.nome) === n && c.ms >= x.de && c.ms <= x.ate);
     const key = p ? n + "|" + p.de : n + "|d" + diaKey(new Date(c.ms));
     const g = (grupos[key] ||= { key, nome: c.carga, de: p ? p.de : 0, ate: p ? p.ate : 0, aberta: !!p && p.ate === Infinity && carAberta() === n, n: 0, kg: 0, ini: Infinity, fim: 0, mats: {} });
-    g.n++; g.kg += Number(c.kg) || 0; g.ini = Math.min(g.ini, c.ms); g.fim = Math.max(g.fim, c.ms);
+    g.n++; g.f = (g.f || 0) + (c.fardos || 1); g.kg += Number(c.kg) || 0; g.ini = Math.min(g.ini, c.ms); g.fim = Math.max(g.fim, c.ms);
     const m = c.material || ""; if (m) g.mats[m] = (g.mats[m] || 0) + (Number(c.kg) || 0);
   });
   return Object.values(grupos).sort((a, b) => b.ini - a.ini);
@@ -4173,10 +4173,10 @@ function renderCarRes(){
   const dh = ms => new Date(ms).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   if (!lista.length){ box.innerHTML = `<div class="panel"><div class="vazio-box">Nenhum carregamento pesado ainda. Abra uma carga na aba “Pesos da balança”.</div></div>`; return; }
   box.innerHTML = `<div class="muted" style="margin-bottom:8px">${fmtNum(lista.length)} carregamento(s), do mais recente ao mais antigo. Clique em um para abrir a lista de pesos.</div>
-  <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Data / hora</th><th>Cliente / carga</th><th class="num">Pesos</th><th>Materiais</th><th class="num">Total (kg)</th><th>Situação</th></tr></thead><tbody>`
+  <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Data / hora</th><th>Cliente / carga</th><th class="num">Pesadas</th><th class="num">Fardos</th><th>Materiais</th><th class="num">Total (kg)</th><th>Situação</th></tr></thead><tbody>`
   + lista.map(g => { const ms = Object.keys(g.mats).sort((a, b) => g.mats[b] - g.mats[a]);
-      return `<tr data-cres="${esc(g.key)}" style="cursor:pointer"><td>${dh(g.ini)}</td><td><b>${esc(g.nome)}</b></td><td class="num">${fmtNum(g.n)}</td><td>${ms.length ? ms.map(m => badgeMat(m)).join(" ") : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtNum(Math.round(g.kg))}</b></td><td>${g.aberta ? '<span class="badge b-warn">Em andamento</span>' : '<span class="badge b-ok">Finalizado</span>'}</td></tr>`; }).join("")
-  + `</tbody></table></div>`;
+      return `<tr data-cres="${esc(g.key)}" style="cursor:pointer"><td>${dh(g.ini)}</td><td><b>${esc(g.nome)}</b></td><td class="num">${fmtNum(g.n)}</td><td class="num">${fmtNum(g.f || g.n)}</td><td>${ms.length ? ms.map(m => badgeMat(m)).join(" ") : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtNum(Math.round(g.kg))}</b></td><td>${g.aberta ? '<span class="badge b-warn">Em andamento</span>' : '<span class="badge b-ok">Finalizado</span>'}</td></tr>`; }).join("")
+  + `<tr><td colspan="2"><b>TOTAL (${fmtNum(lista.length)} carregamento${lista.length > 1 ? "s" : ""})</b></td><td class="num"><b>${fmtNum(lista.reduce((t, g) => t + g.n, 0))}</b></td><td class="num"><b>${fmtNum(lista.reduce((t, g) => t + (g.f || g.n), 0))}</b></td><td></td><td class="num"><b>${fmtNum(Math.round(lista.reduce((t, g) => t + g.kg, 0)))}</b></td><td></td></tr></tbody></table></div>`;
 }
 function carAbrirRes(key){
   const g = carResMap[key]; if (!g) return;
