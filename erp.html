@@ -4171,7 +4171,7 @@ function carBalMontar(){
   $("carBalDe").addEventListener("change", e => { carDe = e.target.value; renderCarBal(); });
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
-  box.addEventListener("click", e => { const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
+  box.addEventListener("click", e => { const af = e.target.closest("button[data-appfim]"); if (af){ run(() => carAppFinalizar(af.dataset.appfim, af.dataset.dia)); return; } const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
     const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; } if (b.dataset.cb === "nf"){ run(() => carBalPedido()); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
@@ -4191,6 +4191,8 @@ function carResumo(){
     g.n++; g.f = (g.f || 0) + (c.fardos || 1); g.kg += Number(c.kg) || 0; g.ini = Math.min(g.ini, c.ms); g.fim = Math.max(g.fim, c.ms);
     const m = c.material || ""; if (m) g.mats[m] = (g.mats[m] || 0) + (Number(c.kg) || 0);
   });
+  Object.values(grupos).forEach(g => { const nn = normCarga(g.nome), dk = diaKey(new Date(g.ini));
+    if (pesDocsT.some(p => p.leitura === "carregamento" && normCarga(p.carga || SEM_CARGA) === nn && diaKey(new Date(p.ms)) === dk)){ g.app = true; g.fimApp = carHist.some(h => h.app && h.finalizada && normCarga(h.nome) === nn && h.dia === dk); } });
   return Object.values(grupos).sort((a, b) => b.ini - a.ini);
 }
 function renderCarRes(){
@@ -4201,7 +4203,7 @@ function renderCarRes(){
   box.innerHTML = `<div class="muted" style="margin-bottom:8px">${fmtNum(lista.length)} carregamento(s), do mais recente ao mais antigo. Clique em um para abrir a lista de pesos.</div>
   <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Data / hora</th><th>Cliente / carga</th><th class="num">Pesadas</th><th class="num">Fardos</th><th>Materiais</th><th class="num">Total (kg)</th><th>Situação</th></tr></thead><tbody>`
   + lista.map(g => { const ms = Object.keys(g.mats).sort((a, b) => g.mats[b] - g.mats[a]);
-      return `<tr data-cres="${esc(g.key)}" style="cursor:pointer"><td>${dh(g.ini)}</td><td><b>${esc(g.nome)}</b></td><td class="num">${fmtNum(g.n)}</td><td class="num">${fmtNum(g.f || g.n)}</td><td>${ms.length ? ms.map(m => badgeMat(m)).join(" ") : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtNum(Math.round(g.kg))}</b></td><td>${g.aberta ? '<span class="badge b-warn">Em andamento</span>' : '<span class="badge b-ok">Finalizado</span>'}</td></tr>`; }).join("")
+      return `<tr data-cres="${esc(g.key)}" style="cursor:pointer"><td>${dh(g.ini)}</td><td><b>${esc(g.nome)}</b></td><td class="num">${fmtNum(g.n)}</td><td class="num">${fmtNum(g.f || g.n)}</td><td>${ms.length ? ms.map(m => badgeMat(m)).join(" ") : '<span class="muted">—</span>'}</td><td class="num"><b>${fmtNum(Math.round(g.kg))}</b></td><td>${(g.aberta || (g.app && !g.fimApp)) ? '<span class="badge b-warn">Em andamento</span>' : '<span class="badge b-ok">Finalizado</span>'}</td></tr>`; }).join("")
   + `<tr><td colspan="2"><b>TOTAL (${fmtNum(lista.length)} carregamento${lista.length > 1 ? "s" : ""})</b></td><td class="num"><b>${fmtNum(lista.reduce((t, g) => t + g.n, 0))}</b></td><td class="num"><b>${fmtNum(lista.reduce((t, g) => t + (g.f || g.n), 0))}</b></td><td></td><td class="num"><b>${fmtNum(Math.round(lista.reduce((t, g) => t + g.kg, 0)))}</b></td><td></td></tr></tbody></table></div>`;
 }
 function carAbrirRes(key){
@@ -4257,6 +4259,16 @@ async function carBalPedido(){
   if (!r2) return;
   try { await navigator.clipboard.writeText(mtr); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
+}
+const carFimId = (nome, dia) => "_carga_fim_app_" + (normCarga(nome) + "_" + dia).replace(/[^A-Z0-9_-]/g, "_");
+async function carAppFinalizar(acao, dia){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const nome = carNome.trim(); if (!nome || !dia) return;
+  if (acao === "reabrir"){ await deleteDoc(doc(db, COL_BCG, carFimId(nome, dia))); aviso("Carregamento reaberto"); return; }
+  const r = await abrirModal({ titulo: "Finalizar carregamento", ok: "Finalizar", perigo: true, html: `<div class="txt">Finalizar o carregamento <b>${esc(nome)}</b> de ${fmtDiaKey(dia)}?<br>Faça isso depois de emitir a nota e o MTR. Você poderá reabrir depois.</div>` });
+  if (!r) return;
+  await setDoc(doc(db, COL_BCG, carFimId(nome, dia)), { nome, app: true, finalizada: true, dia, fechada_ms: Date.now() });
+  aviso("Carregamento finalizado ✔");
 }
 async function carBalAbrir(){ carSel = null;
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
@@ -4382,9 +4394,10 @@ function renderCarBal(soTotal){
     : `<div class="panel" style="margin:12px 0"><div class="vazio-box">Digite o nome da carga (placa ou cliente) para marcar os pesos e ver o total carregado.</div></div>`;
   const appL = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && diaKey(new Date(p.ms)) === diaKey(new Date(carSel.de)))).sort((a, b) => b.ms - a.ms);
   if ($("carBalApp")){
+    const diaApp = appL.length ? diaKey(new Date(appL[0].ms)) : "", fimApp = carHist.some(h => h.app && h.finalizada && normCarga(h.nome) === n && h.dia === diaApp);
     const gm = {}; appL.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { n: 0, f: 0, kg: 0 }); gm[m].n++; gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
     const tk = appL.reduce((t, p) => t + p.peso, 0), tf = appL.reduce((t, p) => t + (p.fardos || 1), 0);
-    $("carBalApp").innerHTML = appL.length ? `<div class="panel" style="margin:12px 0"><b>Fardos pesados no app de carregamento · ${esc(carNome.trim())}</b> <span class="muted">(estes pesos é que valem para o total e para o WhatsApp)</span>
+    $("carBalApp").innerHTML = appL.length ? `<div class="panel" style="margin:12px 0"><b>Fardos pesados no app de carregamento · ${esc(carNome.trim())}</b> <span class="muted">(estes pesos é que valem para o total e para o WhatsApp)</span> ${ehAdmin ? (fimApp ? `<span class="badge b-ok">Finalizado</span> <button class="btn sm" data-appfim="reabrir" data-dia="${diaApp}">Reabrir</button>` : `<button class="btn sm danger" data-appfim="fim" data-dia="${diaApp}">Finalizar carregamento</button>`) : ""}
       <div class="table-wrap" style="margin-top:8px;display:block;width:fit-content;max-width:100%"><table style="width:auto"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th></tr></thead><tbody>`
       + appL.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td></tr>`).join("")
       + `</tbody></table></div><div class="muted" style="margin-top:6px">` + Object.keys(gm).map(m => `${esc(m)}: ${gm[m].f} fardo(s), ${fmtNum(Math.round(gm[m].kg))} kg`).join(" · ") + `<br><b>Total: ${fmtNum(tf)} fardo(s), ${fmtNum(Math.round(tk))} kg</b></div></div>` : "";
