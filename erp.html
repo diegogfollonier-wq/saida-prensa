@@ -4167,21 +4167,32 @@ function carBalLinhas(){
     return { e, c, marcado, outra };
   });
 }
+/* dados do caminhao (cliente/placa/motorista) guardados na carga; pesos do app de carregamento (teste_pesagens) entram no pedido */
+function carDadosCaminhao(nome){
+  const n = normCarga(nome), tem = o => o && (o.cliente || o.placa || o.motorista);
+  if (carEstado && normCarga(carEstado.nome) === n && tem(carEstado)) return carEstado;
+  const h = carHist.filter(x => normCarga(x.nome) === n && tem(x)).sort((a, b) => (b.aberta_ms || 0) - (a.aberta_ms || 0))[0];
+  return h || (carEstado && normCarga(carEstado.nome) === n ? carEstado : {});
+}
+const carPesosApp = n => pesDocsT.filter(p => p.leitura === "carregamento" && n && normCarga(p.carga) === n);
 async function carBalPedido(){
-  const nome = carNome.trim(), n = normCarga(nome);
-  const mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
-  if (!mine.length){ aviso("Esta carga ainda não tem pesos marcados.", true); return; }
-  const por = {}; mine.forEach(c => { const m = c.material || ""; por[m] = (por[m] || 0) + (Number(c.kg) || 0); });
+  const nome = carNome.trim(), n = normCarga(nome), cam = carDadosCaminhao(nome);
+  const app = carPesosApp(n), mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
+  if (!app.length && !mine.length){ aviso("Esta carga ainda não tem pesos marcados.", true); return; }
+  const por = {}, fard = {};
+  if (app.length) app.forEach(p => { const m = p.rot || p.material || ""; por[m] = (por[m] || 0) + p.peso; fard[m] = (fard[m] || 0) + (p.fardos || 1); });
+  else mine.forEach(c => { const m = c.material || ""; por[m] = (por[m] || 0) + (Number(c.kg) || 0); });
   const total = Object.values(por).reduce((t, v) => t + v, 0), semMat = por[""] || 0;
   const r = await abrirModal({ livre: true, titulo: "Pedidos de NF e MTR", ok: "Abrir NF no WhatsApp",
     html: `<div class="txt">Carga <b>${esc(nome)}</b> · <b>${fmtNum(Math.round(total))} kg</b>${semMat ? `<br><span class="warn">${fmtNum(Math.round(semMat))} kg ainda sem material (vai como "material a definir" na NF).</span>` : ""}</div>
-      <label>Empresa / cliente</label><input class="input" type="text" data-mf="cliente" value="${esc(nome)}">
-      <label>Placa</label><input class="input" type="text" data-mf="placa" placeholder="Ex.: ABC1D23">
-      <label>Motorista</label><input class="input" type="text" data-mf="motorista">` });
+      ${app.length ? `<br><span class="muted">Pesos do app de carregamento: ${fmtNum(app.length)} pesada(s).</span>` : ""}
+      <label>Empresa / cliente</label><input class="input" type="text" data-mf="cliente" value="${esc(cam.cliente || nome)}">
+      <label>Placa</label><input class="input" type="text" data-mf="placa" value="${esc(cam.placa || "")}" placeholder="Ex.: ABC1D23">
+      <label>Motorista</label><input class="input" type="text" data-mf="motorista" value="${esc(cam.motorista || "")}">` });
   if (!r) return;
   const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
   const data = "Data: " + fmtDiaKey(diaKey(new Date())) + "\n";
-  const linhas = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg");
+  const linhas = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg" + (fard[m] ? " (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)") : ""));
   if (semMat) linhas.push("• Material a definir: " + fmtNum(Math.round(semMat)) + " kg");
   const totTxt = fmtNum(Math.round(total)) + " kg";
   const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*";
@@ -4199,11 +4210,15 @@ async function carBalAbrir(){ carSel = null;
   if (carAberta()){ aviso("Já existe uma carga aberta (" + carEstado.nome + "). Finalize-a antes de abrir outra.", true); return; }
   const nome = carNome.trim(); if (!nome){ aviso("Digite o nome da carga (placa ou cliente).", true); return; }
   const ja = Object.values(balCarga).filter(c => normCarga(c.carga) === normCarga(nome)).length;
-  const r = await abrirModal({ livre: true, titulo: "Abrir carga", ok: "Abrir", html: `<div class="txt">${ja ? "Continuar a carga" : "Abrir a carga"} <b>${esc(nome)}</b>${ja ? " (já tem " + fmtNum(ja) + " peso(s) marcado(s))" : ""}?<br>Só poderá existir esta carga até você finalizá-la.</div>` });
+  const ant = carDadosCaminhao(nome);
+  const r = await abrirModal({ livre: true, titulo: "Abrir carga", ok: "Abrir", html: `<div class="txt">${ja ? "Continuar a carga" : "Abrir a carga"} <b>${esc(nome)}</b>${ja ? " (já tem " + fmtNum(ja) + " peso(s) marcado(s))" : ""}?<br>Só poderá existir esta carga até você finalizá-la.</div>
+    <label>Cliente</label><input class="input" type="text" data-mf="cliente" value="${esc(ant.cliente || "")}">
+    <label>Placa</label><input class="input" type="text" data-mf="placa" value="${esc(ant.placa || "")}" placeholder="Ex.: ABC1D23">
+    <label>Motorista</label><input class="input" type="text" data-mf="motorista" value="${esc(ant.motorista || "")}">` });
   if (!r) return;
-  const t0 = Date.now();
-  await setDoc(doc(db, COL_BCG, "_estado"), { nome, aberta: true, aberta_ms: t0 });
-  await setDoc(doc(db, COL_BCG, "_carga_" + t0), { nome, aberta_ms: t0 });
+  const t0 = Date.now(), cam = { cliente: String(r.cliente || "").trim(), placa: String(r.placa || "").trim().toUpperCase(), motorista: String(r.motorista || "").trim() };
+  await setDoc(doc(db, COL_BCG, "_estado"), { nome, aberta: true, aberta_ms: t0, ...cam });
+  await setDoc(doc(db, COL_BCG, "_carga_" + t0), { nome, aberta_ms: t0, ...cam });
   aviso("Carga aberta ✔");
 }
 async function carBalFechar(){
@@ -4212,8 +4227,8 @@ async function carBalFechar(){
   const mine = Object.values(balCarga).filter(c => normCarga(c.carga) === carAberta()), kg = mine.reduce((t, c) => t + (Number(c.kg) || 0), 0), aberto = mine.filter(c => !c.material).length;
   const r = await abrirModal({ titulo: "Finalizar carga", ok: "Finalizar", perigo: true, html: `<div class="txt">Finalizar a carga <b>${esc(carEstado.nome)}</b>: <b>${fmtNum(Math.round(kg))} kg</b> em ${fmtNum(mine.length)} peso(s).${aberto ? `<br><span class="warn">${fmtNum(aberto)} peso(s) ainda sem material.</span>` : ""}<br>Depois disso você poderá abrir outra carga.</div>` });
   if (!r) return;
-  const t1 = Date.now(); await setDoc(doc(db, COL_BCG, "_carga_" + (carEstado.aberta_ms || t1)), { nome: carEstado.nome, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1 });
-  await setDoc(doc(db, COL_BCG, "_estado"), { nome: carEstado.nome, aberta: false, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1, total_kg: Math.round(kg * 10) / 10, pesos: mine.length });
+  const t1 = Date.now(); await setDoc(doc(db, COL_BCG, "_carga_" + (carEstado.aberta_ms || t1)), { nome: carEstado.nome, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1, cliente: carEstado.cliente || "", placa: carEstado.placa || "", motorista: carEstado.motorista || "" });
+  await setDoc(doc(db, COL_BCG, "_estado"), { nome: carEstado.nome, cliente: carEstado.cliente || "", placa: carEstado.placa || "", motorista: carEstado.motorista || "", aberta: false, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1, total_kg: Math.round(kg * 10) / 10, pesos: mine.length });
   aviso("Carga finalizada ✔");
 }
 /* CARGA AO VIVO: com uma carga aberta, todo fardo pesado depois da abertura entra sozinho nela (material do app do operador, quando houver). Quem foi desmarcado na mao nao volta. */
@@ -5144,7 +5159,7 @@ function iniciarListeners(){
   }, err => console.warn("Erro pedidos:", err))); }
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsT = []; pesErro = "";
-    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "" }); });
+    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "" }); });
     pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste();
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
