@@ -4216,6 +4216,27 @@ async function carBalFechar(){
   await setDoc(doc(db, COL_BCG, "_estado"), { nome: carEstado.nome, aberta: false, aberta_ms: carEstado.aberta_ms || 0, fechada_ms: t1, total_kg: Math.round(kg * 10) / 10, pesos: mine.length });
   aviso("Carga finalizada ✔");
 }
+/* CARGA AO VIVO: com uma carga aberta, todo fardo pesado depois da abertura entra sozinho nela (material do app do operador, quando houver). Quem foi desmarcado na mao nao volta. */
+const MAT_OP_CARGA = { "PET cristal": "Pet Cristal", "PET azul": "Pet Azul", "PET verde": "Pet Verde", "PET misto": "Pet Cor", "PP colorido": "PP Cor", "PEAD natural": "Pead BR", "PEAD colorido": "Pead Cor", "Latas": "Lata" };
+const carNaoAuto = () => { try { return new Set(JSON.parse(localStorage.getItem("carNaoAuto") || "[]")); } catch (e) { return new Set(); } };
+let carAutoRodando = false;
+async function carAuto(){
+  if (carAutoRodando || !ehAdmin || !carEstado || !carEstado.aberta || !carEstado.aberta_ms) return;
+  const nome = String(carEstado.nome || "").trim(); if (!nome) return;
+  const nao = carNaoAuto();
+  const novos = balEv.filter(e => !e.desc && e.ms >= carEstado.aberta_ms && !balCarga[e.id] && !nao.has(e.id));
+  if (!novos.length) return;
+  carAutoRodando = true;
+  try {
+    const por = (auth.currentUser || {}).email || "", mat = {};
+    novos.forEach(e => { const p = pesDocs.find(x => x.evento === e.id); const m = p && MAT_OP_CARGA[p.material]; if (m) mat[e.id] = m; });
+    await gravarLote(novos.map(e => e.id), (b, i) => { const e = novos.find(x => x.id === i), d = { evento: i, kg: e.kg, data: e.data, hora: e.hora, ms: e.ms, carga: nome, aprovado_ms: Date.now(), aprovado_por: por, auto: true };
+      if (mat[i]) d.material = mat[i]; b.set(doc(db, COL_BCG, i), d); });
+    const t = novos.reduce((x, e) => x + e.kg, 0);
+    aviso("Carregado ao vivo em " + nome + ": " + fmtNum(Math.round(t)) + " kg" + (novos.length > 1 ? " (" + novos.length + " fardos)" : ""));
+  } catch (e) { console.warn("carAuto:", e); }
+  carAutoRodando = false;
+}
 async function carBalMarcar(ids, on){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   if (!carAberta() || carAberta() !== normCarga(carNome)){ aviso("Abra a carga primeiro (botão Abrir carga).", true); return; }
@@ -4225,6 +4246,7 @@ async function carBalMarcar(ids, on){
   await gravarLote(ids, (b, i) => { const e = E[i], ref = doc(db, COL_BCG, i);
     if (on) b.set(ref, { evento: i, kg: e.kg, data: e.data, hora: e.hora, ms: e.ms, carga: carNome.trim(), aprovado_ms: Date.now(), aprovado_por: por });
     else b.delete(ref); });
+  if (!on) { try { const n = carNaoAuto(); ids.forEach(i => n.add(i)); localStorage.setItem("carNaoAuto", JSON.stringify([...n].slice(-500))); } catch (e) {} }
 }
 async function carBalCortar(id){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
@@ -5128,17 +5150,17 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsO = [];
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
-    pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste();
+    pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste(); carAuto();
   }, err => console.warn("Erro " + COL_PESOP + ":", err)));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "placa"), snap => { livePlaca = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
     balEv = []; balErro = "";
     snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null, desc: d.descartado === true }); });
-    ligaOperador(); renderBalanca();
+    ligaOperador(); renderBalanca(); carAuto();
   }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
   unsubs.push(onSnapshot(collection(db, COL_BCG), snap => {
-    balCarga = {}; carEstado = null; carHist = []; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else if (dc.id.startsWith("_carga_")) carHist.push(dc.data()); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal(); if (carTab === "res") renderCarRes(); renderBalProd();
+    balCarga = {}; carEstado = null; carHist = []; snap.forEach(dc => { if (dc.id === "_estado") carEstado = dc.data(); else if (dc.id.startsWith("_carga_")) carHist.push(dc.data()); else balCarga[dc.id] = dc.data(); }); if (carTab === "bal") renderCarBal(); if (carTab === "res") renderCarRes(); renderBalProd(); carAuto();
   }, err => { console.error("Erro " + COL_BCG + ":", err); aviso("Sem acesso a " + COL_BCG + ": publique as regras novas no Firestore.", true); }));
   unsubs.push(onSnapshot(collection(db, COL_APR), snap => {
     balApr = {}; snap.forEach(dc => { balApr[dc.id] = dc.data(); }); renderBalanca();
