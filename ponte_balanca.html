@@ -36,6 +36,8 @@ const REF = doc(db, "teste_balanca", "atual");
 const $ = i => document.getElementById(i);
 let port = null, reader = null, lendo = false, buf = new Uint8Array(0), tmr = null;
 let atual = null, ultRecebido = 0, ultEnvio = 0, ultEnviado = null, seq = 0;
+let ultKgEnv = null, ultEstEnv = null, ultEvEnv = null;   // ultimo peso ao vivo enviado (para gravar menos)
+const ENVIO_MIN_MS = 1000, ENVIO_VIVO_MS = 20000, ENVIO_DELTA = 0.5;   // no maximo 1 gravacao/s, so se o peso mudar; sinal de vida a cada 20 s
 const MIN_LOG = 20;                     // abaixo disso a balança é considerada vazia (mínimo da balança)
 let evento = "";   // armado: vazia e pronta para registrar o próximo peso
 
@@ -47,7 +49,7 @@ function acha(s){
   return { kg: n, est: est };
 }
 async function envia(r){
-  ultEnvio = Date.now(); ultEnviado = r.kg + "|" + r.est + "|" + evento;
+  ultEnvio = Date.now(); ultEnviado = r.kg + "|" + r.est + "|" + evento; ultKgEnv = r.kg; ultEstEnv = r.est; ultEvEnv = evento;
   try {
     await setDoc(REF, { kg: r.kg, estavel: r.est === true, evento: evento, n: ++seq, t: serverTimestamp(), ms: Date.now(), unidade: "kg", nivel: nivel, saiu: saiu });
     $("nuvem").className = "s ok"; $("nuvem").textContent = "Nuvem: enviado às " + new Date().toLocaleTimeString("pt-BR");
@@ -126,10 +128,11 @@ function linha(txt){
   aoLer(r);
   $("peso").innerHTML = r.kg.toLocaleString("pt-BR") + "<small> kg</small>";
   $("est").className = r.est ? "ok" : "warn"; $("est").textContent = r.est === true ? "estável" : r.est === false ? "instável" : "";
-  if ((r.kg + "|" + r.est + "|" + evento) !== ultEnviado && Date.now() - ultEnvio > 300) envia(r);
+  const mudou = ultKgEnv === null || r.est !== ultEstEnv || evento !== ultEvEnv || Math.abs(r.kg - ultKgEnv) >= ENVIO_DELTA;
+  if (mudou && Date.now() - ultEnvio >= ENVIO_MIN_MS) envia(r);
 }
-/* pulso a cada 2 s enquanto a balança estiver falando: o celular sabe que a ponte está viva */
-setInterval(() => { if (lendo && atual && Date.now() - ultRecebido < 5000 && Date.now() - ultEnvio > 1800) envia(atual); }, 1000);
+/* sinal de vida a cada 20 s enquanto a balança estiver falando (o ERP e o celular sabem que a ponte está viva; grava pouco para não estourar a cota do Firebase) */
+setInterval(() => { if (lendo && atual && Date.now() - ultRecebido < 5000 && Date.now() - ultEnvio > ENVIO_VIVO_MS) envia(atual); }, 1000);
 setInterval(() => { if (lendo && Date.now() - ultRecebido > 6000){ $("st").className = "warn"; $("st").textContent = "Conectado, mas a balança não está enviando dados."; } }, 2000);
 
 function recebe(u){

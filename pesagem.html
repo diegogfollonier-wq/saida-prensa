@@ -673,7 +673,7 @@ $("hl").addEventListener("click", async e => {
 /* ---------- peso direto da balança (ponte_balanca.html no computador da prensa) ---------- */
 let bal = null, viaBalanca = false, travaBal = false;   // travaBal: depois de gravar pela balança, só libera quando ela esvaziar
 const BAL_FOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#0F4C6A"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#fff">&#9878;</text></svg>');
-function balOk(){ return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
+function balOk(){ return !!bal && Date.now() - (bal.ms || bal.rec) < 45000; }
 function pintarBal(){
   const b = $("bBal"), ok = balOk(); b.classList.toggle("hide", !ok); if (!ok) return;
   const pronto = bal.est && bal.kg > 0 && !travaBal;
@@ -683,7 +683,7 @@ function pintarBal(){
 try {
   onSnapshot(doc(db, "teste_balanca", "atual"), s => {
     const d = s.data(); if (!d) return;
-    bal = { kg: Number(d.kg), est: d.estavel === true, evento: d.evento || "", t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() };
+    bal = { kg: Number(d.kg), est: d.estavel === true, ms: Number(d.ms) || 0, evento: d.evento || "", t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() };
     if (bal.kg < 20) travaBal = false;   // balança vazia: pode pesar o próximo
     pintarBal();
   }, () => {});

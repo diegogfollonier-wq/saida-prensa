@@ -3940,6 +3940,7 @@ function renderXC(){
 /* ---------- Pesagens (teste): app de pesagem na prensa (pesagem.html). Só leitura; não entra em nenhum cálculo do estoque ---------- */
 const COL_PES = "teste_pesagens", COL_PESF = "teste_pesagens_fotos";
 let pesDocs = [], pesErro = "", pesDia = "";
+const COL_PESOP = "pesagens_operador"; let pesDocsT = [], pesDocsO = [];   // pesagens do app do operador (produção) + do app de teste
 const PES_ROT = { "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "PP natural": "PP Natural", "PP colorido": "PP Cor", "PET misto": "PET Misto/Cor" };
 const pesRot = m => PES_ROT[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : "—");
 function montarViewPesTeste(){
@@ -3993,24 +3994,25 @@ function balLinhas(){
   linhas.forEach(l => { l.st = l.desc ? "desc" : (!l.p ? "pesou" : (balApr[l.p.id] ? "aprov" : "pend")); });
   return linhas.sort((a, b) => b.ms - a.ms);
 }
-let liveBal = null, liveBalErro = "";
+let liveBal = null, liveBalErro = "", liveEsp = null;   // liveEsp = peso enviado pela placa ESP32 (teste em paralelo)
 function renderLiveBal(){
   const box = $("balLive"); if (!box) return;
   const L = liveBal, idade = L && L.ms ? (Date.now() - L.ms) / 1000 : null;
   let cls = "e", txt = "Sem sinal da ponte.";
   if (liveBalErro) txt = "Sem acesso aos dados da ponte (" + liveBalErro + ").";
   else if (idade != null){
-    if (idade < 10){ cls = "ok"; txt = "Ponte conectada · lendo a balança"; }
-    else if (idade < 60){ cls = "w"; txt = "Sinal instável · última leitura há " + Math.round(idade) + " s"; }
+    if (idade < 45){ cls = "ok"; txt = "Ponte conectada · lendo a balança"; }
+    else if (idade < 120){ cls = "w"; txt = "Sinal instável · última leitura há " + Math.round(idade) + " s"; }
     else { const m = Math.floor(idade / 60); txt = "Sem sinal da ponte há " + (m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"); }
   }
-  const kg = L && L.kg != null ? Number(L.kg) : null, vivo = idade != null && idade < 60;
+  const kg = L && L.kg != null ? Number(L.kg) : null, vivo = idade != null && idade < 120;
   const nivelTxt = L && L.nivel != null ? (L.nivel < 20 ? "vazia" : fmtNum(Math.round(L.nivel)) + " kg") : "—", saiuTxt = L && L.saiu ? fmtNum(Math.round(L.saiu)) + " kg" : "—";
   const ult = balEv.filter(e => !e.desc).slice(0, 6);
   box.innerHTML = `<div class="muted" style="font-size:12.5px">Ponte da balança (cópia ao vivo, só leitura)</div><div class="bl-st ${cls}">${esc(txt)}</div>
     <div class="bl-peso" style="${vivo ? "" : "opacity:.45"}">${kg != null ? fmtNum(Math.round(kg * 10) / 10) : "—"} <small>kg</small></div>
     <div class="${vivo && L.estavel ? "bl-st ok" : "muted"}">${kg == null ? "" : (L.estavel ? "estável" : "oscilando")}</div>
     <div class="muted" style="margin-top:4px;font-size:12.5px">${L && L.ms ? "Última leitura às " + new Date(L.ms).toLocaleTimeString("pt-BR", { timeZone: TZ }) : "Nenhuma leitura recebida"}</div>
+    ${liveEsp && liveEsp.ms ? `<div class="muted" style="margin-top:6px;font-size:13px;padding:6px 8px;border:1px dashed var(--line);border-radius:8px">Placa ESP32 (teste): <b>${fmtNum(Math.round(Number(liveEsp.kg) * 10) / 10)} kg</b> ${liveEsp.estavel ? "estável" : "oscilando"} · há ${Math.max(0, Math.round((Date.now() - liveEsp.ms) / 1000))} s</div>` : ""}
     <div class="bl-2"><div><span>Na balança agora (degrau confirmado)</span><b>${nivelTxt}</b></div><div><span>Já saiu desde que foi ocupada</span><b>${saiuTxt}</b></div></div>
     <div class="bl-l"><b>Últimos registros no ERP</b>${ult.length ? ult.map(e => `<div><span>${esc(e.data ? e.data.split("-").reverse().slice(0, 2).join("/") : "")} ${esc(e.hora)}</span><b>${fmtNum(e.kg)} kg</b></div>`).join("") : '<div class="muted">Nenhum registro ainda.</div>'}</div>
     <div class="muted" style="margin-top:8px;font-size:12px">A leitura da balança continua na página da ponte, que precisa ficar aberta no computador da balança. <a href="ponte_balanca.html" target="_blank" style="color:var(--blue)">Abrir a ponte</a></div>`;
@@ -5097,10 +5099,16 @@ function iniciarListeners(){
     pedInit = true; renderPedidos();
   }, err => console.warn("Erro pedidos:", err))); }
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
-    pesDocs = []; pesErro = "";
-    snap.forEach(dc => { const d = dc.data(); pesDocs.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "" }); });
-    renderPesTeste();
+    pesDocsT = []; pesErro = "";
+    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", evento: d.evento || "" }); });
+    pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste();
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
+  unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
+    pesDocsO = [];
+    snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
+    pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste();
+  }, err => console.warn("Erro " + COL_PESOP + ":", err)));
+  unsubs.push(onSnapshot(doc(db, "teste_balanca", "esp32"), snap => { liveEsp = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
   unsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { liveBal = snap.exists() ? snap.data() : null; liveBalErro = ""; renderLiveBal(); }, err => { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1500)), snap => {
     balEv = []; balErro = "";
