@@ -57,6 +57,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .qtd button small{display:block;font-size:13px;font-weight:700;color:var(--txt2)}
 .qtd button.on{border-color:var(--ok);background:#1d5a45}
 .qtd.pisca button{border-color:var(--warn)}
+.alertaQ{margin:10px 0;background:#d62d2d;color:#fff;border-radius:16px;padding:16px 10px;text-align:center;font-size:30px;font-weight:900;animation:pulsaQ .7s infinite alternate}.alertaQ small{display:block;font-size:15px;font-weight:600;margin-top:4px}@keyframes pulsaQ{from{opacity:1}to{opacity:.55}}
 .res{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--txt2)}
 .res b{color:var(--txt)}
 .carga{width:100%;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:18px;padding:0 12px;margin:6px 0 10px}
@@ -79,6 +80,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   </div>
   <div id="vPeso" class="hide">
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
+    <div class="alertaQ hide" id="alertaQ">⚠ ESCOLHA 1, 2 OU 3 FARDOS<small>O peso está na balança e ainda não foi gravado</small></div>
     <div class="matG"><b id="matNome"></b></div>
     <div class="qtd" id="qtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div>
     <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
@@ -125,6 +127,7 @@ const ls = {
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
 let operador = ls.get("cgNome", ""), material = ls.get("cgMat", ""), carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
+let semQtd = false, ultVibQ = 0;
 let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
 let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []);
 
@@ -162,7 +165,7 @@ const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
 
 /* ---------- captura ---------- */
 function tick(){
-  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"];
+  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"]; semQtd = false;
   if (!vivo()){
     sin = ["Sem sinal da balança", "er"]; estIni = 0; $("kg").innerHTML = "—<small>kg</small>";
     const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
@@ -182,12 +185,13 @@ function tick(){
       vazioDesde = 0;
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
       pct = Math.min(1, (agora - estIni) / CONF_MS);
-      if (!qtd){ hint = "ESCOLHA 1, 2 OU 3 FARDOS"; }
+      if (!qtd){ hint = "ESCOLHA 1, 2 OU 3 FARDOS"; semQtd = tela === "peso"; }
       else if (pct < 1){ hint = "Estabilizando…"; }
       else if (tela === "peso"){ capturar(kg); hint = ""; pct = 1; }
     }
   }
   $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
+  $("alertaQ").classList.toggle("hide", !semQtd); if (semQtd && agora - ultVibQ > 2500){ ultVibQ = agora; vibra([300, 120, 300]); }
   $("qtd").classList.toggle("pisca", !qtd && vivo() && !!bal && bal.kg >= MIN_KG && !trava);
   const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
   if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
@@ -256,7 +260,7 @@ pinta(); enviarFila();
     const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf")) || null;
     return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
       qtd: (typeof qtd !== "undefined" ? qtd : 0) || 0, carga: (typeof carga !== "undefined" ? carga : "") || "",
-      sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
+      semqtd: !!semQtd, sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
       fila: (typeof fila !== "undefined" ? fila.length : 0), net: (typeof semNet !== "undefined" ? !semNet : navigator.onLine !== false),
       ult_kg: h ? h.kg : 0, ult_mat: h ? rotulo(h.material) : "", ult_ms: h ? h.ms : 0, ult_fardos: h && h.fardos ? h.fardos : 0, ms: Date.now() };
   }
@@ -269,7 +273,7 @@ pinta(); enviarFila();
   }
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    const e = estado(false), sig = [e.operador, e.tela, e.material, e.qtd, e.carga, e.sinal, e.trava, e.fila, e.net, e.ult_ms, e.est, Math.round((e.kg || 0) / 5)].join("|"), agora = Date.now();
+    const e = estado(false), sig = [e.operador, e.tela, e.material, e.qtd, e.carga, e.sinal, e.trava, e.fila, e.net, e.ult_ms, e.est, Math.round((e.kg || 0) / 5), e.semqtd].join("|"), agora = Date.now();
     if ((sig !== ultSig && agora - ultW > 3000) || agora - ultW > 15000){ ultSig = sig; envia(false); }
   }, 1000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") envia(true); });
