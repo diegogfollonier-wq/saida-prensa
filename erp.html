@@ -4293,6 +4293,7 @@ async function carEnviarPedido(tipo, nome, seg){
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   try { await navigator.clipboard.writeText(txt); } catch (e) {}
   aviso((tipo === "mtr" ? "Pedido de MTR" : "Pedido de NF") + " aberto no WhatsApp (e copiado)");
+  if (tipo === "nf" && h.nota_id && ehAdmin){ const nt = expNotas.find(x => x.id === h.nota_id); if (nt && !nt.ped){ try { await updateDoc(doc(db, COL_EXP, nt.id), { pedido_nf: new Date().toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) }); } catch (e) { console.warn(e); } } }
 }
 async function carEncerrar(nome){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
@@ -4308,8 +4309,22 @@ async function carEncerrar(nome){
     validar: d => !d.cliente ? "Selecione o cliente." : !String(d.placa || "").trim() ? "Informe a placa." : "" });
   if (!r) return;
   const t = Date.now(), fid = "_carga_fim_app_" + (n + "_" + t).replace(/[^A-Z0-9_-]/g, "_");
-  await setDoc(doc(db, COL_BCG, fid), { nome, app: true, finalizada: true, fid, dia: diaKey(new Date(L[0].ms)), fechada_ms: t, cliente: r.cliente, placa: String(r.placa).trim().toUpperCase(), motorista: String(r.motorista || "").trim(), total_kg: Math.round(tk * 10) / 10, fardos: tf });
-  aviso("Carregamento encerrado ✔ — agora envie os pedidos de NF e MTR");
+  /* lanca (ou completa) o caminhao na Base Diária: cliente, placa, data, hora de inicio e fim, fardos por material e peso total */
+  const hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  const asc = L.slice().sort((a, b) => a.ms - b.ms), ini = asc[0].ms, fimMs = asc[asc.length - 1].ms, dia = diaKey(new Date(ini)), placaN = normPlaca(r.placa), cli = String(r.cliente).trim();
+  const pm = {}; L.forEach(p => { const m = p.rot || p.material || "Material a definir"; (pm[m] ||= { f: 0, kg: 0 }); pm[m].f += p.fardos || 1; pm[m].kg += p.peso; });
+  const mats = Object.keys(pm).sort((a, b) => pm[b].kg - pm[a].kg).map(m => ({ m, q: pm[m].f, u: "fardos" }));
+  const obsApp = "App de carregamento: " + tf + " fardo(s), " + fmtNum(Math.round(tk)) + " kg (" + Object.keys(pm).map(m => m + " " + fmtNum(Math.round(pm[m].kg)) + " kg").join(", ") + ")";
+  const ex = expNotas.find(x => !x.nf && normPlaca(x.placa) === placaN && x.data === dia && pvNorm(x.cliente) === pvNorm(cli));
+  let notaId = "";
+  try {
+    if (ex){ notaId = ex.id; await updateDoc(doc(db, COL_EXP, ex.id), { peso_kg: Math.round(tk), materiais: mats, hr_inicio: ex.hi || hm(ini), hr_final: ex.hf || hm(fimMs), obs: ex.obs ? ex.obs + " | " + obsApp : obsApp }); }
+    else { notaId = "CAM" + dia.replace(/-/g, "") + "_" + (placaN || "S") + "_" + t.toString(36);
+      await setDoc(doc(db, COL_EXP, notaId), { data: dia, cliente: cli, placa: placaN, mtr: "", nf: "", peso_kg: Math.round(tk), peso_veolia: null, valor: null, materiais: mats, obs: obsApp, status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: hm(ini), hr_final: hm(fimMs), origem: "app carregamento", criado_em: serverTimestamp() }); }
+  } catch (e) { console.warn("base diaria:", e); aviso("Encerrou, mas não consegui lançar na Base Diária: " + (e && e.message ? e.message : e), true); notaId = ""; }
+  await setDoc(doc(db, COL_BCG, fid), { nome, app: true, finalizada: true, fid, nota_id: notaId, dia, fechada_ms: t, cliente: cli, placa: String(r.placa).trim().toUpperCase(), motorista: String(r.motorista || "").trim(), total_kg: Math.round(tk * 10) / 10, fardos: tf });
+  if (notaId) aviso("Carregamento encerrado ✔ e lançado na Base Diária — agora envie os pedidos de NF e MTR");
+  else aviso("Carregamento encerrado ✔ — agora envie os pedidos de NF e MTR");
 }
 async function carAppFinalizar(acao, nome, seg){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
