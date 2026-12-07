@@ -4069,7 +4069,7 @@ function renderBalanca(){
   $("balErro").innerHTML = balErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso a "${COL_BEV}" ou "${COL_APR}".</b><div class="txt mono" style="margin-top:6px">${esc(balErro)}</div><div class="muted" style="margin-top:6px">Acrescente as regras novas no Firestore (arquivo regras_firestore.txt) e publique.</div></div>` : "";
   const todas = balLinhas(), hj = diaKey(new Date());
   const dias = [...new Set(todas.map(l => l.data).filter(Boolean))].sort().reverse();
-  if (balDia !== "__t" && !dias.includes(balDia)) balDia = dias.includes(hj) ? hj : (dias[0] || "__t");
+  if (balDia !== "__t" && !dias.includes(balDia)) balDia = "__t";
   const sel = $("balDiaSel"), opt = ["<option value=\"__t\">Todos os dias</option>"].concat(dias.map(d => `<option value="${d}">${fmtDiaKey(d)}${d === hj ? " (hoje)" : ""}</option>`)).join("");
   if (sel.dataset.o !== opt){ sel.innerHTML = opt; sel.dataset.o = opt; }
   sel.value = balDia; $("balStSel").value = balSt;
