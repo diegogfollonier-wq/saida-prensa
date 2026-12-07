@@ -95,6 +95,7 @@ const MATS = [
   ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
   ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"]
 ];
+const SEM_FARDO_MS = 30000;
 const MIN_KG = 125, VAZIA_KG = 20, TOL = 2, CONF_MS = 3000, DESFAZ_MS = 10000, VIVO_MS = 75000;
 
 const $ = i => document.getElementById(i);
@@ -110,13 +111,13 @@ const ls = {
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
 let operador = ls.get("opNome", ""), material = "", tela = "mat";
-let vazioDesde = 0;
+let vazioDesde = 0, vaziaPeso = 0;
 let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
 let erroEnvio = "";
 let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
 
 function mostra(v){
-  tela = v;
+  tela = v; vaziaPeso = 0;
   $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok");
   if (v === "mat") material = "";
   pinta();
@@ -154,10 +155,11 @@ function tick(){
     const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
     hint = erroLeitura ? "Celular sem acesso aos dados (" + erroLeitura + ")" : (pi != null && pi < 90 ? "Placa ligada, mas a balança não manda dados" : "Placa desligada ou sem Wi-Fi"); estIni = 0; $("kg").innerHTML = "—<small>kg</small>"; }
   else {
-    sin = ["Balança conectada", "ok"]; const kg = bal.kg;
+    sin = ["Balança conectada", "ok"]; const kg = bal.kg; if (kg >= VAZIA_KG) vaziaPeso = 0;
     $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
-    if (kg < VAZIA_KG){ if (!vazioDesde) vazioDesde = agora; if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("opTrava", false); } estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material"; }
-    else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
+    if (kg < VAZIA_KG){ if (!vazioDesde) vazioDesde = agora; if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("opTrava", false); } estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material";
+      if (tela === "peso"){ if (!vaziaPeso) vaziaPeso = agora; const f = Math.ceil((SEM_FARDO_MS - (agora - vaziaPeso)) / 1000); if (f <= 0){ mostra("mat"); return; } hint += " · volta em " + f + " s"; } }
+    else if (trava){ vaziaPeso = 0; vazioDesde = 0; estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
     else if (!bal.est){ estIni = 0; hint = "Aguarde estabilizar…"; }
     else if (kg < MIN_KG){ estIni = 0; hint = "Peso baixo (mínimo " + MIN_KG + " kg)"; }
     else {
