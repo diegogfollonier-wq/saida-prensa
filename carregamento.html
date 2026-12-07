@@ -45,7 +45,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .nome input{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:22px;padding:0 14px;margin-top:10px}
 .matG{text-align:center;margin:6px 0 12px}.matG b{font-size:34px;font-weight:900}
 .okBox{margin-top:40px;background:rgba(52,210,123,.16);border:3px solid var(--ok);border-radius:24px;padding:34px 12px;text-align:center}
-.okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:40px;font-weight:900;color:var(--ok)}
+.okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:56px;font-weight:900;color:var(--ok);letter-spacing:1px}.okProx{font-size:34px;font-weight:800;margin-top:10px}
 #manual{margin-top:14px;background:var(--card);border:2px solid var(--warn);border-radius:18px;padding:14px;text-align:center}
 .mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
 #kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
@@ -86,7 +86,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
     <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
   </div>
   <div id="vOk" class="hide">
-    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okTxt">GRAVADO</div><div class="okProx">Próximo fardo</div></div>
     <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
   </div>
 </div>
@@ -203,7 +203,7 @@ function capturar(kg){
   ult = { id: id }; ultT = agora;
   $("ult").classList.remove("hide"); $("uTxt").textContent = n + (n > 1 ? " fardos · " : " fardo · ") + fmt(d.peso_kg) + " kg";
   $("okMat").textContent = rotulo(material); $("okQ").textContent = n + (n > 1 ? " fardos" : " fardo"); $("okKg").textContent = fmt(d.peso_kg) + " kg";
-  vibra([80, 40, 80]); mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("peso"); }, 3000); enviarFila();
+  vibra([80, 40, 80]); mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("peso"); }, 5000); enviarFila();
 }
 const voando = {}, cancelados = {};
 function enviarFila(){
