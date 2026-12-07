@@ -4003,7 +4003,7 @@ function balLinhas(){
   const linhas = [], usados = new Set();
   balEv.forEach(e => { const p = porEv[e.id]; if (p) usados.add(p.id); linhas.push({ k: e.id, data: e.data, hora: e.hora, ms: e.ms, kg: e.kg, p, desc: e.desc }); });
   pesDocs.forEach(p => { if (usados.has(p.id) || p.leitura !== "balanca") return; linhas.push({ k: p.id, data: p.data, hora: p.hora, ms: p.ms, kg: p.peso, p }); });
-  linhas.forEach(l => { l.st = l.desc ? "desc" : (!l.p ? "pesou" : (balApr[l.p.id] ? "aprov" : "pend")); });
+  linhas.forEach(l => { l.st = l.desc ? "desc" : (!l.p ? (balApr[l.k] ? "aprov" : "pesou") : (balApr[l.p.id] ? "aprov" : "pend")); });
   return linhas.sort((a, b) => b.ms - a.ms);
 }
 let liveBal = null, liveBalErro = "", liveEsp = null, livePlaca = null;   // liveEsp = peso enviado pela placa ESP32 (teste em paralelo)
@@ -4051,6 +4051,7 @@ function montarViewBalanca(){
     const b = e.target.closest("button[data-bal]"); if (!b) return; const a = b.dataset.bal;
     if (a === "apr") run(() => balAprovar([b.dataset.id]));
     else if (a === "des") run(() => balDesfazer(b.dataset.id));
+    else if (a === "apre") run(() => balAprovarEvento(b.dataset.id));
     else if (a === "aju") run(() => balAjustarPeso(b.dataset.id));
     else if (a === "dsc") run(() => balDescartar(b.dataset.id));
     else if (a === "dop") run(async () => { if (!confirm("Apagar este registro do operador? Não dá para desfazer.")) return; await deleteDoc(doc(db, COL_PESOP, b.dataset.id)); });
@@ -4083,7 +4084,7 @@ function renderBalanca(){
   const por = {}; G.forEach(l => { const o = (por[l.p.material] ||= { n: 0, kg: 0, ap: 0, pe: 0 }); o.n++; o.kg += l.kg; if (l.st === "aprov") o.ap += l.kg; else o.pe += l.kg; });
   $("balResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].n - por[a].n).map(m => { const o = por[m]; return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(o.n)}</td><td class="num">${fmtNum(Math.round(o.kg))}</td><td class="num">${fmtNum(Math.round(o.ap))}</td><td class="num">${fmtNum(Math.round(o.pe))}</td></tr>`; }).join("") || vazio(5, "Nenhum fardo gravado neste período.");
   tb.innerHTML = L.map(l => {
-    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p.id)}">Desfazer</button>` : "", aju = !balEv.some(x => x.id === l.k) ? (pesDocsO.some(x => x.id === l.k) && l.st === "pend" ? ` <button class="btn sm danger" data-bal="dop" data-id="${esc(l.k)}">Descartar</button>` : "") : (l.st === "desc" ? ` <button class="btn sm" data-bal="rest" data-id="${esc(l.k)}">Restaurar</button>` : ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button> <button class="btn sm danger" data-bal="dsc" data-id="${esc(l.k)}">Descartar</button>`);
+    const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "pesou" ? `<button class="btn sm pri" data-bal="apre" data-id="${esc(l.k)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p ? l.p.id : l.k)}">Desfazer</button>` : "", aju = !balEv.some(x => x.id === l.k) ? (pesDocsO.some(x => x.id === l.k) && l.st === "pend" ? ` <button class="btn sm danger" data-bal="dop" data-id="${esc(l.k)}">Descartar</button>` : "") : (l.st === "desc" ? ` <button class="btn sm" data-bal="rest" data-id="${esc(l.k)}">Restaurar</button>` : ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button> <button class="btn sm danger" data-bal="dsc" data-id="${esc(l.k)}">Descartar</button>`);
     return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b></td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${aju}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso neste período.");
 }
@@ -4403,6 +4404,13 @@ async function balAjustarPeso(id){
   await updateDoc(doc(db, COL_BEV, id), { kg, kg_original: e.kgOrig != null ? e.kgOrig : e.kg, ajustado_ms: Date.now(), ajustado_por: por });
   if (balCarga[id]) await updateDoc(doc(db, COL_BCG, id), { kg });
   aviso("Peso ajustado ✔");
+}
+async function balAprovarEvento(id){
+  const e = balEv.find(x => x.id === id); if (!e) return;
+  const r = await abrirModal({ titulo: "Aprovar pesagem", html: `<p>Aprovar <b>${fmtNum(Math.round(e.kg))} kg</b> (${esc(e.hora)}) sem material?</p><p class="muted">Por enquanto a aprovação só marca como conferido. Ainda não altera o estoque.</p>`, ok: "Aprovar" });
+  if (!r) return;
+  await setDoc(doc(db, COL_APR, id), { pesagem_id: "", evento: id, material: "", peso_kg: e.kg, data: e.data, hora: e.hora, aprovado_ms: Date.now(), aprovado_por: (auth.currentUser || {}).email || "" });
+  aviso("Aprovado ✔");
 }
 async function balDesfazer(id){
   const r = await abrirModal({ titulo: "Desfazer aprovação", html: "<p>Voltar este fardo para pendente?</p>", ok: "Desfazer" });
