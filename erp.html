@@ -4359,7 +4359,7 @@ function renderCarBal(soTotal){
     const gm = {}; appL.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { n: 0, f: 0, kg: 0 }); gm[m].n++; gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
     const tk = appL.reduce((t, p) => t + p.peso, 0), tf = appL.reduce((t, p) => t + (p.fardos || 1), 0);
     $("carBalApp").innerHTML = appL.length ? `<div class="panel" style="margin:12px 0"><b>Fardos pesados no app de carregamento · ${esc(carNome.trim())}</b> <span class="muted">(estes pesos é que valem para o total e para o WhatsApp)</span>
-      <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th></tr></thead><tbody>`
+      <div class="table-wrap" style="margin-top:8px;display:block;width:fit-content;max-width:100%"><table style="width:auto"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th></tr></thead><tbody>`
       + appL.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td></tr>`).join("")
       + `</tbody></table></div><div class="muted" style="margin-top:6px">` + Object.keys(gm).map(m => `${esc(m)}: ${gm[m].f} fardo(s), ${fmtNum(Math.round(gm[m].kg))} kg`).join(" · ") + `<br><b>Total: ${fmtNum(tf)} fardo(s), ${fmtNum(Math.round(tk))} kg</b></div></div>` : "";
   }
