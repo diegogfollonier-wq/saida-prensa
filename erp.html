@@ -4002,7 +4002,7 @@ function balLinhas(){
   const porEv = {}; pesDocs.forEach(p => { if (p.evento) porEv[p.evento] = p; });
   const linhas = [], usados = new Set();
   balEv.forEach(e => { const p = porEv[e.id]; if (p) usados.add(p.id); linhas.push({ k: e.id, data: e.data, hora: e.hora, ms: e.ms, kg: e.kg, p, desc: e.desc }); });
-  pesDocs.forEach(p => { if (usados.has(p.id) || p.leitura !== "balanca") return; linhas.push({ k: p.id, data: p.data, hora: p.hora, ms: p.ms, kg: p.peso, p }); });
+  pesDocs.forEach(p => { if (usados.has(p.id) || (p.leitura !== "balanca" && !(p.leitura === "manual" && pesDocsO.includes(p)))) return; linhas.push({ k: p.id, data: p.data, hora: p.hora, ms: p.ms, kg: p.peso, p }); });
   linhas.forEach(l => { l.st = l.desc ? "desc" : (!l.p ? (balApr[l.k] ? "aprov" : "pesou") : (balApr[l.p.id] ? "aprov" : "pend")); });
   return linhas.sort((a, b) => b.ms - a.ms);
 }
@@ -4085,7 +4085,7 @@ function renderBalanca(){
   $("balResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].n - por[a].n).map(m => { const o = por[m]; return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(o.n)}</td><td class="num">${fmtNum(Math.round(o.kg))}</td><td class="num">${fmtNum(Math.round(o.ap))}</td><td class="num">${fmtNum(Math.round(o.pe))}</td></tr>`; }).join("") || vazio(5, "Nenhum fardo gravado neste período.");
   tb.innerHTML = L.map(l => {
     const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "pesou" ? `<button class="btn sm pri" data-bal="apre" data-id="${esc(l.k)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p ? l.p.id : l.k)}">Desfazer</button>` : "", aju = !balEv.some(x => x.id === l.k) ? (pesDocsO.some(x => x.id === l.k) && l.st === "pend" ? ` <button class="btn sm danger" data-bal="dop" data-id="${esc(l.k)}">Descartar</button>` : "") : (l.st === "desc" ? ` <button class="btn sm" data-bal="rest" data-id="${esc(l.k)}">Restaurar</button>` : ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button> <button class="btn sm danger" data-bal="dsc" data-id="${esc(l.k)}">Descartar</button>`);
-    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b></td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${aju}</td></tr>`;
+    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b>${l.p && l.p.leitura === "manual" ? ' <span class="muted" style="font-size:11px">digitado</span>' : ""}</td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${aju}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso neste período.");
 }
 async function balAprovar(ids){

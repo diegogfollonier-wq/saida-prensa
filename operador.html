@@ -47,6 +47,10 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .matG{text-align:center;margin:6px 0 12px}.matG b{font-size:34px;font-weight:900}
 .okBox{margin-top:40px;background:rgba(52,210,123,.16);border:3px solid var(--ok);border-radius:24px;padding:34px 12px;text-align:center}
 .okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:40px;font-weight:900;color:var(--ok)}
+#manual{margin-top:14px;background:var(--card);border:2px solid var(--warn);border-radius:18px;padding:14px;text-align:center}
+.mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
+#kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
+#bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
 </style>
 </head>
@@ -69,6 +73,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
     <div class="matG"><b id="matNome"></b></div>
     <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
+    <div id="manual" class="hide"><div class="mTit">Sem internet. Digite o peso do fardo:</div><input id="kgMan" type="text" inputmode="decimal" placeholder="kg" autocomplete="off"><button id="bMan">GRAVAR</button><div class="mSub">Fica guardado no celular e é enviado quando a internet voltar.</div></div>
   </div>
   <div id="vOk" class="hide">
     <div class="okBox"><div class="okMat" id="okMat"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
@@ -80,6 +85,15 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+/* abre sem internet: registra o service worker; na 1a vez recarrega uma vez para guardar tudo */
+try {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      try { if (!localStorage.getItem("opSw")) { localStorage.setItem("opSw", "1"); setTimeout(() => location.reload(), 800); } } catch (e) {}
+    });
+  }
+} catch (e) {}
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
   storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
@@ -148,6 +162,21 @@ let placa = null, erroLeitura = "";
 try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
 const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
 
+/* ---------- internet (so para liberar a digitacao do peso) ---------- */
+let semNet = false;
+function checaNet(){
+  if (navigator.onLine === false){ semNet = true; return; }
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 5000);
+  fetch("https://www.gstatic.com/generate_204", { mode: "no-cors", cache: "no-store", signal: c.signal })
+    .then(() => { semNet = false; }).catch(() => { semNet = true; }).finally(() => clearTimeout(t));
+}
+setInterval(checaNet, 6000); checaNet();
+window.addEventListener("offline", () => { semNet = true; }); window.addEventListener("online", checaNet);
+$("bMan").onclick = () => {
+  const v = parseFloat(String($("kgMan").value).replace(",", "."));
+  if (!(v >= 20 && v <= 5000)) { toast("Digite um peso entre 20 e 5000 kg"); return; }
+  $("kgMan").value = ""; capturar(Math.round(v * 10) / 10, true);
+};
 /* ---------- captura automática ---------- */
 function tick(){
   const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"];
@@ -170,15 +199,16 @@ function tick(){
       else { capturar(kg); hint = ""; pct = 1; }
     }
   }
+  $("manual").classList.toggle("hide", !(tela === "peso" && semNet && !vivo()));
   $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
   const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
   if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
   else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
 }
-function capturar(kg){
-  trava = true; ls.set("opTrava", true); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+function capturar(kg, manual){
+  trava = !manual; ls.set("opTrava", !manual); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
-    peso_lido_kg: kg, leitura: "balanca", evento: bal && bal.evento || "", operador: operador, origem: "app operador", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+    peso_lido_kg: kg, leitura: manual ? "manual" : "balanca", evento: manual ? "" : (bal && bal.evento || ""), operador: operador, origem: "app operador", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("opFila", fila);
   hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, st: "fila" }); hist.length = Math.min(hist.length, 300); ls.set("opHist", hist);
   ult = { id: id, kg: d.peso_kg, mat: material }; ultT = agora;
