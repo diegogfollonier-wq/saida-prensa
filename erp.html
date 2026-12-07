@@ -4342,7 +4342,13 @@ function renderCarBal(soTotal){
   const kg = mine.reduce((t, c) => t + (Number(c.kg) || 0), 0), ms = mine.map(c => c.ms).sort((a, b) => a - b);
   const hh = m => new Date(m).toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const noInt = L.filter(l => !l.marcado && !l.outra), kgLivre = noInt.reduce((t, l) => t + l.e.kg, 0);
-  $("carBalTot").innerHTML = n
+  const appT = carPesosApp(n).filter(p => !carSel || (p.ms >= carSel.de && diaKey(new Date(p.ms)) === diaKey(new Date(carSel.de))));
+  const tkA = appT.reduce((t, p) => t + p.peso, 0), tfA = appT.reduce((t, p) => t + (p.fardos || 1), 0), msA = appT.map(p => p.ms).sort((a, b) => a - b);
+  $("carBalTot").innerHTML = (n && appT.length)
+    ? `<div class="panel" style="text-align:center;padding:22px 12px;margin:12px 0"><div class="muted" style="font-size:15px">TOTAL CARREGADO · ${esc(carNome.trim())}</div>
+        <div style="font-size:84px;font-weight:800;line-height:1.05;margin:6px 0">${fmtNum(Math.round(tkA))} <span style="font-size:32px;font-weight:600">kg</span></div>
+        <div class="muted">${fmtNum(tfA)} fardo(s) em ${fmtNum(appT.length)} pesada(s) · de ${hh(msA[0])} até ${hh(msA[msA.length - 1])}</div></div>`
+    : n
     ? `<div class="panel" style="text-align:center;padding:22px 12px;margin:12px 0"><div class="muted" style="font-size:15px">TOTAL CARREGADO · ${esc(carNome.trim())}</div>
         <div style="font-size:84px;font-weight:800;line-height:1.05;margin:6px 0">${fmtNum(Math.round(kg))} <span style="font-size:32px;font-weight:600">kg</span></div>
         <div class="muted">${fmtNum(mine.length)} peso(s) marcado(s)${ms.length ? " · de " + hh(ms[0]) + " até " + hh(ms[ms.length - 1]) : ""}</div>
