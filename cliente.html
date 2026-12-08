@@ -285,9 +285,11 @@ async function carregarDocs(){
     const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const ds = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => (x.data || "") >= lim).sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.tipo || "").localeCompare(b.tipo || ""));
     docsCache = {}; ds.forEach(x => { docsCache[x.id] = x; });
-    L.innerHTML = ds.length ? ds.map(x => `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:8px 0;border:1px solid #2f5f7a;border-radius:12px;background:#0f2e40">
-      <div style="flex:1;color:#fff"><b style="color:#fff;font-size:16px">${x.tipo === "mtr" ? "MTR" : "Nota fiscal"} ${x.num ? "nº " + String(x.num).replace(/[<>&]/g, "") : ""}</b><div style="color:#cfe0ea;font-size:14px">${(x.data || "").split("-").reverse().join("/")}${x.peso_kg ? " · " + fN(x.peso_kg) + " kg" : ""}</div></div>
-      ${x.img ? `<button data-doc="${x.id}" style="padding:10px 14px;border-radius:10px;border:0;background:#5EAAEC;color:#04202e;font-weight:700">Abrir</button>` : '<span style="color:#cfe0ea;font-size:13px">sem arquivo</span>'}</div>`).join("") : '<div style="padding:14px;color:#9fb6c3">Nenhum documento nos últimos 30 dias.</div>';
+    const dias = []; ds.forEach(x => { let g = dias.find(d => d.data === x.data); if (!g){ g = { data: x.data, itens: [] }; dias.push(g); } g.itens.push(x); });
+    const chip = x => { const t = (x.tipo === "mtr" ? "MTR " : "NF ") + String(x.num || "").replace(/[<>&]/g, ""), kg = x.peso_kg && x.tipo !== "mtr" ? " · " + fN(x.peso_kg) + " kg" : "";
+      return x.img ? `<button data-doc="${x.id}" style="padding:8px 12px;border-radius:10px;border:0;background:#5EAAEC;color:#04202e;font-weight:700;font-size:14px">${t}${kg}</button>` : `<span style="padding:8px 12px;border-radius:10px;border:1px dashed #5a7f94;color:#cfe0ea;font-size:14px" title="sem arquivo">${t}${kg}</span>`; };
+    L.innerHTML = dias.length ? dias.map(g => `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:6px 0;border:1px solid #2f5f7a;border-radius:12px;background:#0f2e40">
+      <b style="color:#fff;min-width:46px;font-size:16px">${(g.data || "").split("-").reverse().slice(0, 2).join("/")}</b><div style="display:flex;gap:8px;flex-wrap:wrap">${g.itens.map(chip).join("")}</div></div>`).join("") : '<div style="padding:14px;color:#cfe0ea">Nenhum documento nos últimos 30 dias.</div>';
   } catch (e) { L.innerHTML = '<div style="padding:14px;color:#f08a8a">Não foi possível carregar os documentos agora.</div>'; }
 }
 let docsCache = {};
