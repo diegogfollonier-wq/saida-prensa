@@ -192,7 +192,7 @@
   <script>
     /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
        Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
-    var VERSAO_PAGINA="2026-12-08-c";
+    var VERSAO_PAGINA="2026-12-08-e";
     (function () {
       try {
         var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
@@ -260,6 +260,7 @@
       <button class="btn-op btn-roxo" onclick="iniciarMassaTodos()">LER TODOS OS FARDOS</button>
       <button class="btn-op btn-continuar" onclick="abrirSelecaoMaterialMassa()">LER UM MATERIAL ESPECÍFICO</button>
       <button class="btn-op btn-finalizar" onclick="iniciarConsultaFardo()">CONSULTAR FARDO (BIPAR)</button>
+      <button class="btn-op btn-prensa" onclick="iniciarProcurarFardo()">PROCURAR FARDO</button>
     </div>
   </div>
 
@@ -430,6 +431,12 @@
     </div>
   </div>
 
+  <!-- PROCURAR UM FARDO PELO SINAL DA ETIQUETA -->
+  <div id="win-procurar" class="janela">
+    <div class="header-bar bg-roxo"><span>PROCURAR FARDO</span></div>
+    <div id="procurarArea" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
+
   <!-- JANELA 4: PÓS-ACEITE NO CARREGAMENTO -->
   <div id="win-pos-carga" class="janela">
     <div class="header-bar bg-azul">
@@ -555,6 +562,96 @@
       document.getElementById("navMenu").textContent = "⌂ MENU";
       document.body.classList.toggle("com-nav", idJanela !== "win-inicio");
       window.scrollTo(0, 0);
+      if (idJanela !== "win-procurar" && window.AndroidSingleTag && typeof window.AndroidSingleTag.pararProcura === "function") {
+        window.AndroidSingleTag.pararProcura();
+      }
+    }
+
+    // ===== PROCURAR FARDO: escolhe material -> fardo -> barra de proximidade =====
+    let procFardos = [], procMaterial = null, procAlvo = null, procTimer = null;
+
+    function procArea(html) {
+      document.getElementById("procurarArea").innerHTML = html;
+      window.scrollTo(0, 0);
+    }
+
+    window.iniciarProcurarFardo = async function() {
+      encerraAntenaMassaSeAtiva();
+      modoAtual = "PROCURAR";
+      procMaterial = null; procAlvo = null;
+      mostrarJanela("win-procurar");
+      const seq = navSeq;
+      procArea(`<div class="consulta-sub">Carregando estoque...</div>`);
+      try {
+        const snap = await getDocs(collection(db, "estoque_atual"));
+        const lista = [];
+        snap.forEach(d => {
+          const x = d.data();
+          lista.push({ epc: String(x.epc || d.id).trim().toUpperCase(), material: (x.material || "Sem Material").trim(),
+            peso_kg: Number(x.peso_kg || 0), quando: x.data_entrada && x.data_entrada.toDate ? x.data_entrada.toDate() : null });
+        });
+        if (seq !== navSeq) return;
+        procFardos = lista.sort((a, b) => (a.quando || 0) - (b.quando || 0));
+        procMostrarMateriais();
+      } catch (err) {
+        if (seq !== navSeq) return;
+        procArea(`<div class="consulta-sub" style="color:#fca5a5;">Sem conexão. Volte e tente de novo.</div>`);
+      }
+    };
+
+    function procMostrarMateriais() {
+      procMaterial = null; procAlvo = null;
+      const mats = [...new Set(procFardos.map(f => f.material))].sort();
+      procArea(mats.length ? `<div class="consulta-sub">Qual material?</div>` + mats.map((m, i) =>
+        `<button class="btn-op btn-continuar" data-i="${i}">${escHtml(rotuloMat(m))} (${procFardos.filter(f => f.material === m).length})</button>`).join("")
+        : `<div class="consulta-sub">Estoque vazio.</div>`);
+      document.querySelectorAll("#procurarArea button").forEach(b => b.onclick = () => procMostrarFardos(mats[b.dataset.i]));
+    }
+
+    function procMostrarFardos(mat) {
+      procMaterial = mat; procAlvo = null;
+      if (window.AndroidSingleTag && window.AndroidSingleTag.pararProcura) window.AndroidSingleTag.pararProcura();
+      const lista = procFardos.filter(f => f.material === mat);
+      procArea(`<div class="consulta-sub">Toque no fardo que procura (mais antigo primeiro)</div>` + lista.map((f, i) =>
+        `<div class="item-fardo" data-i="${i}"><div class="mat">${escHtml(rotuloMat(f.material))}</div><div class="kg">${Math.round(f.peso_kg)} kg</div>
+          <div class="cod">${f.quando ? f.quando.toLocaleDateString("pt-BR") + " · " : ""}etiqueta …${escHtml(f.epc.slice(-6))}</div></div>`).join(""));
+      document.querySelectorAll("#procurarArea .item-fardo").forEach(el => el.onclick = () => procBuscar(lista[el.dataset.i]));
+    }
+
+    function procBuscar(f) {
+      procAlvo = f;
+      const app = window.AndroidSingleTag;
+      if (!app || typeof app.procurar !== "function") {
+        procArea(`<div class="consulta-sub" style="color:#fca5a5;">O app do coletor precisa ser atualizado para procurar.</div>`);
+        return;
+      }
+      app.configurarModo("PRENSA");
+      app.procurar(f.epc);
+      procArea(`<div class="item-fardo"><div class="mat">${escHtml(rotuloMat(f.material))}</div><div class="kg">${Math.round(f.peso_kg)} kg</div><div class="cod">etiqueta …${escHtml(f.epc.slice(-6))}</div></div>
+        <div class="consulta-sub">Segure o gatilho e ande devagar</div>
+        <div id="procTexto" style="font-size:1.8rem; font-weight:900; text-align:center;">SEM SINAL</div>
+        <div style="height:70px; border:2px solid #64748b; border-radius:14px; overflow:hidden; background:#0f172a;"><div id="procBarra" style="height:100%; width:0; background:#475569;"></div></div>`);
+    }
+
+    function procDesenha(v) {
+      const barra = document.getElementById("procBarra");
+      if (!barra) return;
+      const [txt, cor] = v <= 0 ? ["SEM SINAL", "#475569"] : v < 34 ? ["NA REGIÃO", "#f59e0b"] : v < 67 ? ["PERTO", "#eab308"] : ["MUITO PERTO", "#22c55e"];
+      barra.style.width = v + "%";
+      barra.style.background = cor;
+      document.getElementById("procTexto").textContent = txt;
+    }
+
+    window.sinalProcura = function(v) {
+      procDesenha(v);
+      clearTimeout(procTimer);
+      procTimer = setTimeout(() => procDesenha(0), 900);
+    };
+
+    function procVoltar() {
+      if (procAlvo) return procMostrarFardos(procMaterial);
+      if (procMaterial) return procMostrarMateriais();
+      return voltarTipoMassa();
     }
 
     function pararEscutaConsulta() {
@@ -901,6 +998,14 @@
           estoqueConsulta = mapa;
           estoqueConsultaPronto = true;
           estoqueConsultaErro = "";
+          // Corrige leituras marcadas como não cadastradas antes de o estoque chegar (sinal fraco)
+          consultaHistorico.forEach(h => {
+            const x = mapa[h.epc];
+            if (!x || h.erro || h.cadastrado) return;
+            Object.assign(h, { cadastrado: true, material: x.material, peso_kg: x.peso_kg });
+            consultaQtdNao--; consultaQtdOk++;
+            if (consultaUltima && consultaUltima.epc === h.epc) consultaUltima = { ...h, jaLido: consultaUltima.jaLido };
+          });
           if (consultaAtiva) renderizarConsulta();
         }, (err) => {
           estoqueConsultaErro = err && err.message ? err.message : String(err);
@@ -943,8 +1048,8 @@
           let info = estoqueConsulta[epc];
           let falhou = null;
 
-          // Se o estoque ainda não terminou de carregar, confere esta etiqueta direto na nuvem
-          if (!estoqueConsultaPronto) {
+          // Antes de dizer "não cadastrado", confere esta etiqueta direto na nuvem
+          if (!info) {
             try {
               const snap = await getDoc(doc(db, "estoque_atual", epc));
               if (snap.exists()) {
@@ -1508,6 +1613,12 @@
 
       if (!modoAtual) return;
 
+      // Na tela de procurar, uma leitura comum do gatilho (antes de escolher o fardo) é ignorada
+      if (modoAtual === "PROCURAR") {
+        if (window.AndroidSingleTag && window.AndroidSingleTag.liberarProximaEtiqueta) window.AndroidSingleTag.liberarProximaEtiqueta();
+        return;
+      }
+
       // MODO CONSULTA DE FARDO: responde na hora a cada disparo do gatilho
       if (modoAtual === "CONSULTA") {
         await processarConsulta(epcs);
@@ -2002,6 +2113,7 @@
     window.navVoltar = function() {
       if (precisaConfirmar("navVoltar")) return;
       const j = janelaAtiva();
+      if (j === "win-procurar") return procVoltar();
       if (j === "win-sel-mat-massa" || j === "win-massa" || j === "win-massa-enviada" || j === "win-consulta") return voltarTipoMassa();
       if (j === "win-sel-prensa") return voltarParaConsulta ? iniciarConsultaFardo(true) : irParaInicio();
       if (j === "win-pos-carga" || j === "win-confirmar-fim") return continuarCarregando();
