@@ -184,7 +184,7 @@
   <script>
     /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
        Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
-    var VERSAO_PAGINA="2026-12-08-a";
+    var VERSAO_PAGINA="2026-12-08-b";
     (function () {
       try {
         var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
@@ -1643,7 +1643,9 @@
     const BAL_MIN_KG = 20;   // abaixo disso a balança é considerada vazia
     const FARDO_MIN_KG = 125; // mesmo mínimo do app do celular
     let bal = null, travaBalCol = false, gravandoBal = false;
-    function balOk() { return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
+    // A placa manda o peso parado a cada 30 s. Vale se chegou há menos de 45 s e é atual
+    // (horário da placa recente, ou já recebemos uma atualização nova com o app aberto).
+    function balOk() { return !!bal && Date.now() - bal.rec < 45000 && (bal.nova || !bal.ms || Math.abs(Date.now() - bal.ms) < 75000); }
     function estadoBalanca() {
       if (!balOk()) return { kg: null, msg: "SEM SINAL DA BALANÇA", cor: "#f87171", pronto: false };
       const v = Math.round(bal.kg);
@@ -1666,7 +1668,8 @@
     try {
       onSnapshot(doc(db, "teste_balanca", "atual"), snap => {
         const d = snap.data(); if (!d) return;
-        bal = { kg: Number(d.kg), est: d.estavel === true, evento: d.evento || "", t: d.t && d.t.toMillis ? d.t.toMillis() : 0, rec: Date.now() };
+        const ms = Number(d.ms) || 0;
+        bal = { kg: Number(d.kg), est: d.estavel === true, evento: d.evento || "", ms, nova: !!bal && (bal.nova || bal.ms !== ms), rec: Date.now() };
         if (bal.kg < BAL_MIN_KG) travaBalCol = false;   // balança vazia: libera o próximo fardo
         atualizarBlocoBalanca();
       }, () => {});
