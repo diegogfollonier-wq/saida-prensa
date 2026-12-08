@@ -15,6 +15,8 @@ html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-fa
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 input{font:inherit;user-select:text;-webkit-user-select:text}
 .hide{display:none!important}
+#sMain.okOn #ult{display:none}
+.volta{width:100%;min-height:62px;margin-top:14px;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
 .tela{padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px);max-width:560px;margin:0 auto}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .op{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px}
@@ -56,6 +58,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 </head>
 <body>
 <div id="sNome" class="tela nome hide">
+  <div class="top"><button class="op" id="bNomeVolta">← Voltar</button></div>
   <h1>Quem está pesando?</h1>
   <div id="nomes"></div>
   <input id="nomeNovo" placeholder="Ou digite seu nome" maxlength="30" autocomplete="off">
@@ -66,7 +69,6 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
     <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button></div>
     <div class="mat">Escolha o material</div>
     <div class="grid" id="tiles"></div>
-    <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
     <div class="hoje"><h3>Produzido hoje · enviado ao ERP</h3><div id="lista"></div><div class="res-tot" id="tot"></div></div>
   </div>
   <div id="vPeso" class="hide">
@@ -78,7 +80,9 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <div id="vOk" class="hide">
     <div class="okBox"><div class="okMat" id="okMat"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
     <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
+    <button class="volta" id="bOkVolta">← Voltar</button>
   </div>
+    <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
 </div>
 <div id="toast" class="hide"></div>
 
@@ -132,7 +136,7 @@ let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
 
 function mostra(v){
   tela = v; vaziaPeso = 0;
-  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok");
+  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
   if (v === "mat") material = "";
   pinta();
 }
@@ -233,7 +237,7 @@ function enviarFila(){
   }
 }
 $("bDesf").onclick = async () => {
-  if (!ult) return; trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
+  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
   const h = hist.find(x => x.id === id);
   if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
   try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
@@ -258,6 +262,8 @@ setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEn
 window.addEventListener("online", enviarFila);
 try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
 $("bMenu").onclick = () => { location.href = "carregamento.html"; };
+$("bNomeVolta").onclick = () => { if (operador) entrar(operador); else location.href = "carregamento.html"; };
+$("bOkVolta").onclick = () => mostra("mat");
 if (operador) entrar(operador); else telaNome();
 /* atualizacao automatica: se a pagina publicada mudar, recarrega quando o app estiver parado */
 (function(){
