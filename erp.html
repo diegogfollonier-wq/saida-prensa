@@ -1744,7 +1744,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="anexarPasta" title="Escolha a pasta 2026: anexa cada NF e MTR (PDF) à nota correspondente, uma única vez">Anexar PDFs da pasta 2026</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="emitidas" title="Lê a hora de emissão dos PDFs de NF já anexados e preenche a coluna NF emitida">Completar hora da NF</button><button class="btn sm" data-expbtn="anexarPasta" title="Escolha a pasta 2026: anexa cada NF e MTR (PDF) à nota correspondente, uma única vez">Anexar PDFs da pasta 2026</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1812,6 +1812,7 @@ function montarViewsExp(){
       else if (op === "novo") run(() => novoCaminhao());
       else if (op === "importar") run(importarSeed);
       else if (op === "vincmtr") run(vincularMtrs);
+      else if (op === "emitidas") run(completarEmitidas);
       else if (op === "backupArq") run(backupArquivos);
       else if (op === "anexarPasta"){ const i = document.createElement("input"); i.type = "file"; i.webkitdirectory = true; i.multiple = true; i.onchange = () => { if (i.files && i.files.length) run(() => anexarPasta(i.files)); }; i.click(); }
       else if (op === "vendas"){ const i = document.createElement("input"); i.type = "file"; i.accept = ".xlsx,.xlsm"; i.onchange = () => { const f = i.files[0]; if (f) run(() => importarVendas(f)); }; i.click(); }
@@ -2873,6 +2874,13 @@ function lerNFtexto(t){
   const mtr = (T.match(/MTR[^\d]{0,25}(\d{10})\b/i) || [])[1] || "";
   return { mtr, nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
 }
+/* Hora em que a NF foi emitida: linha do protocolo de autorização ("... – 04/12/2026 10:41:52") ou HORA DE SAÍDA do DANFE */
+function horaNF(t){
+  const T = String(t || ""), hm = (h, m) => Number(h) <= 23 && Number(m) <= 59 ? String(Number(h)).padStart(2, "0") + ":" + m : "";
+  let m = T.match(/\d{10,}\s*[–-]\s*\d{2}\/\d{2}\/\d{4}\s+(\d{1,2}):(\d{2}):\d{2}/); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
+  m = T.match(/HORA\s+DE\s+SA[ÍI]DA[\s\S]{0,160}?(\d{1,2}):(\d{2})/i); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
+  return "";
+}
 function lerPedidoTexto(t){
   const T = String(t).replace(/\s+/g, " ");
   const num = (T.match(/Pedido de vendas\s*N[º°o]\.?\s*(\d{1,9})/i) || [])[1] || "";
@@ -3176,6 +3184,17 @@ function planoPasta(files){
   });
   return { plano, semNota, ja, outros };
 }
+async function completarEmitidas(){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const alvo = ativas(expNotas).filter(n => n.nf && !n.emi && ((n.arq || {}).nf || 0) > 0); let feitos = 0;
+  if (!alvo.length){ aviso("Nenhuma nota com NF anexada e sem hora de emissão."); return; }
+  aviso("Lendo " + alvo.length + " NF(s) anexadas…");
+  for (const n of alvo){
+    const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id))), a = snap.docs.map(d => d.data()).find(x => x.tipo === "nf" && x.texto), hr = a ? horaNF(a.texto) : "";
+    if (hr){ await updateDoc(doc(db, COL_EXP, n.id), { nf_emitida: hr }); feitos++; }
+  }
+  aviso("Hora de emissão preenchida em " + feitos + " de " + alvo.length + " nota(s) ✔");
+}
 async function anexarPasta(files){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const P = planoPasta(files), nNF = P.plano.filter(x => x.tipo === "nf").length, nMTR = P.plano.length - nNF;
@@ -3189,6 +3208,7 @@ async function anexarPasta(files){
       let texto = ""; try { texto = await textoPDF(it.f); } catch (e) {}
       let img = ""; try { img = await imgComprimir(await pdfParaImagem(it.f), 1400); } catch (e) {}
       await gravarArquivo(it.n, it.tipo, it.nome, img, texto);
+      if (it.tipo === "nf" && !it.n.emi){ const hr = horaNF(texto); if (hr){ await updateDoc(doc(db, COL_EXP, it.n.id), { nf_emitida: hr }); it.n.emi = hr; } }
       it.n.arq = Object.assign({}, it.n.arq || {}, { [it.tipo]: ((it.n.arq || {})[it.tipo] || 0) + 1 });
       feitos++;
     } catch (e){ console.error(it.nome, e); erros.push(it.nome); }
@@ -3231,6 +3251,7 @@ async function anexarDoc(n, tipo){
     const nf = String(r.nf).replace(/\D/g, "").padStart(6, "0");
     if (expNotas.some(x => x.nf === nf && x.id !== n.id)){ aviso("A NF " + nf + " já está lançada em outro caminhão.", true); return; }
     upd = { nf };
+    { const hr = horaNF(L.texto); if (hr && !n.emi) upd.nf_emitida = hr; }
     if (!n.mtr && /^\d{10}$/.test(String(r.mtr || "").trim())) upd.mtr = String(r.mtr).trim();
     if (String(r.peso).trim()) upd.peso_kg = Math.round(lerBR(r.peso) * 100) / 100;
     if (String(r.valor).trim()){ upd.valor = Math.round(lerBR(r.valor) * 100) / 100; upd.valor_auto = false; }
