@@ -171,7 +171,8 @@ const fData = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.
 const kgUn = x => x.u === "t" ? 1000 : (x.kg > 0 && x.q > 0 ? x.kg / x.q : 0);
 const passo = x => x.u === "t" ? 0.5 : 1;
 const livre = x => { const r = (D && D.res && D.res[x.k]) || 0, v = Math.max(0, x.q - r); return x.u === "t" ? Math.floor(v * 2) / 2 : Math.floor(v); };
-const podePedir = () => D && D.pedidos !== false;
+const PEDIDOS_LIGADOS = false;   // por enquanto só mostra o estoque (sem + / − / Pegar tudo); troque para true para voltar
+const podePedir = () => PEDIDOS_LIGADOS && D && D.pedidos !== false;
 const pesoPed = () => (D ? D.itens || [] : []).reduce((t, x) => t + (ped[x.k] || 0) * kgUn(x), 0);
 const capKg = () => ((D && D.cap_t) || 18) * 1000;
 
