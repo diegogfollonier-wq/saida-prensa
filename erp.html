@@ -372,6 +372,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .hero-l{width:90px;height:4px;border-radius:4px;margin:0 auto;background:linear-gradient(90deg,var(--navy),var(--blue))}
 .areas-big{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .area-c{position:relative;text-align:left;background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:26px 20px;min-height:150px;color:var(--txt);transition:.15s}
+.area-c.bloq{opacity:.4;cursor:not-allowed}.area-c.bloq:hover{transform:none;border-color:var(--line)}
 .area-c:hover{border-color:var(--blue);transform:translateY(-2px)}
 .area-c .e{font-size:42px;display:block}.area-c b{display:block;font-size:19px;margin-top:10px}.area-c small{color:var(--muted);font-size:13.5px}
 .area-c .bd{position:absolute;right:14px;bottom:14px;background:var(--err);color:#fff;border-radius:99px;font-size:12px;padding:1px 9px;font-weight:700}
@@ -1474,7 +1475,17 @@ function renderTudo(){ renderKpisEGraficos(); renderEstoque(); renderHistorico()
 /* ---------- editar / excluir (com confirmação e senha) ---------- */
 const SENHA_ACAO = "0770";
 let modalRes = null, modalCfg = null, ocupado = false;
-let ehAdmin = false;
+let ehAdmin = false, emailAtual = "";
+/* Permissões por usuário (não-administradores): lista de telas liberadas. Quem não está aqui só vê o início. */
+const PERMISSOES = [
+  { email: "reginaldo@ciclare.com.br", views: ["inicio", "expNotas", "estDia"] },
+  { email: "pedro@ciclare.com.br", views: ["inicio", "expNotas", "estDia", "visao"] }
+];
+const permDe = () => PERMISSOES.find(x => emailAtual === x.email) || { views: ["inicio"] };
+const podeVer = v => ehAdmin || permDe().views.includes(v);
+function aplicarPerm(){
+  document.querySelectorAll("#nav button[data-v], #mbar button[data-v], #msBody .ms-btn[data-v]").forEach(b => { b.style.display = podeVer(b.dataset.v) ? "" : "none"; });
+}
 const ADMINS = ["diego@ecotriagem.app", "diego.follonier@ciclare.com.br", "diegogfollonier@gmail.com"];
 function abrirModal(cfg){
   if (!ehAdmin && !cfg.livre){ aviso("Seu usuário é somente consulta.", true); return Promise.resolve(null); }
@@ -4986,6 +4997,7 @@ function renderEstCli(){
 }
 
 function irPara(v){
+  if (!podeVer(v)){ if (v !== "inicio") aviso("Você não tem permissão para esta área.", true); if (viewAtual !== "inicio" && podeVer(viewAtual)) return; v = "inicio"; }
   const prevV = viewAtual; viewAtual = v; if (v === "balanca" && prevV !== "balanca" && prevV !== "pesTeste"){ balTab = "todos"; try { renderBalanca(); } catch (e) {} }
   menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje(); if (v === "estCli"){ try { renderEstCli(); } catch (e) { console.warn("estCli:", e); } }
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
@@ -5130,8 +5142,9 @@ function renderAreaBar(v){
   const r = areaDe(v);
   if (!r){ bar.classList.add("hide"); bar.innerHTML = ""; return; }
   bar.classList.remove("hide");
-  bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(r.t.t)}</div><div class="ab-row"><div class="tabs">${r.a.tabs.map(x => `<button data-v="${x.vs[0]}" class="${x === r.t ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
-    + (r.t.vs.length > 1 ? `<div class="tabs sub">${r.t.vs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(r.t.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "") + `</div>`;
+  const abas = r.a.tabs.filter(x => x.vs.some(podeVer)), subs = r.t.vs.filter(podeVer);
+  bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(r.t.t)}</div><div class="ab-row"><div class="tabs">${abas.map(x => `<button data-v="${x.vs.find(podeVer)}" class="${x === r.t ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
+    + (subs.length > 1 ? `<div class="tabs sub">${subs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(r.t.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "") + `</div>`;
   if (v === "balanca" && bh) bar.querySelector(".ab-row").appendChild(bh);
 }
 function renderHoje(){ try { renderHoje2(); } catch (e) { console.warn("renderHoje:", e); } }
@@ -5148,7 +5161,7 @@ function renderHoje2(){
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
-  <div class="areas-big">${AREAS.map(a => `<button class="area-c" data-area="${a.k}"><span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}</div>
+  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}</div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
@@ -5162,7 +5175,7 @@ function renderHoje2(){
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
   sec.addEventListener("click", e => {
-    const a = e.target.closest("[data-area]"); if (a){ const ar = AREAS.find(x => x.k === a.dataset.area); return irPara(ar.tabs[0].vs[0]); }
+    const a = e.target.closest("[data-area]"); if (a){ const ar = AREAS.find(x => x.k === a.dataset.area), vv = ar.tabs.flatMap(t => t.vs).find(podeVer); if (!vv) return aviso("Você não tem permissão para esta área.", true); return irPara(vv); }
     const c = e.target.closest("[data-car]"); if (c){ carTab = "rfid"; irPara("carregamentos"); return abrirDia("car", c.dataset.car, true); }
     const v = e.target.closest("button[data-v]"); if (v){ irPara(v.dataset.v); if (v.dataset.bd) bdAba(v.dataset.bd); }
   });
@@ -5451,13 +5464,14 @@ function iniciarListeners(){
 }
 
 onAuthStateChanged(auth, user => {
-  ehAdmin = Boolean(user && ADMINS.includes(String(user.email || "").toLowerCase()));
+  emailAtual = user ? String(user.email || "").toLowerCase() : "";
+  ehAdmin = Boolean(user && ADMINS.includes(emailAtual));
   document.body.classList.toggle("leitura", Boolean(user) && !ehAdmin);
   if (user){
     $("telaLogin").style.display = "none"; $("telaErp").style.display = "block";
     $("usuarioLogado").textContent = nomeUsuario(user.email);
     unsubs.forEach(u => u()); unsubs = [];
-    iniciarListeners(); irPara(viewAtual);
+    iniciarListeners(); aplicarPerm(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
     estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
