@@ -1685,6 +1685,7 @@ async function executarAcao(b){
     else if (a === "mat-del") await excluirMaterial(expPrecos.find(p => p.id === id));
     else if (a === "mat-cad") await editarMaterial(null, b.dataset.nome);
     else if (a === "obs-add") await obsNota(expNotas.find(n => n.id === id));
+    else if (a === "ped-nm") await pedirNfMtr(expNotas.find(n => n.id === id));
     else if (a === "obs-edit") await obsNota(expNotas.find(n => n.id === id), Number(b.dataset.idx));
     else if (a === "obs-del") await excluirObs(expNotas.find(n => n.id === id), Number(b.dataset.idx));
     else if (a === "exp-del") await excluirExp([expNotas.find(n => n.id === id)], "a nota");
@@ -1888,7 +1889,7 @@ function expResumoCliente(k, lista){
 
 const fmtObsData = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 const obsExtra = n => (n.obsx || []).map(o => `<div class="obsx">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i></div>`).join("");
-const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
+const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> <button class="btn xs" data-act="ped-nm" data-id="${esc(n.id)}" title="Pedir NF e MTR por WhatsApp (caçamba/granel ou sem contagem de fardos)">Pedir NF/MTR</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
 const nfLink = nf => !nf ? `<span class="badge b-warn" title="NF ainda não emitida">Sem NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
 const stBadge = n => n.status === "Cancelada" ? ` <span class="badge b-err">Cancelada</span>` : "";
 const hh2 = (a, b) => (a || b) ? `${esc(a) || "—"} → ${esc(b) || "—"}` : "—";
@@ -4435,6 +4436,32 @@ async function carBalPedido(){
   window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
   const r2 = await abrirModal({ livre: true, titulo: "Agora o MTR", ok: "Abrir MTR no WhatsApp",
     html: `<div class="txt">Pedido de NF aberto no WhatsApp. Depois de enviar, toque abaixo para abrir o pedido de MTR.</div>` });
+  if (!r2) return;
+  try { await navigator.clipboard.writeText(mtr); } catch (e) {}
+  window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
+}
+/* Pedido de NF e MTR direto da Base Diária (caçamba/granel ou coleta sem contagem de fardos): materiais e kg digitados */
+async function pedirNfMtr(n){
+  if (!n) return;
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const cl = listaClientesNC(), mats0 = (n.m || n.materiais || []).filter(x => x && x.m).map(x => x.m + ": " + (x.u === "kg" ? x.q : "")).join("\n");
+  const r = await abrirModal({ livre: true, titulo: "Pedir NF e MTR", ok: "Abrir NF no WhatsApp",
+    html: `<div class="txt">Para coletas sem contagem de fardos (caçamba, granel). Informe os materiais com o peso em kg, um por linha.</div>
+      <label>Empresa / cliente</label><select class="input" data-mf="cliente">${(cl.includes(n.cliente) ? cl : [n.cliente].concat(cl)).filter(Boolean).map(c => `<option value="${esc(c)}"${c === n.cliente ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <label>Placa</label><input class="input" type="text" data-mf="placa" value="${esc(n.placa || "")}" placeholder="Ex.: ABC1D23">
+      <label>Motorista (opcional)</label><input class="input" type="text" data-mf="motorista" value="${esc(n.motorista || "")}">
+      <label>Materiais e peso (kg) — um por linha, ex.: Papelão: 8500</label><textarea class="input" data-mf="mats" rows="4" placeholder="Papelão: 8500" style="width:100%;box-sizing:border-box">${esc(mats0)}</textarea>`,
+    validar: d => !String(d.placa || "").trim() ? "Informe a placa." : !String(d.mats || "").split("\n").some(l => /\d/.test(l)) ? "Informe ao menos um material com o peso em kg." : "" });
+  if (!r) return;
+  const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
+  const itens = String(r.mats).split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)[:\-–]?\s*([\d.,]+)\s*(?:kg)?$/i); return m ? { m: m[1].trim() || "Material", kg: lerNum(/^\d{1,3}(\.\d{3})+$/.test(m[2]) ? m[2].replace(/\./g, "") : m[2]) || 0 } : { m: l, kg: 0 }; });
+  const total = itens.reduce((t, x) => t + (x.kg || 0), 0), totTxt = fmtNum(Math.round(total)) + " kg", data = "Data: " + fmtDiaKey(n.data || diaKey(new Date())) + "\n";
+  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + itens.map(x => "• " + x.m + (x.kg ? ": " + fmtNum(Math.round(x.kg)) + " kg" : "")).join("\n") + "\n\n*Peso total: " + totTxt + "*";
+  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + totTxt + "*";
+  try { await navigator.clipboard.writeText(nf); } catch (e) {}
+  window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
+  try { if (!n.ped) await updateDoc(doc(db, COL_EXP, n.id), { pedido_nf: new Date().toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) }); } catch (e) { console.warn(e); }
+  const r2 = await abrirModal({ livre: true, titulo: "Agora o MTR", ok: "Abrir MTR no WhatsApp", html: `<div class="txt">Pedido de NF aberto no WhatsApp. Depois de enviar, toque abaixo para abrir o pedido de MTR.</div>` });
   if (!r2) return;
   try { await navigator.clipboard.writeText(mtr); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
