@@ -5,7 +5,7 @@ self.addEventListener("activate", e => { e.waitUntil(clients.claim()); });
 self.addEventListener("fetch", e => {
   const r = e.request; if (r.method !== "GET") return;
   const u = new URL(r.url);
-  const pagina = u.origin === location.origin && /\/operador\.html$/.test(u.pathname);
+  const pagina = u.origin === location.origin && /\/(operador|carregamento)\.html$/.test(u.pathname);
   const lib = u.hostname === "www.gstatic.com" && u.pathname.indexOf("/firebasejs/") === 0;
   if (pagina) {
     // pagina: tenta a rede (para pegar atualizacoes); sem internet usa a copia guardada

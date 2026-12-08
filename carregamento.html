@@ -66,6 +66,11 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 </head>
 <body>
 <div id="encBox" class="hide" style="position:fixed;inset:0;z-index:50;background:#0b3d2e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px"><div style="font-size:44px;font-weight:900">CARREGAMENTO ENCERRADO</div><div id="encTxt" style="font-size:26px;margin:16px 0"></div><div style="font-size:30px;font-weight:800">Próximo caminhão</div></div>
+<div id="sMenu" class="tela nome">
+  <h1>O que vai fazer?</h1>
+  <button class="b" id="mCarga" style="min-height:150px;font-size:32px;border-color:var(--blue)">🚚<br>CARREGAMENTO</button>
+  <button class="b" id="mPrensa" style="min-height:150px;font-size:32px;border-color:var(--ok);margin-top:20px">📦<br>SAÍDA DA PRENSA</button>
+</div>
 <div id="sNome" class="tela nome hide">
   <h1>Quem está carregando?</h1>
   <div id="nomes"></div>
@@ -74,7 +79,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 </div>
 <div id="sMain" class="tela hide">
   <div id="vMat">
-    <div class="top"><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
+    <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
     <input class="carga" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
     <div class="mat">Escolha o material</div>
     <div class="grid" id="tiles"></div>
@@ -142,7 +147,7 @@ function telaNome(){
   $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
   $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
 }
-function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("cgNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra(material ? "peso" : "mat"); }
+function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("cgNome", n); ls.set("opNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra(material ? "peso" : "mat"); }
 $("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
 $("bNome").onclick = () => entrar($("nomeNovo").value);
 $("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
@@ -258,7 +263,24 @@ setInterval(enviarFila, 8000);
 setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
 window.addEventListener("online", enviarFila);
 try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
-if (operador) entrar(operador); else telaNome();
+function abrirCarga(){ $("sMenu").classList.add("hide"); if (operador) entrar(operador); else telaNome(); }
+$("mCarga").onclick = abrirCarga;
+$("mPrensa").onclick = () => { location.href = "operador.html"; };
+$("bMenu").onclick = () => { location.reload(); };
+operador = operador || ls.get("opNome", "");
+try { if (sessionStorage.getItem("cgDireto")) { sessionStorage.removeItem("cgDireto"); abrirCarga(); } } catch (e) {}
+try { if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
+/* atualizacao automatica: se a pagina publicada mudar, recarrega quando o app estiver parado */
+(function(){
+  let base = null;
+  async function ver(){
+    try {
+      const r = await fetch(location.pathname, { cache: "no-store" }); if (!r.ok) return; const t = await r.text();
+      if (base === null) base = t; else if (t !== base && !fila.length && (!$("sMenu").classList.contains("hide") || tela === "mat")) { try { if ($("sMenu").classList.contains("hide")) sessionStorage.setItem("cgDireto", "1"); } catch (e) {} location.reload(); }
+    } catch (e) {}
+  }
+  ver(); setInterval(ver, 60000);
+})();
 pinta(); enviarFila();
 
 /* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */

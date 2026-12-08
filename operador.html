@@ -40,7 +40,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .hoje h3{margin:0 0 6px;font-size:15px;color:var(--txt2)}
 .lin{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}
 .lin.d{opacity:.45;text-decoration:line-through}.lin .st{font-size:13px;color:var(--warn)}
-.tot{font-size:14px;color:var(--txt2);margin:2px 0 8px}
+.res-tot{font-size:20px;font-weight:800;margin:10px 4px}
 .nome{margin-top:30px}.nome h1{font-size:28px;text-align:center}
 .nome .b{display:block;width:100%;min-height:60px;margin:8px 0;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
 .nome input{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:22px;padding:0 14px;margin-top:10px}
@@ -63,11 +63,11 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 </div>
 <div id="sMain" class="tela hide">
   <div id="vMat">
-    <div class="top"><button class="op" id="bOp">—</button></div>
+    <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button></div>
     <div class="mat">Escolha o material</div>
     <div class="grid" id="tiles"></div>
     <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
-    <div class="hide"><div class="tot" id="tot"></div><div id="lista"></div></div>
+    <div class="hoje"><h3>Produzido hoje · enviado ao ERP</h3><div id="lista"></div><div class="res-tot" id="tot"></div></div>
   </div>
   <div id="vPeso" class="hide">
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
@@ -124,7 +124,7 @@ const ls = {
 };
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
-let operador = ls.get("opNome", ""), material = "", tela = "mat";
+let operador = ls.get("opNome", "") || ls.get("cgNome", ""), material = "", tela = "mat";
 let vazioDesde = 0, vaziaPeso = 0;
 let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
 let erroEnvio = "";
@@ -141,7 +141,7 @@ function telaNome(){
   $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
   $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
 }
-function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("opNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra("mat"); }
+function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("opNome", n); ls.set("cgNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra("mat"); }
 $("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
 $("bNome").onclick = () => entrar($("nomeNovo").value);
 $("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
@@ -247,16 +247,29 @@ function pinta(){
   document.querySelectorAll("#tiles .tl").forEach(b => b.classList.toggle("on", b.dataset.m === material));
   $("matNome").textContent = material ? rotulo(material) : "escolha abaixo";
   const hj = hist.filter(h => h.dia === hojeBR()), ativos = hj.filter(h => h.st !== "desf");
-  const por = {}; ativos.forEach(h => { por[h.material] = (por[h.material] || 0) + h.kg; });
-  $("tot").textContent = ativos.length ? ativos.length + " fardo(s) · " + fmt(ativos.reduce((t, h) => t + h.kg, 0)) + " kg" : "Nenhum fardo pesado ainda.";
-  $("lista").innerHTML = hj.slice(0, 30).map(h => '<div class="lin' + (h.st === "desf" ? " d" : "") + '"><span>' + horaBR(h.ms) + " · " + rotulo(h.material) + '</span><span><b>' + fmt(h.kg) + ' kg</b> <span class="st">' + (h.st === "fila" ? "aguardando envio" : "") + "</span></span></div>").join("");
+  const por = {}; ativos.forEach(h => { const p = por[h.material] || (por[h.material] = { n: 0, kg: 0 }); p.n++; p.kg += h.kg; });
+  const esp = ativos.filter(h => h.st === "fila").length;
+  $("tot").textContent = ativos.length ? "Total: " + ativos.length + " fardo(s) · " + fmt(ativos.reduce((t, h) => t + h.kg, 0)) + " kg" + (esp ? " (" + esp + " aguardando envio)" : "") : "Nenhum fardo pesado ainda.";
+  $("lista").innerHTML = Object.keys(por).map(m => '<div class="lin"><span>' + rotulo(m) + '</span><span>' + por[m].n + ' fardo(s) · <b>' + fmt(por[m].kg) + ' kg</b></span></div>').join("");
 }
 setInterval(tick, 300);
 setInterval(enviarFila, 8000);
 setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
 window.addEventListener("online", enviarFila);
 try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
+$("bMenu").onclick = () => { location.href = "carregamento.html"; };
 if (operador) entrar(operador); else telaNome();
+/* atualizacao automatica: se a pagina publicada mudar, recarrega quando o app estiver parado */
+(function(){
+  let base = null;
+  async function ver(){
+    try {
+      const r = await fetch(location.pathname, { cache: "no-store" }); if (!r.ok) return; const t = await r.text();
+      if (base === null) base = t; else if (t !== base && !fila.length && !ult && tela === "mat") { location.reload(); }
+    } catch (e) {}
+  }
+  ver(); setInterval(ver, 60000);
+})();
 pinta(); enviarFila();
 
 /* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */
