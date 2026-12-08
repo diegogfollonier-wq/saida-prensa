@@ -1542,7 +1542,7 @@ const lerNum = v => { let t = String(v || "").trim(); if (t.includes(",")) t = t
 const dtLocal = d => d ? d.toLocaleString("sv-SE", { timeZone: TZ }).replace(" ", "T") : "";
 const hms = d => d.toLocaleTimeString("sv-SE", { timeZone: TZ });
 const parseDt = v => new Date((v.length === 16 ? v + ":00" : v) + "-03:00");
-const selMat = (id, atual) => { const ls = (!atual || atual === "—" || ORDEM_MATERIAIS.includes(atual)) ? ORDEM_MATERIAIS : [...ORDEM_MATERIAIS, atual];
+const selMat = (id, atual) => { const base = [...ORDEM_MATERIAIS, "Pet Óleo", "PP Natural"], ls = (!atual || atual === "—" || base.includes(atual)) ? base : [...base, atual];
   return `<select class="input" data-mf="${id}">${ls.map(m => `<option ${m === atual ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>`; };
 const achaMov = id => cargasMovs.find(x => x.id === id) || prensaMovs.find(x => x.id === id) || movs.find(x => x.id === id);
 const tipoMov = m => m.op === "PRENSA" ? "Saída da Prensa" : "Saída de Carregamento";
@@ -4185,6 +4185,7 @@ function montarViewBalanca(){
     if (a === "apr") run(() => balAprovar([b.dataset.id]));
     else if (a === "des") run(() => balDesfazer(b.dataset.id));
     else if (a === "apre") run(() => balAprovarEvento(b.dataset.id));
+    else if (a === "edop") run(() => balEditarOp(b.dataset.id))
     else if (a === "aju") run(() => balAjustarPeso(b.dataset.id));
     else if (a === "dsc") run(() => balDescartar(b.dataset.id));
     else if (a === "dop") run(async () => { if (!confirm("Apagar este registro do operador? Não dá para desfazer.")) return; await deleteDoc(doc(db, COL_PESOP, b.dataset.id)); });
@@ -4218,7 +4219,8 @@ function renderBalanca(){
   $("balResumo").innerHTML = Object.keys(por).sort((a, b) => por[b].n - por[a].n).map(m => { const o = por[m]; return `<tr><td>${badgeMat(pesRot(m))}</td><td class="num">${fmtNum(o.n)}</td><td class="num">${fmtNum(Math.round(o.kg))}</td><td class="num">${fmtNum(Math.round(o.ap))}</td><td class="num">${fmtNum(Math.round(o.pe))}</td></tr>`; }).join("") || vazio(5, "Nenhum fardo gravado neste período.");
   tb.innerHTML = L.map(l => {
     const r = BAL_ST[l.st], acao = l.st === "pend" ? `<button class="btn sm pri" data-bal="apr" data-id="${esc(l.p.id)}">Aprovar</button>` : l.st === "pesou" ? `<button class="btn sm pri" data-bal="apre" data-id="${esc(l.k)}">Aprovar</button>` : l.st === "aprov" ? `<button class="btn sm" data-bal="des" data-id="${esc(l.p ? l.p.id : l.k)}">Desfazer</button>` : "", aju = !balEv.some(x => x.id === l.k) ? (pesDocsO.some(x => x.id === l.k) && l.st === "pend" ? ` <button class="btn sm danger" data-bal="dop" data-id="${esc(l.k)}">Descartar</button>` : "") : (l.st === "desc" ? ` <button class="btn sm" data-bal="rest" data-id="${esc(l.k)}">Restaurar</button>` : ` <button class="btn sm" data-bal="aju" data-id="${esc(l.k)}">Ajustar peso</button> <button class="btn sm danger" data-bal="dsc" data-id="${esc(l.k)}">Descartar</button>`);
-    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b>${l.p && l.p.leitura === "manual" ? ' <span class="muted" style="font-size:11px">digitado</span>' : ""}</td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${aju}</td></tr>`;
+    const edOp = l.p && l.st !== "desc" && pesDocsO.some(x => x.id === l.p.id) ? ` <button class="btn sm" data-bal="edop" data-id="${esc(l.p.id)}">Editar</button>` : "";
+    return `<tr><td>${fmtDiaKey(l.data)}</td><td>${esc(l.hora)}</td><td class="num"><b>${fmt1.format(l.kg)}</b>${l.p && l.p.leitura === "manual" ? ' <span class="muted" style="font-size:11px">digitado</span>' : ""}</td><td><span class="badge ${r[0]}">${r[1]}</span></td><td>${l.p ? badgeMat(pesRot(l.p.material)) : "—"}</td><td>${acao}${edOp}${aju}</td></tr>`;
   }).join("") || vazio(6, "Nenhum peso neste período.");
 }
 async function balAprovar(ids){
@@ -4660,6 +4662,25 @@ async function balRestaurar(id){
   if (!r) return;
   await updateDoc(doc(db, COL_BEV, id), { descartado: false });
   aviso("Peso restaurado ✔");
+}
+/* Edita material e peso de uma pesagem do app do celular, mesmo já aprovada */
+async function balEditarOp(id){
+  const p = pesDocsO.find(x => x.id === id); if (!p) return;
+  const ev = balEv.find(x => x.id === p.evento), kgAtual = ev ? ev.kg : p.peso;
+  const mats = ["PET cristal","PET azul","PET verde","PET misto","PET óleo","PP natural","PP colorido","PEAD natural","PEAD colorido","Latas"];
+  if (p.material && !mats.includes(p.material)) mats.push(p.material);
+  const r = await abrirModal({ titulo: "Editar pesagem", ok: "Confirmar alteração",
+    html: `<div class="txt">${fmtDiaKey(p.data)} · ${esc(p.hora)}</div><label>Material</label><select class="input" data-mf="material">${mats.map(m => `<option value="${esc(m)}" ${m === p.material ? "selected" : ""}>${esc(pesRot(m))}</option>`).join("")}</select><label>Peso (kg)</label><input class="input" type="text" inputmode="decimal" data-mf="kg" value="${String(kgAtual).replace(".", ",")}">`,
+    validar: d => lerNum(d.kg) >= 20 ? "" : "Informe um peso válido." });
+  if (!r) return;
+  const kg = Math.round(lerNum(r.kg) * 10) / 10, por = (auth.currentUser || {}).email || "";
+  await updateDoc(doc(db, COL_PESOP, id), { material: r.material, material_rotulo: pesRot(r.material), peso_kg: kg });
+  if (balApr[id]) await updateDoc(doc(db, COL_APR, id), { material: r.material, peso_kg: kg });
+  if (ev && kg !== ev.kg){
+    await updateDoc(doc(db, COL_BEV, ev.id), { kg, kg_original: ev.kgOrig != null ? ev.kgOrig : ev.kg, ajustado_ms: Date.now(), ajustado_por: por });
+    if (balCarga[ev.id]) await updateDoc(doc(db, COL_BCG, ev.id), { kg });
+  }
+  aviso("Alteração gravada ✔");
 }
 async function balAjustarPeso(id){
   const e = balEv.find(x => x.id === id); if (!e) return;
