@@ -3480,7 +3480,17 @@ function pesoMedios(){
   });
   return res;
 }
-const pmDe = (m, pm) => pm[chaveMat(PM_NOMES[m] || m)] || null;
+const PM_REAL = (() => { try { return JSON.parse(localStorage.getItem("pmReal") || "null") || { "Aero. bag": { med: 1414 / 12, q: 12, kg: 1414 } }; } catch(e){ return {}; } })();
+const pmDe = (m, pm) => PM_REAL[m] ? { med: PM_REAL[m].med, fd: PM_REAL[m].q, real: true } : (pm[chaveMat(PM_NOMES[m] || m)] || null);
+async function pmEditar(m){
+  const r = await abrirModal({ titulo: "Peso real — " + m, livre: true, ok: "Salvar", html: `<div class="muted" style="margin-bottom:8px">Informe o que foi pesado. Deixe vazio para voltar à média das NFs.</div><label>Quantidade de fardos/bags<input data-mf="q" type="number" min="0" step="1"></label><label>Peso total (kg)<input data-mf="kg" type="number" min="0" step="0.1"></label>` });
+  if (!r) return;
+  const q = +r.q, kg = +r.kg;
+  if (q > 0 && kg > 0) PM_REAL[m] = { med: kg / q, q, kg }; else delete PM_REAL[m];
+  try { localStorage.setItem("pmReal", JSON.stringify(PM_REAL)); } catch(e){}
+  renderEstDia();
+}
+document.addEventListener("click", e => { const t = e.target.closest("[data-pmreal]"); if (t) pmEditar(t.dataset.pmreal); });
 const fmtKgT = kg => kg >= 10000 ? fmt1.format(Math.round(kg / 100) / 10) + " t" : fmtNum(Math.round(kg)) + " kg";
 
 /* ---------- Estoque atual = última contagem − saídas por NF (notas de dias posteriores ao da contagem) ---------- */
@@ -3814,7 +3824,7 @@ function renderEstDia(){
     const q = ult.v[m], d = ant && ant.v[m] != null ? q - ant.v[m] : null, l = edLim[m] || {}, st = edStatus(m, q, DE[m]), cor = st.some(s => s.c === "err") ? "err" : st.length ? "warn" : null;
     const pct = l.max ? Math.min(100, Math.round(q / l.max * 100)) : null, un = ED_FARDOS.includes(m) ? "fardos" : "";
     return `<div class="matcard" data-edmat="${esc(m)}" style="cursor:pointer;${cor ? "border-color:var(--" + cor + ")" : ""}${edMat === m ? ";box-shadow:0 0 0 2px var(--blue)" : ""}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="badge b-mat">${esc(rotMat(m))}</span>${d != null ? `<span style="font-size:12.5px;font-weight:700;color:${d > 0 ? "var(--blue)" : d < 0 ? "var(--warn)" : "var(--muted)"}">${d > 0 ? "▲ +" : d < 0 ? "▼ " : "= "}${edF(d)}</span>` : ""}</div>
-      <div class="q"><b>${edF(q)}</b>${un}</div>${AJ[m] ? `<div class="muted" style="font-size:11.5px" title="${esc(AJ[m].det.map(x => "NF " + x.nf + " · " + fmtDiaKey(x.data) + " · " + x.cli + ": " + edF(x.q)).join("\n"))}">contagem ${edF(AJ[m].base)} − NF ${edF(AJ[m].baixa)}${AJ[m].falta > 0 ? " · <span style=\"color:var(--warn)\">NF excede em " + edF(AJ[m].falta) + "</span>" : ""}</div>` : ""}${kgEst(m, q) != null ? `<div style="font-size:13px;color:var(--blue);font-weight:700">≈ ${fmtNum(Math.round(kgEst(m, q)))} kg <span class="muted" style="font-weight:500;font-size:11.5px">(${nf2.format(pmDe(m, PMX).med)} kg/fardo)</span></div>` : ""}${spark(m)}${pct != null ? `<div style="height:6px;border-radius:6px;background:#1c3a4a"><div style="height:6px;border-radius:6px;width:${pct}%;background:var(--${pct >= 100 ? "err" : pct >= 80 ? "warn" : "blue"})"></div></div><div class="muted" style="font-size:11.5px">${pct}% do máximo (${l.max})</div>` : ""}${st.length ? `<div style="font-size:12px;color:var(--${st[0].c});font-weight:700">${esc(st[0].x)}</div>` : ""}${DE[m] && DE[m].dias != null ? `<div class="muted" style="font-size:12px">≈ ${edF(DE[m].dias)} dia(s) de estoque</div>` : ""}</div>`;
+      <div class="q"><b>${edF(q)}</b>${un}</div>${AJ[m] ? `<div class="muted" style="font-size:11.5px" title="${esc(AJ[m].det.map(x => "NF " + x.nf + " · " + fmtDiaKey(x.data) + " · " + x.cli + ": " + edF(x.q)).join("\n"))}">contagem ${edF(AJ[m].base)} − NF ${edF(AJ[m].baixa)}${AJ[m].falta > 0 ? " · <span style=\"color:var(--warn)\">NF excede em " + edF(AJ[m].falta) + "</span>" : ""}</div>` : ""}${kgEst(m, q) != null ? `<div data-pmreal="${esc(m)}" title="Clique para informar o peso real" style="cursor:pointer;font-size:13px;color:var(--blue);font-weight:700">≈ ${fmtNum(Math.round(kgEst(m, q)))} kg <span class="muted" style="font-weight:500;font-size:11.5px">(${nf2.format(pmDe(m, PMX).med)} kg/fardo${pmDe(m, PMX).real ? " · pesado" : ""})</span></div>` : ""}${spark(m)}${pct != null ? `<div style="height:6px;border-radius:6px;background:#1c3a4a"><div style="height:6px;border-radius:6px;width:${pct}%;background:var(--${pct >= 100 ? "err" : pct >= 80 ? "warn" : "blue"})"></div></div><div class="muted" style="font-size:11.5px">${pct}% do máximo (${l.max})</div>` : ""}${st.length ? `<div style="font-size:12px;color:var(--${st[0].c});font-weight:700">${esc(st[0].x)}</div>` : ""}${DE[m] && DE[m].dias != null ? `<div class="muted" style="font-size:12px">≈ ${edF(DE[m].dias)} dia(s) de estoque</div>` : ""}</div>`;
   });
   const sel = $("edMatSel"), opcs = ["__total"].concat(dadosCards);
   sel.innerHTML = opcs.map(m => `<option value="${esc(m)}" ${m === edMat ? "selected" : ""}>${m === "__total" ? "Total de fardos" : esc(rotMat(m))}</option>`).join(""); if (!opcs.includes(edMat)){ edMat = "__total"; sel.value = edMat; }
