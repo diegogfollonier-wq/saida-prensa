@@ -157,11 +157,34 @@
     .btn-refazer { background: #dc2626; color: #fff; }
     .btn-neutro { background: #475569; color: #fff; }
     .btn-acao:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* BARRA FIXA EMBAIXO: VOLTAR e MENU grandes, no mesmo lugar em todas as telas */
+    .btn-topo { display: none !important; }
+    body.com-nav { padding-bottom: 84px !important; }
+    body.com-nav.com-desfaz { padding-bottom: 160px !important; }
+    #barraNav { display: none; position: fixed; left: 0; right: 0; bottom: 0; gap: 8px; padding: 8px; background: #020617; border-top: 2px solid #475569; z-index: 50; }
+    body.com-nav #barraNav { display: flex; }
+    #barraNav button { flex: 1; min-height: 64px; border: none; border-radius: 12px; font-size: 1.35rem; font-weight: 900; cursor: pointer; }
+    #navVoltar { background: #facc15; color: #0f172a; }
+    #navMenu { background: #f8fafc; color: #0f172a; }
+    #barraNav button:active { filter: brightness(0.75); }
+    #boxDesfaz { display: none; position: fixed; left: 8px; right: 8px; bottom: 8px; gap: 8px; align-items: center; background: #1e293b; border: 2px solid #ef4444; border-radius: 12px; padding: 6px 6px 6px 10px; z-index: 51; }
+    body.com-nav #boxDesfaz { bottom: 86px; }
+    body.com-desfaz #boxDesfaz { display: flex; }
+    #txtDesfaz { flex: 1; font-weight: 800; font-size: 0.9rem; min-width: 0; }
+    #btnDesfaz { min-height: 56px; padding: 0 14px; border: none; border-radius: 10px; background: #dc2626; color: #fff; font-size: 1.1rem; font-weight: 900; }
+    .resumo-lista { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 12px; margin-top: 10px; }
+    .resumo-lista .tit { font-size: 0.8rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; }
+    .resumo-lista .lin { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; padding: 3px 0; border-bottom: 1px solid #1e293b; }
+    .resumo-lista .tot { font-size: 1.15rem; font-weight: 900; color: #facc15; padding-top: 6px; text-align: right; }
+    .btn-menor { padding: 14px 20px !important; font-size: 1rem !important; }
+    #win-sel-prensa .grid-materiais-prensa { flex: none; }
+    @media (max-height: 640px) { #win-sel-prensa .btn-mat-prensa { padding: 11px 4px; font-size: 0.95rem; } }
   </style>
   <script>
     /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
        Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
-    var VERSAO_PAGINA="2026-12-02-c";
+    var VERSAO_PAGINA="2026-12-08-a";
     (function () {
       try {
         var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
@@ -196,10 +219,10 @@
 
   <!-- JANELA 1: MENU INICIAL -->
   <div id="win-inicio" class="janela ativa menu-inicial">
-    <h1>Selecione a Operação</h1>
-    <button class="btn-op btn-prensa" onclick="abrirSelecaoPrensa()">PRENSA</button>
+    <h1>O que vai fazer?</h1>
     <button class="btn-op btn-carregamento" onclick="iniciarCarregamentoDireto()">CARREGAMENTO</button>
-    <button class="btn-op btn-massa" onclick="abrirSenhaMassa()">LEITURA EM MASSA</button>
+    <button class="btn-op btn-prensa" onclick="abrirSelecaoPrensa()">SAÍDA DA PRENSA</button>
+    <button class="btn-op btn-massa btn-menor" onclick="abrirSenhaMassa()">Leitura em massa</button>
   </div>
 
   <!-- JANELA 1B: SENHA PARA LEITURA EM MASSA (0770) -->
@@ -256,22 +279,25 @@
   <!-- JANELA 2: ESCOLHA DO MATERIAL EXATO (SOMENTE PRENSA) -->
   <div id="win-sel-prensa" class="janela">
     <div class="header-bar bg-verde">
-      <span>PRENSA — ESCOLHA O MATERIAL</span>
+      <span>SAÍDA DA PRENSA — ESCOLHA O MATERIAL</span>
       <button class="btn-topo" onclick="irParaInicio()">VOLTAR</button>
     </div>
     <div id="avisoCadastroPendente" style="text-align:center; color:#facc15; font-weight:700; font-size:0.9rem; margin-bottom:8px; word-break:break-all;"></div>
     <div class="grid-materiais-prensa">
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Cristal')">Pet Cristal</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Azul')">Pet Azul</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Verde')">Pet Verde</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Cor')">Pet Cor</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Cristal')">PET Cristal</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Azul')">PET Azul</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Verde')">PET Verde</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Cor')">PET Misto/Cor</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pet Óleo')">PET Óleo</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('PP Natural')">PP Natural</button>
       <button class="btn-mat-prensa" onclick="iniciarPrensa('PP Cor')">PP Cor</button>
       <button class="btn-mat-prensa" onclick="iniciarPrensa('PP Bandeja')">PP Bandeja</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pead BR')">Pead BR</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pead Cor')">Pead Cor</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Flexivel')">Flexivel</button>
-      <button class="btn-mat-prensa" onclick="iniciarPrensa('Lata')">Lata</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pead BR')">PEAD Branco</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Pead Cor')">PEAD Cor</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Flexivel')">Flexível</button>
+      <button class="btn-mat-prensa" onclick="iniciarPrensa('Lata')">Latas</button>
     </div>
+    <div id="resumoPrensaHoje"></div>
   </div>
 
   <!-- JANELA 3: OPERAÇÃO DE LEITURA (PRENSA E CARREGAMENTO) -->
@@ -408,7 +434,7 @@
       <div id="resumoPosCarga" style="font-size: 1.1rem; color: #e2e8f0; margin: 10px 0;"></div>
       <div class="acoes-grid">
         <button class="btn-acao btn-continuar" onclick="continuarCarregando()">CONTINUAR CARREGANDO</button>
-        <button class="btn-acao btn-finalizar" onclick="abrirConfirmacaoFinalizar()">RETORNAR AO MENU INICIAL</button>
+        <button class="btn-acao btn-finalizar" onclick="abrirConfirmacaoFinalizar()">ENCERRAR CARGA</button>
       </div>
     </div>
   </div>
@@ -419,14 +445,17 @@
       <span>ENCERRAR CARREGAMENTO</span>
     </div>
     <div class="status-box">
-      <div style="font-size: 1.15rem; font-weight: 800; color: #facc15;">DESEJA FINALIZAR ESTA CARGA E VOLTAR AO MENU INICIAL?</div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #facc15;">ENCERRAR A CARGA DESTE CAMINHÃO?</div>
       <div id="resumoFinalCaminhao" style="font-size: 1.05rem; color: #e2e8f0; margin: 10px 0;"></div>
       <div class="acoes-grid">
-        <button class="btn-acao btn-confirmar" onclick="confirmarEncerramentoCaminhao()">SIM, FINALIZAR E IR AO MENU</button>
+        <button class="btn-acao btn-confirmar" onclick="confirmarEncerramentoCaminhao()">SIM, ENCERRAR A CARGA</button>
         <button class="btn-acao btn-neutro" onclick="continuarCarregando()">VOLTAR E CONTINUAR CARREGANDO</button>
       </div>
     </div>
   </div>
+
+  <div id="boxDesfaz"><span id="txtDesfaz"></span><button id="btnDesfaz" onclick="desfazerUltimo()">DESFAZER</button></div>
+  <div id="barraNav"><button id="navVoltar" onclick="navVoltar()">← VOLTAR</button><button id="navMenu" onclick="navMenu()">⌂ MENU</button></div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -454,6 +483,13 @@
     let fardosInvalidos = [];
     let processando = false;
     let timerRetornoPrensa = null;
+    let navSeq = 0, confirmaSaida = 0, falhouAuto = false;
+    let cargaMats = {};
+    let ultimo = null, timerDesfaz = null;
+    const ROTULOS = { "Pet Cristal": "PET Cristal", "Pet Azul": "PET Azul", "Pet Verde": "PET Verde", "Pet Cor": "PET Misto/Cor", "Pet Óleo": "PET Óleo", "Pead BR": "PEAD Branco", "Pead Cor": "PEAD Cor", "Flexivel": "Flexível", "Lata": "Latas" };
+    function rotuloMat(m) { return ROTULOS[m] || m; }
+    function lerLocal(k, padrao) { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? padrao : v; } catch (e) { return padrao; } }
+    function gravarLocal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
     // VARIÁVEIS DA LEITURA EM MASSA
     let massaLendoAtiva = false;
@@ -507,6 +543,12 @@
       limparTimerPrensa();
       document.querySelectorAll(".janela").forEach(j => j.classList.remove("ativa"));
       document.getElementById(idJanela).classList.add("ativa");
+      navSeq++;
+      confirmaSaida = 0;
+      document.getElementById("navVoltar").textContent = "← VOLTAR";
+      document.getElementById("navMenu").textContent = "⌂ MENU";
+      document.body.classList.toggle("com-nav", idJanela !== "win-inicio");
+      window.scrollTo(0, 0);
     }
 
     function pararEscutaConsulta() {
@@ -563,13 +605,19 @@
       liberarColetor();
       atualizarBarraCarga();
       const instrucao = modoAtual === "PRENSA"
-        ? `Aponte a ~1 metro de 1 fardo de <strong>${materialPrensa}</strong>`
+        ? `Aponte a ~1 metro de 1 fardo de <strong>${rotuloMat(materialPrensa)}</strong>`
         : `Aponte para até 3 fardos próximos para carregar`;
 
+      const extraCarga = modoAtual === "CARREGAMENTO" && qtdFardosCarga > 0
+        ? `${htmlResumo("No caminhão", cargaMats)}
+           <div style="font-size:0.8rem; color:#94a3b8;">Carga aberta desde ${new Date(sessaoInicioMs).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
+           <div class="acoes-grid"><button class="btn-acao btn-finalizar" onclick="abrirConfirmacaoFinalizar()">ENCERRAR CARGA</button></div>`
+        : "";
       document.getElementById("areaConteudo").innerHTML = `
         ${mensagemExtra}
-        <div style="font-size: 1.15rem; color: #94a3b8;">Aguardando leitura RFID...</div>
+        <div id="telaEspera" style="font-size: 1.3rem; font-weight: 900; color: #38bdf8;">APERTE O GATILHO</div>
         <div style="font-size: 0.92rem; color: #cbd5e1;">${instrucao}</div>
+        ${extraCarga}
       `;
     }
 
@@ -1209,7 +1257,10 @@
     // PRENSA & CARREGAMENTO
     window.abrirSelecaoPrensa = function() {
       encerraAntenaMassaSeAtiva();
+      modoAtual = "PRENSA";
+      materialPrensa = null;   // gatilho nesta tela não registra nada
       liberarColetor();
+      renderizarResumoPrensa();
       mostrarJanela("win-sel-prensa");
     };
 
@@ -1218,7 +1269,7 @@
       materialPrensa = materialExato;
       const header = document.getElementById("headerOperacao");
       header.className = "header-bar bg-verde";
-      document.getElementById("tituloOperacao").textContent = `PRENSA: ${materialExato.toUpperCase()}`;
+      document.getElementById("tituloOperacao").textContent = `PRENSA: ${rotuloMat(materialExato).toUpperCase()}`;
       document.getElementById("btnTrocarMaterial").textContent = "MUDAR MATERIAL";
       mostrarJanela("win-operacao");
       renderizarTelaEspera();
@@ -1233,14 +1284,19 @@
       encerraAntenaMassaSeAtiva();
       modoAtual = "CARREGAMENTO";
       materialPrensa = null;
-      sessaoInicioMs = Date.now();
-      idCargaAtual = "CARGA-" + sessaoInicioMs;
-      qtdFardosCarga = 0;
-      pesoTotalCarga = 0;
+      if (ultimo && ultimo.tipo === "PRENSA") esconderDesfazer();
+      const salva = lerLocal("colCarga", null);
+      if (salva && salva.qtd > 0) {       // continua a carga que ficou aberta
+        idCargaAtual = salva.id; sessaoInicioMs = salva.inicio;
+        qtdFardosCarga = salva.qtd; pesoTotalCarga = salva.peso; cargaMats = salva.mats || {};
+      } else {
+        sessaoInicioMs = Date.now();
+        idCargaAtual = "CARGA-" + sessaoInicioMs;
+        qtdFardosCarga = 0; pesoTotalCarga = 0; cargaMats = {};
+      }
       const header = document.getElementById("headerOperacao");
       header.className = "header-bar bg-azul";
       document.getElementById("tituloOperacao").textContent = "CARREGAMENTO";
-      document.getElementById("btnTrocarMaterial").textContent = "MENU INICIAL";
       mostrarJanela("win-operacao");
       renderizarTelaEspera();
     };
@@ -1283,6 +1339,9 @@
       pesoTotalCarga = 0;
       idCargaAtual = null;
       sessaoInicioMs = null;
+      cargaMats = {};
+      gravarLocal("colCarga", null);
+      if (ultimo && ultimo.tipo === "CARGA") esconderDesfazer();
       irParaInicio();
     };
 
@@ -1307,7 +1366,7 @@
         cardsHtml += `
           <div class="fardo-card">
             <div class="fardo-info">
-              <span class="fardo-mat">${item.material}</span>
+              <span class="fardo-mat">${rotuloMat(item.material)}</span>
               <span class="fardo-epc">${item.epc}</span>
             </div>
             <div class="fardo-direita">
@@ -1491,8 +1550,13 @@
         return;
       }
 
+      const ativa = (document.querySelector(".janela.ativa") || {}).id;
+      if (ativa === "win-pos-carga") window.continuarCarregando();
+      else if (ativa !== "win-operacao") return;
+
       if (processando) return;
       processando = true;
+      const seq = navSeq;
       fardosValidados = [];
       fardosInvalidos = [];
 
@@ -1503,6 +1567,7 @@
         if (modoAtual === "PRENSA") {
           const epc = epcs[0];
           const snap = await getDoc(doc(db, "estoque_atual", epc));
+          if (seq !== navSeq) return;
 
           if (snap.exists()) {
             const matExistente = snap.data().material || "Não informado";
@@ -1543,13 +1608,15 @@
               const dados = snap.data();
               const matFardo = dados.material || "Sem Material";
               const peso = Number(dados.peso_kg || 0);
-              fardosValidados.push({ epc, material: matFardo, peso_kg: peso, lido_ms: Date.now() });
+              fardosValidados.push({ epc, material: matFardo, peso_kg: peso, lido_ms: Date.now(), dados });
             }
           }
 
+          if (seq !== navSeq) return;
           renderizarListaCarregamento();
         }
       } catch (err) {
+        if (seq !== navSeq) return;
         area.innerHTML = `
           <div class="alerta-erro">Erro de conexão:<br>${err.message}</div>
           <div class="acoes-grid">
@@ -1574,16 +1641,17 @@
     // ===== PESO DA BALANÇA (ponte no computador da prensa -> nuvem -> coletor) =====
     // Sem teclado: o peso vem só da balança e o botão GRAVAR só libera com o peso estável.
     const BAL_MIN_KG = 20;   // abaixo disso a balança é considerada vazia
+    const FARDO_MIN_KG = 125; // mesmo mínimo do app do celular
     let bal = null, travaBalCol = false, gravandoBal = false;
     function balOk() { return !!bal && Date.now() - bal.rec < 8000 && (!bal.t || Date.now() - bal.t < 20000); }
     function estadoBalanca() {
       if (!balOk()) return { kg: null, msg: "SEM SINAL DA BALANÇA", cor: "#f87171", pronto: false };
       const v = Math.round(bal.kg);
       if (travaBalCol) return { kg: v, msg: "TIRE O FARDO ANTERIOR", cor: "#fb923c", pronto: false };
-      if (v < BAL_MIN_KG) return { kg: v, msg: "COLOQUE O FARDO NA BALANÇA", cor: "#facc15", pronto: false };
+      if (v < FARDO_MIN_KG) return { kg: v, msg: "COLOQUE O FARDO NA BALANÇA", cor: "#facc15", pronto: false };
       if (v > PESO_MAX_KG) return { kg: v, msg: "PESO ACIMA DO LIMITE", cor: "#f87171", pronto: false };
       if (!bal.est) return { kg: v, msg: "AGUARDE ESTABILIZAR…", cor: "#facc15", pronto: false };
-      return { kg: v, msg: "✔ ESTÁVEL · PODE GRAVAR", cor: "#4ade80", pronto: true };
+      return { kg: v, msg: "✔ ESTÁVEL · GRAVANDO", cor: "#4ade80", pronto: true };
     }
     function htmlBalanca() {
       const e = estadoBalanca();
@@ -1593,6 +1661,7 @@
     function atualizarBlocoBalanca() {
       const el = document.getElementById("blocoBalanca"); if (el) el.innerHTML = htmlBalanca();
       const bt = document.getElementById("btnGravarBal"); if (bt) bt.disabled = gravandoBal || !estadoBalanca().pronto;
+      if (el && !falhouAuto && !gravandoBal && modoAtual === "PRENSA" && document.getElementById("win-operacao").classList.contains("ativa") && estadoBalanca().pronto) window.usarPesoBalanca();
     }
     try {
       onSnapshot(doc(db, "teste_balanca", "atual"), snap => {
@@ -1609,7 +1678,9 @@
       gravandoBal = true;
       const bt = document.getElementById("btnGravarBal"); if (bt) bt.disabled = true;
       const it = fardosValidados[0]; it.peso_kg = e.kg; it.peso_origem = "BALANCA"; it.evento_balanca = bal.evento || "";
-      try { await window.confirmarPrensa(); } finally { gravandoBal = false; atualizarBlocoBalanca(); }
+      try {
+        if (!(await window.confirmarPrensa())) { falhouAuto = true; const b = document.getElementById("btnGravarBal"); if (b) b.style.display = ""; }
+      } finally { gravandoBal = false; atualizarBlocoBalanca(); }
     };
 
     function atualizarEstadoPeso(texto, cor) {
@@ -1619,11 +1690,12 @@
 
     function cabecalhoFardoPrensa() {
       const it = fardosValidados[0] || {};
-      return `<div class="linha-fardo"><span class="badge-material">${escHtml(it.material || "")}</span><span class="epc-tag">${escHtml(it.epc || "")}</span></div>`;
+      return `<div class="linha-fardo"><span class="badge-material">${escHtml(rotuloMat(it.material || ""))}</span><span class="epc-tag">${escHtml(it.epc || "")}</span></div>`;
     }
 
     function renderTecladoPeso() {
       document.body.classList.add("modo-peso");
+      falhouAuto = false;
       const area = document.getElementById("areaConteudo");
       const e = estadoBalanca();
       area.innerHTML = `
@@ -1631,8 +1703,7 @@
           ${cabecalhoFardoPrensa()}
           <div id="blocoBalanca" style="flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center; align-items:center;">${htmlBalanca()}</div>
           <div class="acoes-grid" style="flex-direction:column; gap:8px; margin-top:0;">
-            <button id="btnGravarBal" class="btn-acao btn-confirmar" style="padding:22px 6px; font-size:1.5rem; font-weight:900;" onclick="usarPesoBalanca()" ${e.pronto ? "" : "disabled"}>GRAVAR FARDO</button>
-            <button class="btn-acao btn-refazer" style="padding:12px 6px; font-size:1rem;" onclick="cancelarPrensa()">CANCELAR</button>
+            <button id="btnGravarBal" class="btn-acao btn-confirmar" style="display:none; padding:18px 6px; font-size:1.3rem; font-weight:900;" onclick="usarPesoBalanca()" ${e.pronto ? "" : "disabled"}>TENTAR GRAVAR DE NOVO</button>
           </div>
         </div>
       `;
@@ -1696,7 +1767,7 @@
           data_entrada: serverTimestamp()
         });
 
-        await addDoc(collection(db, "movimentacoes_fardos"), {
+        const movRef = await addDoc(collection(db, "movimentacoes_fardos"), {
           epc: item.epc,
           operacao: "PRENSA",
           material: item.material,
@@ -1716,10 +1787,15 @@
         );
 
         if (item.peso_origem === "BALANCA") travaBalCol = true;
+        const hist = lerLocal("colHist", []);
+        hist.unshift({ epc: item.epc, material: item.material, kg: item.peso_kg, ms: Date.now() });
+        gravarLocal("colHist", hist.slice(0, 300));
+        mostrarDesfazer({ tipo: "PRENSA", epc: item.epc, material: item.material, kg: item.peso_kg, movRef },
+          `${rotuloMat(item.material)} · ${Math.round(item.peso_kg)} kg`);
         const voltarConsulta = voltarParaConsulta;
         document.getElementById("areaConteudo").innerHTML = `
           <div class="alerta-ok">
-            GRAVADO: ${item.material} (${item.peso_kg.toFixed(2)} kg)<br>
+            ✔ GRAVADO: ${rotuloMat(item.material)} (${Math.round(item.peso_kg)} kg)<br>
             <span style="font-size:0.85rem;font-weight:500;">${voltarConsulta ? "Voltando para a consulta em 3 segundos..." : "Voltando para seleção de material em 3 segundos..."}</span>
           </div>
         `;
@@ -1729,9 +1805,11 @@
           if (voltarConsulta) window.iniciarConsultaFardo(true);
           else abrirSelecaoPrensa();
         }, 3000);
+        return true;
       } catch (err) {
         alert("Erro ao gravar entrada: " + err.message);
         if (btn) btn.disabled = false;
+        return false;
       }
     };
 
@@ -1740,49 +1818,170 @@
       const btn = document.getElementById("btnConfirmar");
       if (btn) btn.disabled = true;
 
+      const lote = fardosValidados.slice(), feitos = [];
+      const idCarga = idCargaAtual, inicio = sessaoInicioMs;
+      let erro = null;
       try {
-        let pesoLoteConfirmado = 0;
-        const qtdLote = fardosValidados.length;
-
-        for (const item of fardosValidados) {
-          pesoLoteConfirmado += item.peso_kg;
+        for (const item of lote) {
           await deleteDoc(doc(db, "estoque_atual", item.epc));
-          await addDoc(collection(db, "movimentacoes_fardos"), {
+          const movRef = await addDoc(collection(db, "movimentacoes_fardos"), {
             epc: item.epc,
             operacao: "CARREGAMENTO",
             material: item.material,
-            id_carga: idCargaAtual,
+            id_carga: idCarga,
             peso_kg: item.peso_kg,
-            sessao_inicio_ms: sessaoInicioMs,
+            sessao_inicio_ms: inicio,
             lido_ms: item.lido_ms || null,
             dispositivo: "Bluebird-EF401",
             criado_em: serverTimestamp()
           });
-
-          await registrarLogAuditoria(
-            item.epc,
-            "CARREGADO_SAIDA",
-            `Baixa confirmada no CARREGAMENTO (${idCargaAtual}).`,
-            item.material,
-            item.peso_kg
-          );
+          feitos.push({ epc: item.epc, material: item.material, kg: item.peso_kg, dados: item.dados, movRef });
+          somarNaCarga(item.material, item.peso_kg, 1);
+          await registrarLogAuditoria(item.epc, "CARREGADO_SAIDA", `Baixa confirmada no CARREGAMENTO (${idCarga}).`, item.material, item.peso_kg);
         }
+      } catch (err) { erro = err; }
 
-        qtdFardosCarga += qtdLote;
-        pesoTotalCarga += pesoLoteConfirmado;
-        liberarColetor();
+      const kgLote = feitos.reduce((t, f) => t + f.kg, 0);
+      if (feitos.length) mostrarDesfazer({ tipo: "CARGA", itens: feitos }, `+${feitos.length} fardo(s) · ${Math.round(kgLote)} kg`);
+      if (erro) {
+        alert("Erro ao confirmar baixa: " + erro.message);
+        renderizarTelaEspera();
+        return;
+      }
+      liberarColetor();
+      document.getElementById("msgPosCarga").textContent = `✔ +${feitos.length} FARDO(S) CARREGADO(S) (${Math.round(kgLote)} kg)`;
+      document.getElementById("resumoPosCarga").innerHTML = `
+        Acumulado da Carga: <strong>${qtdFardosCarga} fardo(s)</strong><br>
+        Peso Total: <strong>${Math.round(pesoTotalCarga)} kg</strong>
+        ${htmlResumo("No caminhão", cargaMats)}`;
+      mostrarJanela("win-pos-carga");
+    };
 
-        document.getElementById("msgPosCarga").textContent = `+${qtdLote} FARDO(S) CARREGADO(S) (${pesoLoteConfirmado.toFixed(2)} kg)`;
-        document.getElementById("resumoPosCarga").innerHTML = `
-          Acumulado da Carga: <strong>${qtdFardosCarga} fardo(s)</strong><br>
-          Peso Total Acumulado: <strong>${pesoTotalCarga.toFixed(2)} kg</strong>
-        `;
-        mostrarJanela("win-pos-carga");
+    function somarNaCarga(material, kg, sinal) {
+      qtdFardosCarga = Math.max(0, qtdFardosCarga + sinal);
+      pesoTotalCarga = Math.max(0, pesoTotalCarga + sinal * kg);
+      const m = cargaMats[material] || { n: 0, kg: 0 };
+      m.n += sinal; m.kg += sinal * kg;
+      if (m.n > 0) cargaMats[material] = m; else delete cargaMats[material];
+      gravarLocal("colCarga", qtdFardosCarga > 0 ? { id: idCargaAtual, inicio: sessaoInicioMs, qtd: qtdFardosCarga, peso: pesoTotalCarga, mats: cargaMats } : null);
+    }
+
+    function htmlResumo(titulo, mats) {
+      const nomes = Object.keys(mats);
+      if (!nomes.length) return "";
+      let n = 0, kg = 0;
+      const linhas = nomes.map(k => {
+        n += mats[k].n; kg += mats[k].kg;
+        return `<div class="lin"><span>${escHtml(rotuloMat(k))}</span><span>${mats[k].n} · ${Math.round(mats[k].kg)} kg</span></div>`;
+      }).join("");
+      return `<div class="resumo-lista"><div class="tit">${titulo}</div>${linhas}<div class="tot">${n} fardo(s) · ${Math.round(kg)} kg</div></div>`;
+    }
+
+    function renderizarResumoPrensa() {
+      const hoje = new Date().toDateString(), mats = {};
+      lerLocal("colHist", []).forEach(h => {
+        if (new Date(h.ms).toDateString() !== hoje) return;
+        const m = mats[h.material] || (mats[h.material] = { n: 0, kg: 0 });
+        m.n++; m.kg += h.kg;
+      });
+      document.getElementById("resumoPrensaHoje").innerHTML = htmlResumo("Produzido hoje neste coletor", mats);
+    }
+
+    // ===== DESFAZER (10 segundos, como no celular) =====
+    function mostrarDesfazer(reg, texto) {
+      esconderDesfazer();
+      ultimo = reg;
+      const fim = Date.now() + 10000;
+      const pinta = () => {
+        const resta = Math.ceil((fim - Date.now()) / 1000);
+        if (resta <= 0) { esconderDesfazer(); return; }
+        document.getElementById("txtDesfaz").textContent = `${texto} (${resta}s)`;
+      };
+      pinta();
+      timerDesfaz = setInterval(pinta, 500);
+      document.body.classList.add("com-desfaz");
+    }
+    function esconderDesfazer() {
+      if (timerDesfaz) clearInterval(timerDesfaz);
+      timerDesfaz = null; ultimo = null;
+      document.body.classList.remove("com-desfaz");
+    }
+
+    window.desfazerUltimo = async function() {
+      const reg = ultimo;
+      if (!reg) return;
+      esconderDesfazer();
+      limparTimerPrensa();
+      try {
+        if (reg.tipo === "PRENSA") {
+          await deleteDoc(doc(db, "estoque_atual", reg.epc));
+          await deleteDoc(reg.movRef);
+          const hist = lerLocal("colHist", []);
+          const i = hist.findIndex(h => h.epc === reg.epc);
+          if (i >= 0) hist.splice(i, 1);
+          gravarLocal("colHist", hist);
+          travaBalCol = false;   // permite gravar o mesmo fardo com o material certo
+          await registrarLogAuditoria(reg.epc, "DESFEITO_PRENSA", "Operador desfez a gravação no coletor.", reg.material, reg.kg);
+          window.abrirSelecaoPrensa();
+        } else {
+          window.iniciarCarregamentoDireto();
+          for (const f of reg.itens) {
+            await setDoc(doc(db, "estoque_atual", f.epc), f.dados);
+            await deleteDoc(f.movRef);
+            somarNaCarga(f.material, f.kg, -1);
+            await registrarLogAuditoria(f.epc, "DESFEITO_CARREGAMENTO", "Operador desfez a baixa no coletor: fardo voltou ao estoque.", f.material, f.kg);
+          }
+          renderizarTelaEspera(`<div class="alerta-ok">DESFEITO: fardo(s) voltaram ao estoque.</div>`);
+        }
       } catch (err) {
-        alert("Erro ao confirmar baixa: " + err.message);
-        if (btn) btn.disabled = false;
+        alert("Não consegui desfazer: " + err.message);
       }
     };
+
+    // ===== BOTÕES VOLTAR E MENU =====
+    function janelaAtiva() { return (document.querySelector(".janela.ativa") || {}).id; }
+
+    // Na leitura em massa ainda não enviada, pede um segundo toque para não perder as leituras
+    function precisaConfirmar(idBotao) {
+      if (janelaAtiva() !== "win-massa" || epcsLidosMassa.size === 0 || Date.now() - confirmaSaida < 4000) return false;
+      confirmaSaida = Date.now();
+      document.getElementById(idBotao).textContent = "TOQUE DE NOVO";
+      return true;
+    }
+
+    window.navMenu = function() {
+      if (precisaConfirmar("navMenu")) return;
+      irParaInicio();
+    };
+
+    window.navVoltar = function() {
+      if (precisaConfirmar("navVoltar")) return;
+      const j = janelaAtiva();
+      if (j === "win-sel-mat-massa" || j === "win-massa" || j === "win-massa-enviada" || j === "win-consulta") return voltarTipoMassa();
+      if (j === "win-sel-prensa") return voltarParaConsulta ? iniciarConsultaFardo(true) : irParaInicio();
+      if (j === "win-pos-carga" || j === "win-confirmar-fim") return continuarCarregando();
+      if (j === "win-operacao") {
+        navSeq++;
+        if (modoAtual === "PRENSA") {
+          if (document.getElementById("blocoBalanca")) return cancelarPrensa();
+          if (document.getElementById("telaEspera") || document.querySelector("#areaConteudo .alerta-ok")) return abrirSelecaoPrensa();
+          return renderizarTelaEspera();
+        }
+        if (document.getElementById("telaEspera")) return irParaInicio();
+        if (fardosValidados.length) return cancelarLoteCarregamento();
+        return renderizarTelaEspera();
+      }
+      irParaInicio();
+    };
+
+    // Versão nova publicada: no menu principal o coletor confere sozinho a cada minuto
+    setInterval(() => {
+      if (janelaAtiva() !== "win-inicio" || ultimo) return;
+      fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "").then(t => {
+        const m = t.match(/VERSAO_PAGINA="([^"]+)"/);
+        if (m && m[1] !== window.VERSAO_PAGINA && janelaAtiva() === "win-inicio") location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
+      }).catch(() => {});
+    }, 60000);
   </script>
 </body>
 </html>
