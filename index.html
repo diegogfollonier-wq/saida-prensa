@@ -188,11 +188,17 @@
     .btn-menor { padding: 14px 20px !important; font-size: 1rem !important; }
     #win-sel-prensa .grid-materiais-prensa { flex: none; }
     @media (max-height: 640px) { #win-sel-prensa .btn-mat-prensa { padding: 11px 4px; font-size: 0.95rem; } }
+      /* Menu da leitura em massa: os 4 botões cabem sem rolar */
+    #win-tipo-massa .menu-inicial { gap: 8px !important; }
+    #win-tipo-massa .btn-op { padding: 8px 6px !important; margin: 0 !important; min-height: 0 !important; height: 64px; font-size: 1rem !important; }
+    #statusCarregandoFardoAFardo:empty { display: none; }
+    #win-tipo-massa .header-bar { display: none !important; }
+    #win-tipo-massa .btn-op { height: 76px; }
   </style>
   <script>
     /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
        Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
-    var VERSAO_PAGINA="2026-12-08-e";
+    var VERSAO_PAGINA="2026-12-08-g";
     (function () {
       try {
         var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
