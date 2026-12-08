@@ -1529,8 +1529,10 @@ function aviso(msg, erro){
   const t = $("toast"); t.textContent = msg; t.style.color = erro ? "#F5B3AE" : "#B7F0D2"; t.classList.remove("hide");
   clearTimeout(t._t); t._t = setTimeout(() => t.classList.add("hide"), 4200);
 }
+let ocupadoDesde = 0;
 async function run(fn){
-  if (ocupado) return; ocupado = true;
+  if (ocupado && Date.now() - ocupadoDesde < 60000){ aviso("Aguarde: ainda terminando a operação anterior…", true); return; }   // passou de 60 s = travada: libera
+  ocupado = true; ocupadoDesde = Date.now();
   try { await fn(); } catch (e){ console.error(e); aviso("Erro: " + (e && e.message ? e.message : e), true); }
   ocupado = false;
 }
@@ -5081,7 +5083,7 @@ function irPara(v){
   if (!podeVer(v)){ if (v !== "inicio") aviso("Você não tem permissão para esta área.", true); if (viewAtual !== "inicio" && podeVer(viewAtual)) return; v = "inicio"; }
   const prevV = viewAtual; viewAtual = v; if (v === "balanca" && prevV !== "balanca" && prevV !== "pesTeste"){ balTab = "todos"; try { renderBalanca(); } catch (e) {} }
   menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje(); if (v === "estCli"){ try { renderEstCli(); } catch (e) { console.warn("estCli:", e); } }
-  if (v === "portal" && ehAdmin){ let ult = 0; try { ult = Number(localStorage.getItem("portalDocsSync") || 0); } catch (e) {} if (Date.now() - ult > 864e5) setTimeout(() => { if (!ocupado && portalCli.length) { ocupado = true; portalSincDocs(false).catch(e => console.warn("sincdocs", e)).finally(() => { ocupado = false; }); } }, 1500); }
+  if (v === "portal" && ehAdmin){ let ult = 0; try { ult = Number(localStorage.getItem("portalDocsSync") || 0); } catch (e) {} if (Date.now() - ult > 864e5) setTimeout(() => { if (portalCli.length) { Promise.race([portalSincDocs(false), new Promise((_, no) => setTimeout(() => no(new Error("tempo esgotado")), 120000))]).catch(e => console.warn("sincdocs", e)); } }, 1500); }
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.querySelectorAll("#mbar button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
