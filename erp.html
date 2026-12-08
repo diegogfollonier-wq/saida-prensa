@@ -4725,6 +4725,26 @@ function portalItens(v, pm, mats){
     return { k, r: d[1], u, q: u === "t" ? Math.round(q * 10) / 10 : q, kg };
   }).filter(Boolean);
 }
+/* Notas fiscais e MTR do cliente (últimos 30 dias) -> portal_estoque/<senha>/docs */
+async function portalPublicarDocs(c){
+  const nz = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""), nc = nz(c.nome);
+  const lim = diaKey(new Date(Date.now() - 30 * 864e5));
+  const notas = ativas(expNotas).filter(n => n.data >= lim && (n.nf || n.mtr) && nz(n.cliente) && (nz(n.cliente).includes(nc) || nc.includes(nz(n.cliente))));
+  const col = collection(db, COL_PEST, c.id, "docs"), manter = new Set(); let nd = 0, sem = 0;
+  for (const n of notas){
+    const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
+    const arq = snap.docs.map(d => d.data()).sort((a, b) => (b.em && b.em.seconds || 0) - (a.em && a.em.seconds || 0));
+    for (const tipo of ["nf", "mtr"]){
+      const num = tipo === "nf" ? n.nf : n.mtr; if (!num) continue;
+      const a = arq.find(x => x.tipo === tipo), img = a && a.img && String(a.img).length < 900000 ? a.img : "";
+      if (!img) sem++;
+      const id = n.id + "_" + tipo; manter.add(id);
+      await setDoc(doc(col, id), { tipo, num: String(num), data: n.data, peso_kg: Number(n.peso_kg) || 0, img, publicado_ms: Date.now() }); nd++;
+    }
+  }
+  const velhos = await getDocs(col); for (const d of velhos.docs) if (!manter.has(d.id)) await deleteDoc(d.ref);
+  return { nd, sem, notas: notas.length };
+}
 async function portalPublicar(){
   const S = edSerie(), ult = S[S.length - 1]; if (!ult) throw new Error("Ainda não há contagem de estoque.");
   const PMX = pesoMedios(), pm = {};
@@ -4753,6 +4773,7 @@ function montarViewPortal(){
     else if (k === "novo") run(() => portalEditar(null));
     else if (k === "publicar") run(async () => { const r = await portalPublicar(); aviso("Estoque de " + fmtDiaKey(r.data) + " publicado para " + r.n + " cliente(s) ✔"); });
     else if (k === "acesso"){ const c = portalCli.find(x => x.id === id); if (c) portalCopiar("Olá! Acompanhe o seu estoque aqui:\n" + portalLink() + "\nSenha: " + portalFmt(c.id), "Link e senha copiados."); }
+    else if (k === "docs") run(async () => { const c = portalCli.find(x => x.id === id); if (!c) return; const r = await portalPublicarDocs(c); aviso(r.nd + " documento(s) publicado(s) para " + c.nome + (r.sem ? " (" + r.sem + " sem arquivo anexado)" : "") + " ✔"); });
     else if (k === "editar") run(() => portalEditar(portalCli.find(x => x.id === id)));
     else if (k === "onoff") run(() => portalOnOff(portalCli.find(x => x.id === id)));
     else if (k === "nova") run(() => portalNovaSenha(portalCli.find(x => x.id === id)));
@@ -4773,7 +4794,7 @@ function renderPortal(){
     const mats = (c.materiais || []).map(k => (PORTAL_MAT.find(x => x[0] === k) || [k, k])[1]);
     const on = c.ativo !== false;
     return `<tr><td><b>${esc(c.nome)}</b><div class="muted mono" style="font-size:12px">${esc(portalFmt(c.id))}</div></td><td>${esc(mats.slice(0, 4).join(", "))}${mats.length > 4 ? " +" + (mats.length - 4) : ""}</td><td><span class="badge ${on ? "b-ok" : "b-warn"}">${on ? "ativo" : "desativado"}</span></td><td>${p && p.data ? fmtDiaKey(p.data) + hr : "—"}</td>
-      <td style="white-space:nowrap"><button class="btn sm" data-pt="acesso" data-id="${c.id}">Copiar link e senha</button> <button class="btn sm" data-pt="editar" data-id="${c.id}" data-eadm="1">Editar</button> <button class="btn sm" data-pt="onoff" data-id="${c.id}" data-eadm="1">${on ? "Desativar" : "Ativar"}</button> <button class="btn sm" data-pt="nova" data-id="${c.id}" data-eadm="1">Nova senha</button> <button class="btn sm danger" data-pt="excluir" data-id="${c.id}" data-eadm="1">Excluir</button></td></tr>`;
+      <td style="white-space:nowrap"><button class="btn sm" data-pt="acesso" data-id="${c.id}">Copiar link e senha</button> <button class="btn sm" data-pt="docs" data-id="${c.id}" data-eadm="1">Publicar NF e MTR</button> <button class="btn sm" data-pt="editar" data-id="${c.id}" data-eadm="1">Editar</button> <button class="btn sm" data-pt="onoff" data-id="${c.id}" data-eadm="1">${on ? "Desativar" : "Ativar"}</button> <button class="btn sm" data-pt="nova" data-id="${c.id}" data-eadm="1">Nova senha</button> <button class="btn sm danger" data-pt="excluir" data-id="${c.id}" data-eadm="1">Excluir</button></td></tr>`;
   }).join("") || vazio(5, "Clique em “+ Novo cliente” para liberar o primeiro acesso.");
 }
 async function portalEditar(c){

@@ -113,6 +113,8 @@ body{min-height:100vh;min-height:100dvh}
   <div id="ok" class="hide"></div>
   <div class="grade" id="grade"></div>
   <div class="sec hide" id="secPed">Meus pedidos</div><div id="listaPed"></div>
+  <div class="sec" id="secDocs">Notas fiscais e MTR</div>
+  <div id="listaDocs"><button id="bDocs" style="width:100%;padding:14px;border-radius:12px;border:1px solid #2f5f7a;background:#12384d;color:#fff;font-size:16px;font-weight:700">Ver documentos dos últimos 30 dias</button></div>
   <div class="rod" id="rod"></div>
   <div style="height:150px" id="espaco"></div>
 </div>
@@ -128,7 +130,7 @@ body{min-height:100vh;min-height:100dvh}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, onSnapshot, setDoc, updateDoc, collection, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, onSnapshot, setDoc, updateDoc, collection, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
   storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
@@ -275,6 +277,29 @@ function desenhaPedidos(){
       (p.status === "novo" ? '<button data-cp="' + esc(p.id) + '">' + (armado === p.id ? "Toque de novo para cancelar" : "Cancelar pedido") + '</button>' : "") + '</div>';
   }).join("");
 }
+async function carregarDocs(){
+  const L = $("listaDocs"); L.innerHTML = '<div style="padding:14px;color:#9fb6c3">Carregando…</div>';
+  try {
+    const snap = await getDocs(collection(db, "portal_estoque", codAtual, "docs"));
+    const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const ds = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => (x.data || "") >= lim).sort((a, b) => (b.data || "").localeCompare(a.data || "") || (a.tipo || "").localeCompare(b.tipo || ""));
+    docsCache = {}; ds.forEach(x => { docsCache[x.id] = x; });
+    L.innerHTML = ds.length ? ds.map(x => `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:8px 0;border:1px solid #2f5f7a;border-radius:12px;background:#0f2e40">
+      <div style="flex:1"><b>${x.tipo === "mtr" ? "MTR" : "Nota fiscal"} ${x.num ? "nº " + String(x.num).replace(/[<>&]/g, "") : ""}</b><div style="color:#9fb6c3;font-size:13px">${(x.data || "").split("-").reverse().join("/")}${x.peso_kg ? " · " + fN(x.peso_kg) + " kg" : ""}</div></div>
+      ${x.img ? `<button data-doc="${x.id}" style="padding:10px 14px;border-radius:10px;border:0;background:#5EAAEC;color:#04202e;font-weight:700">Abrir</button>` : '<span style="color:#9fb6c3;font-size:12px">sem arquivo</span>'}</div>`).join("") : '<div style="padding:14px;color:#9fb6c3">Nenhum documento nos últimos 30 dias.</div>';
+  } catch (e) { L.innerHTML = '<div style="padding:14px;color:#f08a8a">Não foi possível carregar os documentos agora.</div>'; }
+}
+let docsCache = {};
+$("listaDocs").addEventListener("click", e => {
+  if (e.target.closest("#bDocs")) return carregarDocs();
+  const b = e.target.closest("[data-doc]"); if (!b) return;
+  const x = docsCache[b.dataset.doc]; if (!x || !x.img) return;
+  try {
+    const m = String(x.img).match(/^data:([^;]+);base64,(.*)$/); let url = x.img;
+    if (m){ const bin = atob(m[2]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); url = URL.createObjectURL(new Blob([u8], { type: m[1] })); }
+    window.open(url, "_blank");
+  } catch (er) { alert("Não foi possível abrir o arquivo."); }
+});
 $("listaPed").addEventListener("click", async e => {
   const b = e.target.closest("button[data-cp]"); if (!b) return; const id = b.dataset.cp;
   if (armado !== id){ armado = id; desenhaPedidos(); setTimeout(() => { if (armado === id){ armado = ""; desenhaPedidos(); } }, 5000); return; }
