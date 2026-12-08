@@ -177,6 +177,14 @@
     .resumo-lista .tit { font-size: 0.8rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; }
     .resumo-lista .lin { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; padding: 3px 0; border-bottom: 1px solid #1e293b; }
     .resumo-lista .tot { font-size: 1.15rem; font-weight: 900; color: #facc15; padding-top: 6px; text-align: right; }
+    .lista-fardos { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .item-fardo { width: 100%; background: #14532d; border: 2px solid #22c55e; border-radius: 12px; padding: 10px 12px; text-align: left; }
+    .item-fardo.nao { background: #450a0a; border-color: #ef4444; }
+    .item-fardo .mat { font-size: 1.35rem; font-weight: 900; text-transform: uppercase; }
+    .item-fardo .kg { font-size: 1.7rem; font-weight: 900; color: #facc15; line-height: 1.15; }
+    .item-fardo .cod { font-family: monospace; font-size: 0.75rem; color: #cbd5e1; }
+    .lista-total { text-align: right; font-size: 1.15rem; font-weight: 900; color: #facc15; }
+    .aviso-lido { font-size: 1.4rem; font-weight: 900; color: #0f172a; background: #facc15; border-radius: 10px; padding: 6px 12px; }
     .btn-menor { padding: 14px 20px !important; font-size: 1rem !important; }
     #win-sel-prensa .grid-materiais-prensa { flex: none; }
     @media (max-height: 640px) { #win-sel-prensa .btn-mat-prensa { padding: 11px 4px; font-size: 0.95rem; } }
@@ -184,7 +192,7 @@
   <script>
     /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
        Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
-    var VERSAO_PAGINA="2026-12-08-b";
+    var VERSAO_PAGINA="2026-12-08-c";
     (function () {
       try {
         var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
@@ -363,10 +371,7 @@
         Leitura contínua ativa. Percorra o galpão e aperte PARAR quando terminar.
       </div>
 
-      <div id="listaUltimasMassa" class="ultimas-tags-box">
-        <div style="color:#64748b; font-size:0.85rem; padding:12px;">Lendo etiquetas ao redor...</div>
-      </div>
-
+      
       <!-- BOTÕES ENQUANTO ESTÁ LENDO -->
       <div id="acoesMassaLendo" class="acoes-grid" style="margin-top: auto;">
         <button class="btn-acao btn-refazer" style="padding: 20px; font-size: 1.2rem;" onclick="pararLeituraMassa()">PARAR LEITURA</button>
@@ -378,6 +383,7 @@
         <button class="btn-acao btn-finalizar" onclick="iniciarNovamenteMassa()">INICIAR NOVAMENTE</button>
         <button class="btn-acao btn-neutro" onclick="irParaInicio()">SAIR</button>
       </div>
+      <div id="listaUltimasMassa" class="lista-fardos"></div>
     </div>
   </div>
 
@@ -417,10 +423,10 @@
           <span class="sub-lbl">Não cadastrados</span>
         </div>
       </div>
-      <div id="consultaHistorico" class="ultimas-tags-box" style="max-height: 24vh;"></div>
       <div class="acoes-grid" style="margin-top: auto;">
         <button class="btn-acao btn-finalizar" onclick="limparConsultaFardo()">LIMPAR LISTA</button>
       </div>
+      <div id="consultaHistorico" class="lista-fardos"></div>
     </div>
   </div>
 
@@ -484,7 +490,7 @@
     let processando = false;
     let timerRetornoPrensa = null;
     let navSeq = 0, confirmaSaida = 0, falhouAuto = false;
-    let cargaMats = {};
+    let cargaMats = {}, cargaEpcs = [], estoqueMassaPronto = false;
     let ultimo = null, timerDesfaz = null;
     const ROTULOS = { "Pet Cristal": "PET Cristal", "Pet Azul": "PET Azul", "Pet Verde": "PET Verde", "Pet Cor": "PET Misto/Cor", "Pet Óleo": "PET Óleo", "Pead BR": "PEAD Branco", "Pead Cor": "PEAD Cor", "Flexivel": "Flexível", "Lata": "Latas" };
     function rotuloMat(m) { return ROTULOS[m] || m; }
@@ -731,7 +737,17 @@
       document.getElementById("boxInspecaoFardoAFardo").style.display = "none";
       document.getElementById("instrucaoMassa").textContent = "Leitura contínua ativa. Percorra o galpão e aperte PARAR LEITURA quando terminar.";
       mostrarJanela("win-massa");
+      estoqueMassaPronto = false;
       ativarEstadoLendoMassa();
+      getDocs(collection(db, "estoque_atual")).then(snap => {
+        if (submodoMassa !== "TODOS") return;
+        snap.forEach(d => {
+          const x = d.data();
+          estoqueNuvemMassa[String(x.epc || d.id).trim().toUpperCase()] = { material: (x.material || "Sem Material").trim(), peso_kg: Number(x.peso_kg || 0) };
+        });
+        estoqueMassaPronto = true;
+        if (document.getElementById("win-massa").classList.contains("ativa")) renderizarTelaMassa();
+      }).catch(() => {});
     };
 
     // OPÇÃO 2 DA MASSA: LER UM MATERIAL ESPECÍFICO + SEM REGISTRO
@@ -757,6 +773,7 @@
       }
 
       statusEl.textContent = "";
+      estoqueMassaPronto = true;
       submodoMassa = "MATERIAL";
       materialFiltroMassa = materialEscolhido;
       ultimoCardFardoAFardo = null;
@@ -816,6 +833,7 @@
       } else if (u.cadastrado) {
         box.innerHTML = `
           <div class="consulta-card ok">
+            ${u.jaLido ? `<div class="aviso-lido">JÁ LIDO</div>` : ""}
             <div class="consulta-titulo">✔ Cadastrado no estoque</div>
             <div class="consulta-material">${escHtml(u.material)}</div>
             <div class="consulta-peso">${Number(u.peso_kg || 0).toFixed(2)} kg</div>
@@ -824,6 +842,7 @@
       } else {
         box.innerHTML = `
           <div class="consulta-card nao">
+            ${u.jaLido ? `<div class="aviso-lido">JÁ LIDO</div>` : ""}
             <div class="consulta-titulo">✖ Não cadastrado</div>
             <div class="consulta-sub">Esta etiqueta não consta no estoque do sistema</div>
             <div class="epc-tag" style="text-align:center;">${escHtml(u.epc)}</div>
@@ -841,10 +860,10 @@
       if (consultaHistorico.length === 0) {
         hist.innerHTML = `<div style="color:#64748b; font-size:0.85rem; padding:12px;">Nenhuma etiqueta lida ainda.</div>`;
       } else {
-        hist.innerHTML = consultaHistorico.slice(0, 30).map(h => {
-          if (h.erro) return `<div class="consulta-linha erro">${escHtml(h.hora)} — ERRO — ${escHtml(h.epc)}</div>`;
-          if (h.cadastrado) return `<div class="consulta-linha">${escHtml(h.hora)} — ${escHtml(h.material)} (${Number(h.peso_kg || 0).toFixed(2)} kg) — ${escHtml(h.epc)}</div>`;
-          return `<div class="consulta-linha nao">${escHtml(h.hora)} — NÃO CADASTRADO — ${escHtml(h.epc)}</div>`;
+        const total = consultaHistorico.length;
+        hist.innerHTML = totalLista(consultaHistorico.map(h => h.cadastrado ? h : null)) + consultaHistorico.map((h, i) => {
+          if (h.erro) return `<div class="item-fardo nao"><div class="mat">Erro de conexão</div><div class="cod">etiqueta …${escHtml(h.epc.slice(-6))}</div></div>`;
+          return itemFardo(total - i, h.cadastrado ? h : null, h.epc);
         }).join("");
       }
     }
@@ -940,6 +959,17 @@
 
           const hora = new Date().toLocaleTimeString("pt-BR");
           let reg;
+          const i = consultaHistorico.findIndex(h => h.epc === epc);
+          if (i >= 0 && !falhou) {
+            const antes = consultaHistorico[i];
+            if (!antes.erro && antes.cadastrado === !!info) {
+              consultaUltima = { ...antes, jaLido: true };
+              avisoTatil(true);
+              continue;
+            }
+            if (!antes.erro) { if (antes.cadastrado) consultaQtdOk--; else consultaQtdNao--; }
+            consultaHistorico.splice(i, 1);
+          }
           if (falhou) {
             reg = { epc, hora, erro: falhou };
           } else if (info) {
@@ -1060,6 +1090,15 @@
       ativarEstadoLendoMassa();
     };
 
+    function itemFardo(n, info, epc) {
+      return `<div class="item-fardo${info ? "" : " nao"}"><div class="mat">${n}. ${info ? escHtml(rotuloMat(info.material)) : "Não cadastrado"}</div>
+        ${info ? `<div class="kg">${Math.round(info.peso_kg)} kg</div>` : ""}<div class="cod">etiqueta …${escHtml(String(epc).slice(-6))}</div></div>`;
+    }
+    function totalLista(infos) {
+      const v = infos.filter(Boolean);
+      return v.length ? `<div class="lista-total">${v.length} fardo(s) · ${Math.round(v.reduce((t, i) => t + i.peso_kg, 0))} kg</div>` : "";
+    }
+
     function renderizarTelaMassa() {
       if (submodoMassa === "FARDO_A_FARDO") {
         const totalEventos = eventosFardoAFardo.length;
@@ -1158,13 +1197,12 @@
         return;
       }
 
-      const listaReversa = Array.from(epcsLidosMassa.values()).reverse().slice(0, 25);
-      box.innerHTML = listaReversa.map((item, i) => {
-        if (item.sem_registro) {
-          return `<div class="tag-linha-massa sem-reg">#${total - i} — ${item.epc} [SEM REGISTRO]</div>`;
-        }
-        const tagMat = submodoMassa === "MATERIAL" ? ` [${materialFiltroMassa}]` : "";
-        return `<div class="tag-linha-massa">#${total - i} — ${item.epc}${tagMat}</div>`;
+      const itens = Array.from(epcsLidosMassa.values()).reverse();
+      const infos = itens.map(i => i.sem_registro ? null : estoqueNuvemMassa[i.epc] || null);
+      box.innerHTML = totalLista(infos) + itens.map((item, i) => {
+        // enquanto o estoque ainda não chegou, não acusa "não cadastrado"
+        if (!infos[i] && !estoqueMassaPronto) return `<div class="item-fardo"><div class="mat">${total - i}. Buscando…</div><div class="cod">etiqueta …${escHtml(item.epc.slice(-6))}</div></div>`;
+        return itemFardo(total - i, infos[i], item.epc);
       }).join("");
     }
 
@@ -1288,11 +1326,11 @@
       const salva = lerLocal("colCarga", null);
       if (salva && salva.qtd > 0) {       // continua a carga que ficou aberta
         idCargaAtual = salva.id; sessaoInicioMs = salva.inicio;
-        qtdFardosCarga = salva.qtd; pesoTotalCarga = salva.peso; cargaMats = salva.mats || {};
+        qtdFardosCarga = salva.qtd; pesoTotalCarga = salva.peso; cargaMats = salva.mats || {}; cargaEpcs = salva.epcs || [];
       } else {
         sessaoInicioMs = Date.now();
         idCargaAtual = "CARGA-" + sessaoInicioMs;
-        qtdFardosCarga = 0; pesoTotalCarga = 0; cargaMats = {};
+        qtdFardosCarga = 0; pesoTotalCarga = 0; cargaMats = {}; cargaEpcs = [];
       }
       const header = document.getElementById("headerOperacao");
       header.className = "header-bar bg-azul";
@@ -1381,17 +1419,17 @@
         cardsHtml += `
           <div class="fardo-card invalido">
             <div class="fardo-info">
-              <span class="fardo-mat" style="color:#fca5a5;">NÃO ESTÁ NO ESTOQUE</span>
+              <span class="fardo-mat" style="color:${inv.jaCarregado ? "#fde047" : "#fca5a5"};">${inv.jaCarregado ? "JÁ CARREGADO" : "NÃO ESTÁ NO ESTOQUE"}</span>
               <span class="fardo-epc">${inv.epc}</span>
             </div>
             <div class="fardo-direita">
-              <span class="fardo-peso" style="color:#fca5a5;">BLOQUEADO</span>
+              <span class="fardo-peso" style="color:${inv.jaCarregado ? "#fde047" : "#fca5a5"};">${inv.jaCarregado ? "✔" : "BLOQUEADO"}</span>
             </div>
           </div>
         `;
       });
 
-      const avisoBloqueio = fardosInvalidos.length > 0
+      const avisoBloqueio = fardosInvalidos.some(i => !i.jaCarregado)
         ? `<div class="alerta-erro" style="padding:8px;font-size:0.84rem;">Etiquetas fora de estoque foram bloqueadas.</div>`
         : "";
 
@@ -1406,7 +1444,7 @@
         ${fardosValidados.length > 0 ? `<div class="peso-valor" style="font-size:1.85rem;">Total: ${pesoLote.toFixed(2)} kg</div>` : ""}
         <div class="acoes-grid">
           ${botaoAceitar}
-          <button class="btn-acao btn-refazer" onclick="cancelarLoteCarregamento()">CANCELAR TUDO</button>
+          <button class="btn-acao btn-refazer" onclick="cancelarLoteCarregamento()">${fardosValidados.length ? "CANCELAR TUDO" : "LER OUTRO FARDO"}</button>
         </div>
       `;
     }
@@ -1597,7 +1635,9 @@
 
           for (const epc of loteMax3) {
             const snap = await getDoc(doc(db, "estoque_atual", epc));
-            if (!snap.exists()) {
+            if (!snap.exists() && cargaEpcs.includes(epc)) {
+              fardosInvalidos.push({ epc, jaCarregado: true });
+            } else if (!snap.exists()) {
               fardosInvalidos.push({ epc });
               await registrarLogAuditoria(
                 epc,
@@ -1839,6 +1879,7 @@
             criado_em: serverTimestamp()
           });
           feitos.push({ epc: item.epc, material: item.material, kg: item.peso_kg, dados: item.dados, movRef });
+          cargaEpcs.push(item.epc);
           somarNaCarga(item.material, item.peso_kg, 1);
           await registrarLogAuditoria(item.epc, "CARREGADO_SAIDA", `Baixa confirmada no CARREGAMENTO (${idCarga}).`, item.material, item.peso_kg);
         }
@@ -1866,7 +1907,7 @@
       const m = cargaMats[material] || { n: 0, kg: 0 };
       m.n += sinal; m.kg += sinal * kg;
       if (m.n > 0) cargaMats[material] = m; else delete cargaMats[material];
-      gravarLocal("colCarga", qtdFardosCarga > 0 ? { id: idCargaAtual, inicio: sessaoInicioMs, qtd: qtdFardosCarga, peso: pesoTotalCarga, mats: cargaMats } : null);
+      gravarLocal("colCarga", qtdFardosCarga > 0 ? { id: idCargaAtual, inicio: sessaoInicioMs, qtd: qtdFardosCarga, peso: pesoTotalCarga, mats: cargaMats, epcs: cargaEpcs } : null);
     }
 
     function htmlResumo(titulo, mats) {
@@ -1931,6 +1972,7 @@
           for (const f of reg.itens) {
             await setDoc(doc(db, "estoque_atual", f.epc), f.dados);
             await deleteDoc(f.movRef);
+            cargaEpcs = cargaEpcs.filter(e => e !== f.epc);
             somarNaCarga(f.material, f.kg, -1);
             await registrarLogAuditoria(f.epc, "DESFEITO_CARREGAMENTO", "Operador desfez a baixa no coletor: fardo voltou ao estoque.", f.material, f.kg);
           }
