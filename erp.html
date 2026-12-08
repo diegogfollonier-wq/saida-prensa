@@ -2896,6 +2896,23 @@ async function gravarArquivo(n, tipo, nome, img, texto){
   const ref = doc(collection(db, COL_ARQ));
   await setDoc(ref, { nota_id: n.id, nf: n.nf || "", tipo, nome, img: img || "", texto: String(texto || "").slice(0, 4000), por: (auth.currentUser || {}).email || "", em: serverTimestamp() });
   await updateDoc(doc(db, COL_EXP, n.id), { ["arquivos." + tipo]: increment(1) });
+  if (tipo === "nf" || tipo === "mtr") portalDocAuto(n.id, tipo, img);   // publica sozinho no portal do cliente
+}
+/* Portal do cliente: ao anexar NF/MTR na Base Diária, o documento vai sozinho para o cliente (sem ler nada do banco) */
+function portalDocAuto(nid, tipo, img){
+  const nz = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  [2500, 9000].forEach(ms => setTimeout(async () => {
+    try {
+      const n = expNotas.find(x => x.id === nid); if (!n) return;
+      const num = tipo === "nf" ? n.nf : n.mtr; if (!num) return;
+      if (n.data < diaKey(new Date(Date.now() - 30 * 864e5))) return;
+      const nc = nz(n.cliente); if (!nc) return;
+      for (const c of portalCli.filter(x => x.ativo !== false)){
+        const cc = nz(c.nome); if (!(nc.includes(cc) || cc.includes(nc))) continue;
+        await setDoc(doc(db, COL_PEST, c.id, "docs", nid + "_" + tipo), { tipo, num: String(num), data: n.data, peso_kg: Number(n.peso) || 0, img: img && String(img).length < 900000 ? img : "", publicado_ms: Date.now() });
+      }
+    } catch (e){ console.warn("portalDocAuto", e); }
+  }, ms));
 }
 
 /* Enviar documento: colar imagem da memória (Ctrl+V, print ou foto copiada) ou escolher arquivo */
@@ -4739,7 +4756,7 @@ async function portalPublicarDocs(c){
       const a = arq.find(x => x.tipo === tipo), img = a && a.img && String(a.img).length < 900000 ? a.img : "";
       if (!img) sem++;
       const id = n.id + "_" + tipo; manter.add(id);
-      await setDoc(doc(col, id), { tipo, num: String(num), data: n.data, peso_kg: Number(n.peso_kg) || 0, img, publicado_ms: Date.now() }); nd++;
+      await setDoc(doc(col, id), { tipo, num: String(num), data: n.data, peso_kg: Number(n.peso) || 0, img, publicado_ms: Date.now() }); nd++;
     }
   }
   const velhos = await getDocs(col); for (const d of velhos.docs) if (!manter.has(d.id)) await deleteDoc(d.ref);
@@ -4772,8 +4789,9 @@ function montarViewPortal(){
     if (k === "copiarlink") portalCopiar(portalLink(), "Link copiado.");
     else if (k === "novo") run(() => portalEditar(null));
     else if (k === "publicar") run(async () => { const r = await portalPublicar(); aviso("Estoque de " + fmtDiaKey(r.data) + " publicado para " + r.n + " cliente(s) ✔"); });
+    else if (k === "abrir"){ const c = portalCli.find(x => x.id === id); if (c){ try { localStorage.setItem("portal_senha", c.id); } catch (e) {} window.open(portalLink(), "_blank"); } }
     else if (k === "acesso"){ const c = portalCli.find(x => x.id === id); if (c) portalCopiar("Olá! Acompanhe o seu estoque aqui:\n" + portalLink() + "\nSenha: " + portalFmt(c.id), "Link e senha copiados."); }
-    else if (k === "docs") run(async () => { const c = portalCli.find(x => x.id === id); if (!c) return; const r = await portalPublicarDocs(c); aviso(r.nd + " documento(s) publicado(s) para " + c.nome + (r.sem ? " (" + r.sem + " sem arquivo anexado)" : "") + " ✔"); });
+    else if (k === "docs"){ if (ocupado) return aviso("Aguarde: outra operação ainda está em andamento. Se demorar, recarregue a página (Ctrl+F5).", true); aviso("Publicando NF e MTR… aguarde."); run(async () => { const c = portalCli.find(x => x.id === id); if (!c) return; const r = await Promise.race([portalPublicarDocs(c), new Promise((_, no) => setTimeout(() => no(new Error("demorou demais — o Firebase pode estar sem cota de leitura hoje")), 90000))]); aviso(r.nd + " documento(s) publicado(s) para " + c.nome + (r.sem ? " (" + r.sem + " sem arquivo anexado)" : "") + " ✔"); }); }
     else if (k === "editar") run(() => portalEditar(portalCli.find(x => x.id === id)));
     else if (k === "onoff") run(() => portalOnOff(portalCli.find(x => x.id === id)));
     else if (k === "nova") run(() => portalNovaSenha(portalCli.find(x => x.id === id)));
@@ -4794,7 +4812,7 @@ function renderPortal(){
     const mats = (c.materiais || []).map(k => (PORTAL_MAT.find(x => x[0] === k) || [k, k])[1]);
     const on = c.ativo !== false;
     return `<tr><td><b>${esc(c.nome)}</b><div class="muted mono" style="font-size:12px">${esc(portalFmt(c.id))}</div></td><td>${esc(mats.slice(0, 4).join(", "))}${mats.length > 4 ? " +" + (mats.length - 4) : ""}</td><td><span class="badge ${on ? "b-ok" : "b-warn"}">${on ? "ativo" : "desativado"}</span></td><td>${p && p.data ? fmtDiaKey(p.data) + hr : "—"}</td>
-      <td style="white-space:nowrap"><button class="btn sm" data-pt="acesso" data-id="${c.id}">Copiar link e senha</button> <button class="btn sm" data-pt="docs" data-id="${c.id}" data-eadm="1">Publicar NF e MTR</button> <button class="btn sm" data-pt="editar" data-id="${c.id}" data-eadm="1">Editar</button> <button class="btn sm" data-pt="onoff" data-id="${c.id}" data-eadm="1">${on ? "Desativar" : "Ativar"}</button> <button class="btn sm" data-pt="nova" data-id="${c.id}" data-eadm="1">Nova senha</button> <button class="btn sm danger" data-pt="excluir" data-id="${c.id}" data-eadm="1">Excluir</button></td></tr>`;
+      <td style="white-space:nowrap"><button class="btn sm pri" data-pt="abrir" data-id="${c.id}">Abrir portal</button> <button class="btn sm" data-pt="acesso" data-id="${c.id}">Copiar link e senha</button> <button class="btn sm" data-pt="editar" data-id="${c.id}" data-eadm="1">Editar</button> <button class="btn sm" data-pt="onoff" data-id="${c.id}" data-eadm="1">${on ? "Desativar" : "Ativar"}</button> <button class="btn sm" data-pt="nova" data-id="${c.id}" data-eadm="1">Nova senha</button> <button class="btn sm danger" data-pt="excluir" data-id="${c.id}" data-eadm="1">Excluir</button></td></tr>`;
   }).join("") || vazio(5, "Clique em “+ Novo cliente” para liberar o primeiro acesso.");
 }
 async function portalEditar(c){
