@@ -4762,6 +4762,26 @@ async function portalPublicarDocs(c){
   const velhos = await getDocs(col); for (const d of velhos.docs) if (!manter.has(d.id)) await deleteDoc(d.ref);
   return { nd, sem, notas: notas.length };
 }
+/* Sincroniza NF/MTR já anexados (últimos 30 dias) de todos os clientes do portal; roda sozinho ao abrir o Portal (1x por dia) */
+async function portalSincDocs(msg){
+  if (!ehAdmin) return;
+  const nz = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const lim = diaKey(new Date(Date.now() - 30 * 864e5)), cls = portalCli.filter(c => c.ativo !== false).map(c => ({ c, k: nz(c.nome) }));
+  const notas = ativas(expNotas).filter(n => n.data >= lim && (n.nf || n.mtr) && nz(n.cliente)); let nd = 0, sem = 0;
+  if (msg) aviso("Sincronizando NF e MTR com o portal… aguarde.");
+  for (const n of notas){
+    const k = nz(n.cliente), alvo = cls.filter(x => k.includes(x.k) || x.k.includes(k)); if (!alvo.length) continue;
+    const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
+    const arq = snap.docs.map(d => d.data()).sort((a, b) => (b.em && b.em.seconds || 0) - (a.em && a.em.seconds || 0));
+    for (const tipo of ["nf", "mtr"]){
+      const num = tipo === "nf" ? n.nf : n.mtr; if (!num) continue;
+      const a = arq.find(x => x.tipo === tipo), img = a && a.img && String(a.img).length < 900000 ? a.img : ""; if (!img) sem++;
+      for (const x of alvo){ await setDoc(doc(db, COL_PEST, x.c.id, "docs", n.id + "_" + tipo), { tipo, num: String(num), data: n.data, peso_kg: Number(n.peso) || 0, img, publicado_ms: Date.now() }); nd++; }
+    }
+  }
+  try { localStorage.setItem("portalDocsSync", String(Date.now())); } catch (e) {}
+  if (msg) aviso("NF e MTR sincronizados com o portal ✔ (" + nd + " documento(s)" + (sem ? ", " + sem + " sem arquivo" : "") + ")");
+}
 async function portalPublicar(){
   const S = edSerie(), ult = S[S.length - 1]; if (!ult) throw new Error("Ainda não há contagem de estoque.");
   const PMX = pesoMedios(), pm = {};
@@ -4780,7 +4800,7 @@ function montarViewPortal(){
   const sec = $("v-portal");
   sec.innerHTML = `<div class="page-head"><div><h1>Portal do cliente</h1><p>Cada cliente abre o link, digita a senha dele e vê só o estoque do dia dos materiais que você liberou. A página se atualiza sozinha quando o estoque é publicado.</p></div></div>
     <div id="ptErro"></div>
-    <div class="toolbar"><button class="btn sm pri" data-pt="novo" data-eadm="1">+ Novo cliente</button><button class="btn sm" data-pt="publicar" data-eadm="1">Publicar estoque agora</button><span class="muted" id="ptInfo"></span></div>
+    <div class="toolbar"><button class="btn sm pri" data-pt="novo" data-eadm="1">+ Novo cliente</button><button class="btn sm" data-pt="publicar" data-eadm="1">Publicar estoque agora</button><button class="btn sm" data-pt="sincdocs" data-eadm="1">Sincronizar NF e MTR</button><span class="muted" id="ptInfo"></span></div>
     <div class="panel" style="margin-bottom:14px"><div class="txt">Link para os clientes: <b class="mono" id="ptLink"></b> <button class="btn sm" data-pt="copiarlink">Copiar link</button></div><div class="txt muted" style="margin-top:6px">O estoque é publicado sozinho quando a contagem é enviada pelo app do celular (usuário administrador). Para contagem lançada ou importada no ERP, use "Publicar estoque agora".</div></div>
     <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Materiais</th><th>Situação</th><th>Último estoque publicado</th><th></th></tr></thead><tbody id="ptLista"></tbody></table></div>`;
   $("ptLink").textContent = portalLink();
@@ -4789,6 +4809,7 @@ function montarViewPortal(){
     if (k === "copiarlink") portalCopiar(portalLink(), "Link copiado.");
     else if (k === "novo") run(() => portalEditar(null));
     else if (k === "publicar") run(async () => { const r = await portalPublicar(); aviso("Estoque de " + fmtDiaKey(r.data) + " publicado para " + r.n + " cliente(s) ✔"); });
+    else if (k === "sincdocs") run(() => portalSincDocs(true));
     else if (k === "abrir"){ const c = portalCli.find(x => x.id === id); if (c){ try { localStorage.setItem("portal_senha", c.id); } catch (e) {} window.open(portalLink(), "_blank"); } }
     else if (k === "acesso"){ const c = portalCli.find(x => x.id === id); if (c) portalCopiar("Olá! Acompanhe o seu estoque aqui:\n" + portalLink() + "\nSenha: " + portalFmt(c.id), "Link e senha copiados."); }
     else if (k === "docs"){ if (ocupado) return aviso("Aguarde: outra operação ainda está em andamento. Se demorar, recarregue a página (Ctrl+F5).", true); aviso("Publicando NF e MTR… aguarde."); run(async () => { const c = portalCli.find(x => x.id === id); if (!c) return; const r = await Promise.race([portalPublicarDocs(c), new Promise((_, no) => setTimeout(() => no(new Error("demorou demais — o Firebase pode estar sem cota de leitura hoje")), 90000))]); aviso(r.nd + " documento(s) publicado(s) para " + c.nome + (r.sem ? " (" + r.sem + " sem arquivo anexado)" : "") + " ✔"); }); }
@@ -5060,6 +5081,7 @@ function irPara(v){
   if (!podeVer(v)){ if (v !== "inicio") aviso("Você não tem permissão para esta área.", true); if (viewAtual !== "inicio" && podeVer(viewAtual)) return; v = "inicio"; }
   const prevV = viewAtual; viewAtual = v; if (v === "balanca" && prevV !== "balanca" && prevV !== "pesTeste"){ balTab = "todos"; try { renderBalanca(); } catch (e) {} }
   menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje(); if (v === "estCli"){ try { renderEstCli(); } catch (e) { console.warn("estCli:", e); } }
+  if (v === "portal" && ehAdmin){ let ult = 0; try { ult = Number(localStorage.getItem("portalDocsSync") || 0); } catch (e) {} if (Date.now() - ult > 864e5) setTimeout(() => { if (!ocupado && portalCli.length) { ocupado = true; portalSincDocs(false).catch(e => console.warn("sincdocs", e)).finally(() => { ocupado = false; }); } }, 1500); }
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   document.querySelectorAll("#mbar button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
