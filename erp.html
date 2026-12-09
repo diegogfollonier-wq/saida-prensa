@@ -5482,6 +5482,7 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(query(collection(db, "estoque_atual"), orderBy("data_entrada", "desc")), snap => {
     estoque = []; estoqueMapa = {};
     snap.forEach(doc => {
+      if (doc.data().teste) return;   // etiquetas de teste do coletor não entram no ERP
       const d = doc.data(), epc = String(d.epc || doc.id).toUpperCase(), mat = d.material || "Outros", peso = Number(d.peso_kg || 0);
       estoqueMapa[epc] = { material: mat, peso_kg: peso };
       estoque.push({ id: doc.id, epc, material: mat, peso, ts: toDate(d.data_entrada) });

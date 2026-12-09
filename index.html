@@ -198,7 +198,7 @@
   <script>
     /* AUTO-ATUALIZAÇÃO: ao abrir, confere se existe versão nova publicada e recarrega sozinho (o coletor deixa de ficar preso no cache).
        Ao mudar este arquivo, troque o número abaixo para a página nova ser reconhecida. */
-    var VERSAO_PAGINA="2026-12-08-h";
+    var VERSAO_PAGINA="2026-12-09-b";
     (function () {
       try {
         var tent = Number(sessionStorage.getItem("recargaVersao") || 0);
@@ -242,6 +242,17 @@
     <button class="btn-op btn-carregamento" onclick="iniciarCarregamentoDireto()">CARREGAMENTO</button>
     <button class="btn-op btn-prensa" onclick="abrirSelecaoPrensa()">SAÍDA DA PRENSA</button>
     <button class="btn-op btn-massa btn-menor" onclick="abrirSenhaMassa()">Leitura em massa</button>
+    <button class="btn-op btn-menor" style="background:#475569; color:#fff;" onclick="abrirTeste()">TESTE</button>
+  </div>
+
+  <!-- JANELA TESTE: cadastra etiquetas de teste (nome, peso e observação livres) -->
+  <div id="win-teste" class="janela">
+    <div class="header-bar" style="background:#475569;">
+      <span>TESTE — ETIQUETAS</span>
+    </div>
+    <div id="testeArea" style="padding:8px 4px;"></div>
+    <div class="consulta-sub" style="margin-top:10px;">Etiquetas de teste cadastradas</div>
+    <div id="testeLista"></div>
   </div>
 
   <!-- JANELA 1B: SENHA PARA LEITURA EM MASSA (0770) -->
@@ -483,7 +494,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, addDoc, collection, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, addDoc, collection, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -495,7 +506,26 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
+    // Cache no aparelho: o estoque fica salvo no celular (abre rápido e aguenta queda curta de internet)
+    let db;
+    try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+    catch (e) { db = getFirestore(app); }
+
+    // Estoque inteiro na memória, atualizado ao vivo pela nuvem (a leitura da etiqueta confere aqui, sem esperar a internet)
+    const estoqueLocal = new Map();
+    let estoqueLocalPronto = false;
+    onSnapshot(collection(db, "estoque_atual"), snap => {
+      estoqueLocal.clear();
+      snap.forEach(d => { const x = d.data(); estoqueLocal.set(String(x.epc || d.id).trim().toUpperCase(), x); });
+      estoqueLocalPronto = true;
+    }, () => {});
+    async function lerEstoque(epc) {
+      if (estoqueLocalPronto) {
+        const x = estoqueLocal.get(String(epc).trim().toUpperCase());
+        return { exists: () => !!x, data: () => x };
+      }
+      return await getDoc(doc(db, "estoque_atual", epc));
+    }
 
     let modoAtual = null;
     let materialPrensa = null;
@@ -569,6 +599,7 @@
       document.getElementById(idJanela).classList.add("ativa");
       navSeq++;
       confirmaSaida = 0;
+      if (idJanela !== "win-teste" && window.unsubTeste) { window.unsubTeste(); window.unsubTeste = null; }
       document.getElementById("navVoltar").textContent = "← VOLTAR";
       document.getElementById("navMenu").textContent = "⌂ MENU";
       document.body.classList.toggle("com-nav", idJanela !== "win-inicio");
@@ -693,7 +724,7 @@
       processando = false;
       if (window.AndroidSingleTag) {
         // A CONSULTA usa o mesmo modo de leitura por gatilho (1 etiqueta por disparo) da PRENSA
-        const modoNativo = modoAtual === "CONSULTA" ? "PRENSA" : modoAtual;
+        const modoNativo = (modoAtual === "CONSULTA" || modoAtual === "TESTE") ? "PRENSA" : modoAtual;
         if (modoNativo && typeof window.AndroidSingleTag.configurarModo === "function") {
           window.AndroidSingleTag.configurarModo(modoNativo);
         }
@@ -750,6 +781,109 @@
         console.error("Erro ao gravar log de auditoria:", e);
       }
     }
+
+
+    // ===== MODO TESTE: etiquetas de teste (nome, peso e observação livres) =====
+    // Ficam em estoque_atual com teste:true (aparecem em Carregamento, Consulta, Procurar e Massa)
+    // mas o ERP ignora e o Carregamento não gera movimentação.
+    let testeEpc = null, testeLista = [], testeUltMat = "TESTE";
+
+    window.abrirTeste = function() {
+      encerraAntenaMassaSeAtiva();
+      modoAtual = "TESTE";
+      materialPrensa = null;
+      testeEpc = null;
+      liberarColetor();
+      mostrarJanela("win-teste");
+      testeEspera();
+      if (window.unsubTeste) window.unsubTeste();
+      window.unsubTeste = onSnapshot(collection(db, "estoque_atual"), snap => {
+        testeLista = [];
+        snap.forEach(d => {
+          const x = d.data();
+          if (x.teste) testeLista.push({ epc: String(x.epc || d.id).toUpperCase(), material: x.material || "", peso_kg: Number(x.peso_kg || 0), obs: x.observacao || "" });
+        });
+        testeRenderLista();
+      }, () => {});
+    };
+
+    function testeEspera(msg) {
+      testeEpc = null;
+      document.getElementById("testeArea").innerHTML =
+        (msg ? `<div class="alerta-ok" style="margin-bottom:8px;">${escHtml(msg)}</div>` : "") +
+        `<div class="consulta-titulo" style="color:#94a3b8;">Aperte o gatilho na etiqueta</div>`;
+    }
+
+    function testeRenderLista() {
+      const el = document.getElementById("testeLista");
+      if (!el) return;
+      el.innerHTML = testeLista.length ? testeLista.map(t =>
+        `<div class="item-fardo"><div class="mat">${escHtml(t.material)}</div><div class="kg">${t.peso_kg} kg</div>
+          <div class="cod">…${escHtml(t.epc.slice(-6))}${t.obs ? " · " + escHtml(t.obs) : ""}</div></div>`).join("")
+        : `<div class="consulta-sub">Nenhuma ainda.</div>`;
+    }
+
+    async function processarTeste(epcs) {
+      if (testeEpc) { liberarColetor(); return; }   // formulário aberto: ignora novas leituras
+      const epc = epcs[0];
+      const area = document.getElementById("testeArea");
+      area.innerHTML = `<div class="consulta-sub">Consultando...</div>`;
+      let dados = null, existe = false;
+      try {
+        const snap = await getDoc(doc(db, "estoque_atual", epc));
+        existe = snap.exists();
+        dados = existe ? snap.data() : null;
+      } catch (e) {
+        area.innerHTML = `<div class="alerta-erro">Sem conexão: ${escHtml(e.message)}</div>`;
+        liberarColetor();
+        return;
+      }
+      if (existe && !dados.teste) {
+        area.innerHTML = `<div class="alerta-erro">Etiqueta de PRODUÇÃO (${escHtml(dados.material || "")}). Não pode ser usada no teste.</div>
+          <div class="epc-tag">${epc}</div>
+          <div class="acoes-grid"><button class="btn-acao btn-neutro" onclick="testeCancelar()">OK</button></div>`;
+        return;
+      }
+      testeEpc = epc;
+      const est = "width:100%; box-sizing:border-box; padding:10px; font-size:1.1rem; border-radius:8px; border:2px solid #475569; background:#0f172a; color:#f8fafc; margin-bottom:8px;";
+      area.innerHTML = `
+        <div class="epc-tag">${epc}</div>
+        <div class="consulta-sub">${existe ? "Etiqueta de teste já cadastrada" : "Etiqueta nova"}</div>
+        <input id="tMat" type="text" placeholder="Nome do material" value="${escHtml(existe ? (dados.material || "") : testeUltMat)}" style="${est}">
+        <input id="tPeso" type="text" inputmode="decimal" placeholder="Peso (kg)" value="${existe ? (dados.peso_kg || "") : ""}" style="${est}">
+        <input id="tObs" type="text" placeholder="Observação (onde coloquei, o que fiz...)" value="${escHtml(existe ? (dados.observacao || "") : "")}" style="${est}">
+        <div class="acoes-grid" style="flex-direction:column; gap:8px;">
+          <button class="btn-acao btn-confirmar" onclick="testeSalvar()">SALVAR</button>
+          ${existe ? '<button class="btn-acao btn-refazer" onclick="testeZerar()">ZERAR ETIQUETA</button>' : ""}
+          <button class="btn-acao btn-neutro" onclick="testeCancelar()">CANCELAR</button>
+        </div>`;
+    }
+
+    window.testeCancelar = function() { liberarColetor(); testeEspera(); };
+
+    window.testeSalvar = async function() {
+      const mat = (document.getElementById("tMat").value || "").trim();
+      const peso = Number(String(document.getElementById("tPeso").value || "").replace(",", "."));
+      const obs = (document.getElementById("tObs").value || "").trim();
+      if (!mat) { alert("Digite o nome do material."); return; }
+      if (!(peso > 0)) { alert("Digite o peso em kg."); return; }
+      try {
+        await setDoc(doc(db, "estoque_atual", testeEpc), {
+          epc: testeEpc, material: mat, peso_kg: peso, observacao: obs, teste: true, data_entrada: serverTimestamp()
+        });
+        testeUltMat = mat;
+        liberarColetor();
+        testeEspera("Salvo: " + mat + " · " + peso + " kg");
+      } catch (e) { alert("Erro ao salvar: " + e.message); }
+    };
+
+    window.testeZerar = async function() {
+      try {
+        await deleteDoc(doc(db, "estoque_atual", testeEpc));
+        liberarColetor();
+        testeEspera("Etiqueta zerada. Pode cadastrar de novo.");
+      } catch (e) { alert("Erro ao zerar: " + e.message); }
+    };
 
     window.irParaInicio = function() {
       encerraAntenaMassaSeAtiva();
@@ -1636,6 +1770,12 @@
         return;
       }
 
+      // MODO TESTE: cadastra/zera etiquetas de teste
+      if (modoAtual === "TESTE") {
+        await processarTeste(epcs);
+        return;
+      }
+
       // MODO LEITURA EM MASSA (SÓ ACEITA SE ESTIVER ATIVO ANTES DE APERTAR PARAR)
       if (modoAtual === "MASSA") {
         if (!massaLendoAtiva) return;
@@ -1726,7 +1866,7 @@
       try {
         if (modoAtual === "PRENSA") {
           const epc = epcs[0];
-          const snap = await getDoc(doc(db, "estoque_atual", epc));
+          const snap = await lerEstoque(epc);
           if (seq !== navSeq) return;
 
           if (snap.exists()) {
@@ -1756,7 +1896,7 @@
           const loteMax3 = epcs.slice(0, 3);
 
           for (const epc of loteMax3) {
-            const snap = await getDoc(doc(db, "estoque_atual", epc));
+            const snap = await lerEstoque(epc);
             if (!snap.exists() && cargaEpcs.includes(epc)) {
               fardosInvalidos.push({ epc, jaCarregado: true });
             } else if (!snap.exists()) {
@@ -1988,8 +2128,13 @@
       let erro = null;
       try {
         for (const item of lote) {
+          // confere na nuvem na hora de confirmar: evita carregar duas vezes o mesmo fardo (2 coletores)
+          const chk = await getDoc(doc(db, "estoque_atual", item.epc));
+          if (!chk.exists()) { alert("Fardo …" + item.epc.slice(-6) + " já tinha saído do estoque. Ignorado."); continue; }
           await deleteDoc(doc(db, "estoque_atual", item.epc));
-          const movRef = await addDoc(collection(db, "movimentacoes_fardos"), {
+          const ehTeste = !!(item.dados && item.dados.teste);
+          let movRef = null;
+          if (!ehTeste) movRef = await addDoc(collection(db, "movimentacoes_fardos"), {
             epc: item.epc,
             operacao: "CARREGAMENTO",
             material: item.material,
@@ -2093,7 +2238,7 @@
           window.iniciarCarregamentoDireto();
           for (const f of reg.itens) {
             await setDoc(doc(db, "estoque_atual", f.epc), f.dados);
-            await deleteDoc(f.movRef);
+            if (f.movRef) await deleteDoc(f.movRef);
             cargaEpcs = cargaEpcs.filter(e => e !== f.epc);
             somarNaCarga(f.material, f.kg, -1);
             await registrarLogAuditoria(f.epc, "DESFEITO_CARREGAMENTO", "Operador desfez a baixa no coletor: fardo voltou ao estoque.", f.material, f.kg);
