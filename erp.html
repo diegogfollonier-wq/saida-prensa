@@ -387,7 +387,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .kpis-conf{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px;margin-bottom:12px}.kpis-conf .kpi{padding:8px 12px}.kpis-conf .kpi .v{font-size:20px;margin-top:3px}.kpis-conf .kpi .l{font-size:10.5px}@media(max-width:900px){.kpis-conf{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 .badge.pendbtn{cursor:pointer}.badge.pendbtn:hover{filter:brightness(1.25);text-decoration:underline}.arq-sec{margin-top:10px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}.arq-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(94,170,236,.07)}.arq-bt{display:flex;gap:8px;flex-wrap:wrap}.arqgal figure.sel{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
 .arqmain{display:block;width:100%;padding:8px 6px;border-radius:10px;border:2px solid var(--blue);background:rgba(94,170,236,.14);color:var(--txt);font-weight:700;font-size:13px;cursor:pointer}.arqmain.tem{background:var(--blue);color:#06202e}.arqmain:hover{filter:brightness(1.15)}.arqchips{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;justify-content:center}.ach{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);cursor:pointer;opacity:.75}.ach.ok{border-color:var(--ok);color:var(--ok);opacity:1}.ach:hover{border-color:var(--blue);color:var(--blue)}.arqbtn{cursor:pointer;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--txt2)}.arqbtn:hover{border-color:var(--blue);color:var(--blue)}.arqgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}.arqgal figure{margin:0;cursor:pointer;border:1px solid var(--line);border-radius:8px;overflow:hidden}.arqgal img{width:100%;height:84px;object-fit:cover;display:block}.arqgal figcaption{font-size:11px;padding:3px 6px;color:var(--muted)}
-.tbl-bd{table-layout:fixed;width:100%;min-width:1500px}.tbl-bd th,.tbl-bd td{overflow:hidden;text-overflow:ellipsis;white-space:normal;word-break:break-word;vertical-align:middle;padding-left:8px;padding-right:8px}.tbl-bd td.mono,.tbl-bd td.num{white-space:nowrap}.tbl-bd td:last-child{white-space:normal}.tbl-bd td:last-child .btn{margin:2px 2px 2px 0}
+.tbl-bd{table-layout:fixed;width:100%;min-width:1600px}.tbl-bd th,.tbl-bd td{overflow:hidden;text-overflow:ellipsis;white-space:normal;word-break:break-word;vertical-align:middle;padding-left:8px;padding-right:8px}.tbl-bd td.mono,.tbl-bd td.num{white-space:nowrap}.tbl-bd td:last-child{white-space:normal}.tbl-bd td:last-child .btn{margin:2px 2px 2px 0}
 #v-balanca .kpi{padding:10px 12px}#v-balanca .kpi .v{font-size:22px}
 #v-balanca .table-wrap{max-width:820px}
 #v-balanca table{width:auto;min-width:100%}
@@ -1926,7 +1926,7 @@ function expLinhasNotas(l){
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
         <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td><td>${arqCell(n)}</td>${exAc("notas", n)}</tr>`;
     }).join("");
-    return cab + `<div class="table-wrap" style="max-height:none"><table class="tbl-bd"><colgroup><col style="width:7.5%"><col style="width:5%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:3.5%"><col style="width:6.5%"><col style="width:11%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:8%"><col style="width:11%"><col style="width:9%"></colgroup><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Veolia (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th><th>Arquivos</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    return cab + `<div class="table-wrap" style="max-height:none"><table class="tbl-bd"><colgroup><col style="width:7%"><col style="width:5%"><col style="width:6.5%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:3.5%"><col style="width:6.5%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:9%"><col style="width:7.5%"></colgroup><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Veolia (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th><th>Arquivos</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
   }).join("");
 }
 function expLinhas(k, l){
@@ -4366,16 +4366,31 @@ function carRecsApp(n, seg, dia){
   return all.filter(p => carSegApp(n, p.ms) === seg && (!dia || diaKey(new Date(p.ms)) === dia)).sort((a, b) => b.ms - a.ms);
 }
 const carDadosSeg = (n, seg) => { const h = carFims(n)[seg]; return h && (h.cliente || h.placa || h.motorista) ? h : null; };
+/* Regra CR Metais (ferroso): o peso do ticket se divide em Ferroso (MTR e NF) e Fluffy (só NF). Texto da NF: "• Ferroso 9793 - Fluffy: 4.197 kg"; o MTR leva só o peso do Ferroso. */
+function regraFluffy(por){
+  const kf = Object.keys(por).find(k => /ferros/i.test(k)), kl = Object.keys(por).find(k => /fluffy/i.test(k));
+  return kf && kl ? { kf, kl, fer: Math.round(por[kf]), flu: Math.round(por[kl]) } : null;
+}
+/* CR Metais (ferroso): do peso total, 30% é Fluffy e o restante Ferroso (o MTR leva só o Ferroso) */
+function dividirCR30(por, cliente){
+  const ks = Object.keys(por).filter(k => k);
+  if (!/CR METAIS/.test(pvNorm(cliente)) || !ks.length || !ks.every(k => /FERROS|FLUF|FLUFF/.test(pvNorm(k)))) return por;
+  const tot = ks.reduce((t, k) => t + (por[k] || 0), 0); if (!(tot > 0)) return por;
+  const d = divideCR(tot); return { "Ferroso": d[0].q, "Fluffy": d[1].q };
+}
 function carMontarPedidos(L, r){
-  const por = {}, fard = {}; L.forEach(p => { const m = p.rot || p.material || ""; por[m] = (por[m] || 0) + p.peso; fard[m] = (fard[m] || 0) + (p.fardos || 1); });
+  let por = {}; const fard = {}; L.forEach(p => { const m = p.rot || p.material || ""; por[m] = (por[m] || 0) + p.peso; fard[m] = (fard[m] || 0) + (p.fardos || 1); });
+  por = dividirCR30(por, r.cliente);
   const total = Object.values(por).reduce((t, v) => t + v, 0), semMat = por[""] || 0;
   const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
   const dia = L.length ? diaKey(new Date(L[0].ms)) : diaKey(new Date()), data = "Data: " + fmtDiaKey(dia) + "\n";
   const linhas = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)"));
   if (semMat) linhas.push("• Material a definir: " + fmtNum(Math.round(semMat)) + " kg");
-  const totTxt = fmtNum(Math.round(total)) + " kg";
+  let totTxt = fmtNum(Math.round(total)) + " kg", mtrTxt = totTxt; const rf = regraFluffy(por);
+  if (rf){ const ls = Object.keys(por).filter(m => m && m !== rf.kf && m !== rf.kl).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)"));
+    ls.push("• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"); linhas.length = 0; ls.forEach(x => linhas.push(x)); mtrTxt = fmtNum(rf.fer) + " kg"; }
   return { nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
-    mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + totTxt + "*" };
+    mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + mtrTxt + "*" };
 }
 async function carEnviarPedido(tipo, nome, seg){
   const n = normCarga(nome), L = carRecsApp(n, seg), h = carDadosSeg(n, seg);
@@ -4477,8 +4492,12 @@ async function pedirNfMtr(n){
   const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
   const itens = String(r.mats).split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)[:\-–]?\s*([\d.,]+)\s*(?:kg)?$/i); return m ? { m: m[1].trim() || "Material", kg: lerNum(/^\d{1,3}(\.\d{3})+$/.test(m[2]) ? m[2].replace(/\./g, "") : m[2]) || 0 } : { m: l, kg: 0 }; });
   const total = itens.reduce((t, x) => t + (x.kg || 0), 0), totTxt = fmtNum(Math.round(total)) + " kg", data = "Data: " + fmtDiaKey(n.data || diaKey(new Date())) + "\n";
-  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + itens.map(x => "• " + x.m + (x.kg ? ": " + fmtNum(Math.round(x.kg)) + " kg" : "")).join("\n") + "\n\n*Peso total: " + totTxt + "*";
-  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + totTxt + "*";
+  let porM = {}; itens.forEach(x => { porM[x.m] = (porM[x.m] || 0) + (x.kg || 0); }); const porM0 = porM; porM = dividirCR30(porM, r.cliente);
+  if (porM !== porM0){ itens.length = 0; Object.keys(porM).forEach(m => itens.push({ m, kg: porM[m] })); }
+  const rf = regraFluffy(porM);
+  const linhasNF = rf ? itens.filter(x => x.m !== rf.kf && x.m !== rf.kl).map(x => "• " + x.m + (x.kg ? ": " + fmtNum(Math.round(x.kg)) + " kg" : "")).concat(["• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"]) : itens.map(x => "• " + x.m + (x.kg ? ": " + fmtNum(Math.round(x.kg)) + " kg" : ""));
+  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhasNF.join("\n") + "\n\n*Peso total: " + totTxt + "*";
+  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + (rf ? fmtNum(rf.fer) : fmtNum(Math.round(total))) + " kg*";
   try { await navigator.clipboard.writeText(nf); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
   try { if (!n.ped) await updateDoc(doc(db, COL_EXP, n.id), { pedido_nf: new Date().toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) }); } catch (e) { console.warn(e); }
