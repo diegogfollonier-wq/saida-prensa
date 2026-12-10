@@ -5546,7 +5546,10 @@ document.addEventListener("click", async e => {
     if (b.dataset.kjuntar) return juntarCarregamentos();
     if (b.dataset.kini){ if (carregs.some(k => k.status === "andamento")) return aviso("Já existe um carregamento em andamento. Finalize-o antes de iniciar outro.", true); const ag = Date.now(); await setDoc(doc(db, COL_K, "K" + ag), { status: "andamento", inicio_ms: ag, hora_inicio: new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), data: diaKey(new Date(ag)), operador: "ERP", origem: "erp", placa: "", nome: "Carga " + new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), foto: "", fim_ms: 0 }); aviso("Carregamento iniciado."); }
     else if (b.dataset.kfim){ if (!confirm("Finalizar este carregamento?")) return; const ag = Date.now(); await setDoc(doc(db, COL_K, b.dataset.kfim), { status: "finalizado", fim_ms: ag, finalizado_por: "ERP" }, { merge: true }); aviso("Carregamento finalizado."); }
-    else if (b.dataset.kplaca){ const v = ($("kPlacaE").value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); await setDoc(doc(db, COL_K, b.dataset.kplaca), v ? { placa: v, nome: "Placa " + v } : { placa: "" }, { merge: true }); aviso("Placa salva."); }
+    else if (b.dataset.kplaca){ const v = ($("kPlacaE").value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); const k0 = carregs.find(x => x.id === b.dataset.kplaca), nome = v ? "Placa " + v : ((k0 && k0.nome) || ""); await setDoc(doc(db, COL_K, b.dataset.kplaca), v ? { placa: v, nome } : { placa: "" }, { merge: true });
+      const L = pesDocsT.filter(p => p.leitura === "carregamento" && p.kid === b.dataset.kplaca && nome && p.carga !== nome);
+      for (let i = 0; i < L.length; i += 400){ const wb = writeBatch(db); L.slice(i, i + 400).forEach(p => wb.update(doc(db, COL_PES, p.id), { carga: nome })); await wb.commit(); }
+      aviso("Placa salva" + (L.length ? " · " + L.length + " pesagem(ns) acertada(s) para " + nome : "") + "."); }
   } catch (x) { aviso("Não consegui: " + (x.code || x.message), true); }
 });
 
