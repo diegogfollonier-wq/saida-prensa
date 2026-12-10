@@ -629,7 +629,7 @@ td.err{color:var(--err);font-weight:700}
     <!-- ===== CARREGAMENTOS ===== -->
     <section class="view" id="v-carregamentos">
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
-      <div class="car-topo"><div><div id="carAtual" class="panel" style="margin:0 0 12px"></div><div id="carApps" class="panel" style="margin:0 0 12px"></div><div id="carTopoLista"></div></div><div id="carLive" class="bal-live"></div><div id="carTopoTot"></div></div>
+      <div class="car-topo"><div><div id="carAtual" class="panel" style="margin:0 0 12px"></div><div id="carApps" class="panel" style="margin:0 0 12px"></div><div id="carTopoLista"></div><div id="carUltimos" class="panel" style="margin:12px 0 0"></div></div><div id="carLive" class="bal-live"></div><div id="carTopoTot"></div></div>
       <div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
@@ -5547,8 +5547,10 @@ function renderCarAtual(){
       <div class="muted" style="margin-top:4px">${d.n} pesada(s) · ${fmtNum(Math.round(d.kg))} kg</div></div>${ehAdmin ? `<button class="btn danger" data-kfim="${esc(at.id)}">■ Finalizar carregamento</button>` : ""}</div>`; }
   else h += `<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Nenhum carregamento em andamento. As pesagens continuam sendo gravadas e você dá o destino depois.</span>${ehAdmin ? `<button class="btn pri" data-kini="1">▶ Iniciar carregamento</button>` : ""}</div>`;
   const fin = carregs.filter(k => k.status === "finalizado").slice(0, 5);
-  if (fin.length) h += `<div class="muted" style="margin-top:10px;font-size:12px">ÚLTIMOS CARREGAMENTOS</div>` + fin.map(k => { const d = dados(k); return `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span></div>`; }).join("");
-  if (ehAdmin && carregs.length > 1) h += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
+  let u = "";
+  if (fin.length) u += `<b>Últimos carregamentos</b>` + fin.map(k => { const d = dados(k); return `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0;margin-top:6px">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span></div>`; }).join("");
+  if (ehAdmin && carregs.length > 1) u += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
+  const eu = $("carUltimos"); if (eu){ eu.innerHTML = u; eu.style.display = u ? "" : "none"; }
   el.innerHTML = h;
   if (at && at.foto && !at.placa && !ocrPlaca[at.id]) ocrDaFoto(at.id, at.foto);
 }
