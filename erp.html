@@ -1736,7 +1736,7 @@ function paraLocal(id, d){
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
     ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
     status: d.status || "Ativa", carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
-    conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, obsx: Array.isArray(d.observacoes) ? d.observacoes : [], arq: (d.arquivos && typeof d.arquivos === "object") ? d.arquivos : {} };
+    conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, atu: (d.atualizado_em && d.atualizado_em.toMillis) ? d.atualizado_em.toMillis() : ((d.criado_em && d.criado_em.toMillis) ? d.criado_em.toMillis() : 0), obsx: Array.isArray(d.observacoes) ? d.observacoes : [], arq: (d.arquivos && typeof d.arquivos === "object") ? d.arquivos : {} };
 }
 function paraDoc(n){
   return { data: n.data, cliente: n.cliente, placa: n.placa, mtr: n.mtr, nf: n.nf, peso_kg: n.peso, valor: n.valor == null ? null : n.valor, materiais: n.mats || [], obs: n.obs || "",
@@ -1771,7 +1771,7 @@ function montarViewsExp(){
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
-      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button><button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button><button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button><button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button></div>
       <div id="bdSem">
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
@@ -1792,6 +1792,7 @@ function montarViewsExp(){
     if (k === "notas"){ sec.addEventListener("input", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); sec.addEventListener("change", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); }
     sec.addEventListener("click", e => {
       if (e.target.closest("[data-bdnf]")){ run(buscarNFsNovas); return; }
+      if (e.target.closest("[data-bdexp]")){ exportarBaseAgente(true); return; }
       if (e.target.closest("[data-bdmat]")){ histPorMaterial(); return; }
       const hc = e.target.closest("[data-hcli]"); if (hc){ histPorCliente(hc.dataset.hcli); return; }
       const bt = e.target.closest("button[data-bdtab]"); if (bt){ bdAba(bt.dataset.bdtab); return; }
@@ -5596,6 +5597,43 @@ async function juntarCarregamentos(){
     aviso("Juntado: " + L.length + " pesagem(ns) agora em " + (d.nome || d.id) + ".");
   } catch (x) { aviso("Não consegui juntar: " + (x.code || x.message), true); }
 }
+
+/* ===== Exportação diária da Base Diária (CSV) para a pasta compartilhada do agente ===== */
+const EXP_DB = () => new Promise((ok, no) => { const q = indexedDB.open("erp_export", 1); q.onupgradeneeded = () => q.result.createObjectStore("h"); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+const expGet = async k => { const d = await EXP_DB(); return new Promise(ok => { const q = d.transaction("h").objectStore("h").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); };
+const expPut = async (k, v) => { const d = await EXP_DB(); return new Promise(ok => { const t = d.transaction("h", "readwrite"); t.objectStore("h").put(v, k); t.oncomplete = () => ok(); }); };
+function expCsvs(){
+  const q = v => { const s = v == null ? "" : String(v).replace(/[\r\n]+/g, " "); return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const num = v => v == null || v === "" || isNaN(Number(v)) ? "" : String(Math.round(Number(v) * 100) / 100);
+  const dh = ms => ms ? new Date(ms).toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 16).replace(" ", " ") : "";
+  const sn = n => n ? "sim" : "nao";
+  const L = expNotas.filter(n => !/sutco|engepe/i.test(n.cliente || "")).slice().sort((a, b) => (a.data || "").localeCompare(b.data || "") || a.id.localeCompare(b.id));
+  const c1 = ["id", "data", "cliente", "placa", "mtr", "nf", "peso_kg", "peso_veolia", "valor", "obs", "status", "entrada_patio", "saida_patio", "pedido_nf", "nf_emitida", "hr_inicio", "hr_final", "carga_id", "atualizado_em", "doc_nf", "doc_mtr", "doc_ticket", "doc_foto", "fardos_rfid", "peso_rfid"];
+  const a1 = L.map(n => { const a = n.arq || {}; return [n.id, n.data, n.cliente, n.placa, n.mtr, n.nf, num(n.peso), num(n.veolia), num(n.valor), n.obs, n.status, n.ent, n.sai, n.ped, n.emi, n.hi, n.hf, n.carga_id, dh(n.atu), sn(a.nf), sn(a.mtr), sn(a.ticket), sn(a.foto), n.fardosRfid || "", num(n.pesoRfid)].map(q).join(";"); });
+  const c2 = ["id_coleta", "m", "q", "u"], a2 = []; L.forEach(n => (n.mats || []).forEach(m => a2.push([n.id, m.m, num(m.q), m.u].map(q).join(";"))));
+  return { coletas: c1.join(";") + "\n" + a1.join("\n") + "\n", materiais: c2.join(";") + "\n" + a2.join("\n") + "\n", n: L.length };
+}
+async function expEscrever(dir){
+  const w = async (d, nome, txt) => { const fh = await d.getFileHandle(nome, { create: true }), ws = await fh.createWritable(); await ws.write(txt); await ws.close(); };
+  const x = expCsvs(), agora = new Date(), ger = agora.toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }), dia = ger.slice(0, 10);
+  const h = await dir.getDirectoryHandle("historico", { create: true }), hd = await h.getDirectoryHandle(dia, { create: true });
+  await w(dir, "base_diaria_coletas.csv", x.coletas); await w(dir, "base_diaria_materiais.csv", x.materiais);
+  await w(dir, "_gerado_em.txt", "gerado_em=" + ger + " (horario de Brasilia)\ncoletas=" + x.n + "\n");
+  await w(hd, "base_diaria_coletas.csv", x.coletas); await w(hd, "base_diaria_materiais.csv", x.materiais);
+  try { localStorage.setItem("exp_agente_dia", dia); } catch (e) {}
+  return x.n;
+}
+async function exportarBaseAgente(manual){
+  try {
+    if (!window.showDirectoryPicker) return manual && aviso("Use o Chrome ou o Edge no computador.", true);
+    let dir = await expGet("pasta");
+    if (dir){ let p = await dir.queryPermission({ mode: "readwrite" }); if (p !== "granted" && manual) p = await dir.requestPermission({ mode: "readwrite" }); if (p !== "granted") dir = null; }
+    if (!dir){ if (!manual) return; aviso("Escolha a pasta compartilhada onde os arquivos devem ser gravados."); dir = await showDirectoryPicker({ mode: "readwrite" }); await expPut("pasta", dir); }
+    const n = await expEscrever(dir);
+    if (manual) aviso("Exportado: " + n + " coleta(s) na pasta “" + dir.name + "”.");
+  } catch (e) { if (manual && e.name !== "AbortError") aviso("Não consegui exportar: " + (e.message || e), true); }
+}
+setTimeout(function tenta(){ try { const hoje = new Date().toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }); if (expNotas && expNotas.length > 50 && localStorage.getItem("exp_agente_dia") !== hoje.slice(0, 10) && Number(hoje.slice(11, 13)) >= 6) exportarBaseAgente(false); } catch (e) {} setTimeout(tenta, 600000); }, 60000);
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
   sec.addEventListener("click", e => {
