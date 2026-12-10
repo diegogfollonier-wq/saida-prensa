@@ -1793,6 +1793,7 @@ function montarViewsExp(){
     sec.addEventListener("click", e => {
       if (e.target.closest("[data-bdnf]")){ run(buscarNFsNovas); return; }
       if (e.target.closest("[data-bdmat]")){ histPorMaterial(); return; }
+      const hc = e.target.closest("[data-hcli]"); if (hc){ histPorCliente(hc.dataset.hcli); return; }
       const bt = e.target.closest("button[data-bdtab]"); if (bt){ bdAba(bt.dataset.bdtab); return; }
       const pb = e.target.closest("button[data-per]");
       if (pb){
@@ -1925,7 +1926,7 @@ function expLinhasNotas(l){
       const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="Clique para carregar o documento que falta">${x[1]} ＋</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
-      return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b>${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${nfLink(n.nf)}</td>
+      return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${nfLink(n.nf)}</td>
         <td class="num"><b>${fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}</td><td class="num" style="${difPct > 1.5 ? "color:var(--err)" : ""}">${dif != null ? (dif > 0 ? "+" : "") + fmtNum(dif) : "—"}</td><td class="num">${brl(n.valor)}</td>
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
         <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td><td>${arqCell(n)}</td>${exAc("notas", n)}</tr>`;
@@ -5501,6 +5502,32 @@ async function histPorMaterial(dias, est){
   if (acao.dias != null) return histPorMaterial(acao.dias);
   const n = expNotas.find(x => x.id === acao.abrir); if (n) await abrirArquivos(n);
   return histPorMaterial(dias, est);
+}
+
+async function histPorCliente(cli, dias, est){
+  dias = dias == null ? 90 : dias; est = est || { ab: [], sc: 0 };
+  const lim = dias ? new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10) : "";
+  const ls = expNotas.filter(n => n.cliente === cli && n.data && (!lim || n.data >= lim)).sort((a, b) => b.data.localeCompare(a.data));
+  const MN = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const g = {}; ls.forEach(n => { const k = n.data.slice(0, 7); (g[k] ||= []).push(n); });
+  const sel = `<select class="input" id="hmDias" style="max-width:200px">${[[30, "Últimos 30 dias"], [90, "Últimos 90 dias"], [180, "Últimos 6 meses"], [0, "Tudo"]].map(([v, t]) => `<option value="${v}" ${v === dias ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  const doc = (n, t) => { const k = (n.arq || {})[t] || 0, num = t === "nf" ? n.nf : n.mtr; if (!num && !k) return `<span class="muted">—</span>`; return `<a href="#" data-hn="${esc(n.id)}" style="color:var(--blue);text-decoration:underline">${esc(String(num || t.toUpperCase()).split(/[\s,;]+/)[0])}</a>${k ? " 📎" : ""}`; };
+  const blocos = Object.keys(g).sort().reverse().map((k, i) => { const l = g[k], kg = l.reduce((s, n) => s + (n.peso || 0), 0), nome = MN[Number(k.slice(5)) - 1] + " " + k.slice(0, 4);
+    return `<details data-m="${k}" ${est.ab.length ? (est.ab.includes(k) ? "open" : "") : (i === 0 ? "open" : "")} style="margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--card)"><summary style="cursor:pointer;padding:10px 14px;display:flex;gap:12px;align-items:center"><b style="flex:1">${nome}</b><span class="muted">${l.length} coleta(s)</span><b style="color:var(--blue)">${fmtNum(Math.round(kg))} kg</b></summary>
+      <table class="tb" style="font-size:13px;margin:0 8px 8px"><thead><tr><th>Data</th><th>Placa</th><th>Materiais</th><th style="text-align:right">Peso NF (kg)</th><th>NF</th><th>MTR</th></tr></thead><tbody>${l.map(n => `<tr><td>${fmtIso(n.data)}</td><td>${esc(fmtPlaca(n.placa))}</td><td>${esc((n.mats || []).map(m => m.m + " " + fmtNum(Math.round(Number(m.q) || 0)) + " " + (m.u || "")).join(" · ")) || "—"}</td><td style="text-align:right">${fmtNum(Math.round(n.peso || 0))}</td><td>${doc(n, "nf")}</td><td>${doc(n, "mtr")}</td></tr>`).join("")}</tbody></table></details>`; }).join("");
+  const tot = ls.reduce((s, n) => s + (n.peso || 0), 0);
+  const p = abrirModal({ titulo: "Histórico de coletas · " + cli, ok: "Fechar", livre: true, grande: true,
+    html: `<div class="row" style="gap:10px;align-items:center;margin-bottom:6px">${sel}<b>${ls.length} coleta(s) · ${fmtNum(Math.round(tot))} kg</b><span class="muted">Clique no número da NF/MTR para ver o arquivo</span></div><div id="hmLista" style="max-height:72vh;overflow:auto">${blocos || '<div class="muted">Nada no período.</div>'}</div>` });
+  let acao = null; const lista = $("hmLista"); if (lista) lista.scrollTop = est.sc;
+  const guarda = () => ({ ab: [...document.querySelectorAll("#hmLista details[open]")].map(d => d.dataset.m), sc: lista ? lista.scrollTop : 0 });
+  const h = e => { const b = e.target.closest("[data-hn]"); if (b){ e.preventDefault(); est = guarda(); acao = { abrir: b.dataset.hn }; fecharModal(null); } };
+  $("mCorpo").addEventListener("click", h);
+  $("mCorpo").addEventListener("change", e => { if (e.target.id === "hmDias"){ acao = { dias: Number(e.target.value) }; fecharModal(null); } });
+  await p; $("mCorpo").removeEventListener("click", h);
+  if (!acao) return;
+  if (acao.dias != null) return histPorCliente(cli, acao.dias);
+  const n = expNotas.find(x => x.id === acao.abrir); if (n) await abrirArquivos(n);
+  return histPorCliente(cli, dias, est);
 }
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
