@@ -5314,8 +5314,7 @@ function renderHoje2(){
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
-  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}</div>
-  ${ehAdmin ? '<div style="margin-top:16px"><button class="btn" data-org="1">📂 Organizar documentos da pasta 2026</button></div>' : ""}
+  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
