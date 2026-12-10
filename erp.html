@@ -4207,7 +4207,7 @@ function renderCarTopo(){
       ? `<span class="badge b-ok">Carregamento encerrado</span><div class="muted" style="margin:8px 0">${esc(fim.cliente || "")} · placa ${esc(fim.placa || "")}${fim.motorista ? " · " + esc(fim.motorista) : ""}</div>
          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button></div>
          ${ehAdmin ? `<div style="margin-top:8px"><button class="btn sm" data-topfim="1">Reabrir</button></div>` : ""}`
-      : (ehAdmin ? `<button class="btn danger" data-encerrar="1" style="width:100%;padding:14px;font-size:16px">Encerrar Carregamento</button><div class="muted" style="margin-top:6px;font-size:12px">Pede cliente, placa e senha. Depois libera os pedidos de NF e MTR.</div>` : `<span class="muted">Carregamento em andamento</span>`)) + `</div>`;
+      : (ehAdmin ? `<span class="muted">Para encerrar, use “Finalizar carregamento” no painel Carregamento atual.</span>` : `<span class="muted">Carregamento em andamento</span>`)) + `</div>`;
 }
 setInterval(() => { renderLiveBal(); renderCarApps(); }, 2000);
 function montarViewBalanca(){
@@ -4437,6 +4437,8 @@ async function carEncerrar(nome){
   try { await setDoc(doc(db, "teste_balanca", "encerrado"), { nome, ms: t, total_kg: Math.round(tk * 10) / 10, fardos: tf }); } catch (x) { console.warn(x); }
   if (notaId) aviso("Carregamento encerrado ✔ e lançado na Base Diária — agora envie os pedidos de NF e MTR");
   else aviso("Carregamento encerrado ✔ — agora envie os pedidos de NF e MTR");
+  try { const kk = carregs.filter(k => k.status === "andamento" && (k.nome === nome || L.some(p => p.kid === k.id))); for (const k of kk) await setDoc(doc(db, COL_K, k.id), { status: "finalizado", fim_ms: t, finalizado_por: "ERP", cliente: cli, placa: String(r.placa).trim().toUpperCase() }, { merge: true }); } catch (x) { console.warn(x); }
+  return true;
 }
 async function carAppFinalizar(acao, nome, seg){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
@@ -5548,7 +5550,7 @@ document.addEventListener("click", async e => {
       const rr = await abrirModal({ titulo: "Iniciar carregamento", ok: "Iniciar", html: `<div class="txt">Confirme com sua senha para iniciar. As pesagens do celular passam a ser ligadas a este carregamento.</div><label>Placa (opcional, pode preencher depois)</label><input class="input" data-mf="placa" maxlength="8" style="text-transform:uppercase">` }); if (!rr) return;
       const ag = Date.now(), pl = String(rr.placa || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), hm = new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit"});
       await setDoc(doc(db, COL_K, "K" + ag), { status: "andamento", inicio_ms: ag, hora_inicio: hm, data: diaKey(new Date(ag)), operador: "ERP", origem: "erp", placa: pl, nome: pl ? "Placa " + pl : "Carga " + hm, foto: "", fim_ms: 0 }); aviso("Carregamento iniciado."); }
-    else if (b.dataset.kfim){ const rr = await abrirModal({ titulo: "Finalizar carregamento", ok: "Finalizar", perigo: true, html: `<div class="txt">Confirme com sua senha para finalizar este carregamento.</div>` }); if (!rr) return; const ag = Date.now(); await setDoc(doc(db, COL_K, b.dataset.kfim), { status: "finalizado", fim_ms: ag, finalizado_por: "ERP" }, { merge: true }); aviso("Carregamento finalizado."); }
+    else if (b.dataset.kfim){ const k = carregs.find(x => x.id === b.dataset.kfim); if (!k) return; await run(() => carEncerrar(k.nome)); }
     else if (b.dataset.kplaca){ const v = ($("kPlacaE").value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); const k0 = carregs.find(x => x.id === b.dataset.kplaca), nome = v ? "Placa " + v : ((k0 && k0.nome) || ""); await setDoc(doc(db, COL_K, b.dataset.kplaca), v ? { placa: v, nome } : { placa: "" }, { merge: true });
       const L = pesDocsT.filter(p => p.leitura === "carregamento" && p.kid === b.dataset.kplaca && nome && p.carga !== nome);
       for (let i = 0; i < L.length; i += 400){ const wb = writeBatch(db); L.slice(i, i + 400).forEach(p => wb.update(doc(db, COL_PES, p.id), { carga: nome })); await wb.commit(); }
