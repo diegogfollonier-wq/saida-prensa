@@ -5474,8 +5474,8 @@ async function organizarDocs(){
   aviso("Pronto: " + ok + " organizado(s)" + (falha ? ", " + falha + " com erro" : "") + ". Relatório gravado em 14-Documentos_Suporte.", !!falha);
 }
 
-async function histPorMaterial(dias){
-  dias = dias == null ? 90 : dias;
+async function histPorMaterial(dias, est){
+  dias = dias == null ? 90 : dias; est = est || { ab: [], sc: 0 };
   const lim = dias ? new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10) : "";
   const g = {};
   expNotas.filter(n => n.data && (!lim || n.data >= lim) && !/sutco|engepe/i.test(n.cliente || "")).forEach(n => {
@@ -5487,18 +5487,20 @@ async function histPorMaterial(dias){
   const sel = `<select class="input" id="hmDias" style="max-width:200px">${[[30, "Últimos 30 dias"], [90, "Últimos 90 dias"], [180, "Últimos 6 meses"], [0, "Tudo"]].map(([v, t]) => `<option value="${v}" ${v === dias ? "selected" : ""}>${t}</option>`).join("")}</select>`;
   const doc = (n, t) => { const k = (n.arq || {})[t] || 0, num = t === "nf" ? n.nf : n.mtr; if (!num && !k) return `<span class="muted">—</span>`; return `<a href="#" data-hn="${esc(n.id)}" style="color:var(--blue);text-decoration:underline">${esc(String(num || t.toUpperCase()).split(/[\s,;]+/)[0])}</a>${k ? " 📎" : ""}`; };
   const blocos = nomes.map(m => { const o = g[m]; o.l.sort((a, b) => (b.n.data || "").localeCompare(a.n.data || ""));
-    return `<details style="margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--card)"><summary style="cursor:pointer;padding:10px 14px;display:flex;gap:12px;align-items:center"><b style="flex:1">${esc(m)}</b><span class="muted">${o.l.length} coleta(s)</span><b style="color:var(--blue)">${fmtNum(Math.round(o.kg))} kg</b></summary>
+    return `<details data-m="${esc(m)}" ${est.ab.includes(m) ? "open" : ""} style="margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--card)"><summary style="cursor:pointer;padding:10px 14px;display:flex;gap:12px;align-items:center"><b style="flex:1">${esc(m)}</b><span class="muted">${o.l.length} coleta(s)</span><b style="color:var(--blue)">${fmtNum(Math.round(o.kg))} kg</b></summary>
       <table class="tb" style="font-size:13px;margin:0 8px 8px"><thead><tr><th>Data</th><th>Cliente</th><th style="text-align:right">Quantidade</th><th>NF</th><th>MTR</th></tr></thead><tbody>${o.l.map(r => `<tr><td>${fmtIso(r.n.data)}</td><td>${esc(r.n.cliente)}</td><td style="text-align:right">${fmtNum(Math.round(r.q))} ${esc(r.u)}</td><td>${doc(r.n, "nf")}</td><td>${doc(r.n, "mtr")}</td></tr>`).join("")}</tbody></table></details>`; }).join("");
   const p = abrirModal({ titulo: "Histórico por material", ok: "Fechar", livre: true, grande: true,
-    html: `<div class="row" style="gap:10px;align-items:center;margin-bottom:6px">${sel}<span class="muted">Clique no material para abrir · clique no número da NF/MTR para ver o arquivo</span></div><div style="max-height:72vh;overflow:auto">${blocos || '<div class="muted">Nada no período.</div>'}</div>` });
-  let acao = null;
-  const h = e => { const b = e.target.closest("[data-hn]"); if (b){ e.preventDefault(); acao = { abrir: b.dataset.hn }; fecharModal(null); } };
+    html: `<div class="row" style="gap:10px;align-items:center;margin-bottom:6px">${sel}<span class="muted">Clique no material para abrir · clique no número da NF/MTR para ver o arquivo</span></div><div id="hmLista" style="max-height:72vh;overflow:auto">${blocos || '<div class="muted">Nada no período.</div>'}</div>` });
+  let acao = null; const lista = $("hmLista"); if (lista) lista.scrollTop = est.sc;
+  const guarda = () => ({ ab: [...document.querySelectorAll("#hmLista details[open]")].map(d => d.dataset.m), sc: lista ? lista.scrollTop : 0 });
+  const h = e => { const b = e.target.closest("[data-hn]"); if (b){ e.preventDefault(); est = guarda(); acao = { abrir: b.dataset.hn }; fecharModal(null); } };
   $("mCorpo").addEventListener("click", h);
   $("mCorpo").addEventListener("change", e => { if (e.target.id === "hmDias"){ acao = { dias: Number(e.target.value) }; fecharModal(null); } });
   await p; $("mCorpo").removeEventListener("click", h);
   if (!acao) return;
   if (acao.dias != null) return histPorMaterial(acao.dias);
   const n = expNotas.find(x => x.id === acao.abrir); if (n) await abrirArquivos(n);
+  return histPorMaterial(dias, est);
 }
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
