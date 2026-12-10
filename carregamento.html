@@ -158,8 +158,8 @@ let ativo = null, kFotoData = "";
 /* ---------- iniciar / finalizar carregamento ---------- */
 function pintaK(){
   const b = $("kBar"); if (!b) return;
-  if (ativo) { b.innerHTML = '<div style="background:#0f3a2a;border:1px solid #34d27b;border-radius:12px;padding:10px;text-align:center"><b style="color:#34d27b">● CARREGAMENTO EM ANDAMENTO</b><div style="opacity:.85;font-size:14px;margin:4px 0">' + (ativo.placa ? "Placa " + ativo.placa + " · " : "") + "desde " + (ativo.hora_inicio || "") + '</div><button class="b" id="kFim" style="background:#7a2230;border-color:#d9576b;min-height:56px;font-size:20px">■ FINALIZAR CARREGAMENTO</button></div>'; $("kFim").onclick = finalizarK; $("carga").value = ativo.nome; $("carga").disabled = true; }
-  else { b.innerHTML = '<button class="b" id="kIniBtn" style="background:#34d27b;color:#042a14;border-color:#34d27b;min-height:64px;font-size:22px">▶ INICIAR CARREGAMENTO</button>'; $("kIniBtn").onclick = abrirIni; $("carga").disabled = false; }
+  if (ativo) { b.innerHTML = '<div style="background:#0f3a2a;border:1px solid #34d27b;border-radius:12px;padding:10px;text-align:center"><b style="color:#34d27b">● CARREGAMENTO EM ANDAMENTO</b><div style="opacity:.85;font-size:14px;margin-top:4px">' + (ativo.placa ? "Placa " + ativo.placa + " · " : "") + "desde " + (ativo.hora_inicio || "") + '</div></div>'; $("carga").value = ativo.nome; $("carga").disabled = true; }
+  else { b.innerHTML = '<div style="background:#1b2c3a;border:1px solid #2a4a5e;border-radius:12px;padding:10px;text-align:center;opacity:.85;font-size:14px">Nenhum carregamento aberto · o Diego inicia e finaliza</div>'; $("carga").disabled = false; }
 }
 onSnapshot(query(collection(db, COL_K), where("status", "==", "andamento")), snap => { let a = null; snap.forEach(d => { const x = Object.assign({ id: d.id }, d.data()); if (!a || (x.inicio_ms || 0) > (a.inicio_ms || 0)) a = x; }); ativo = a; pintaK(); }, () => {});
 function abrirIni(){ kFotoData = ""; $("kPlaca").value = ""; $("kPrev").classList.add("hide"); $("kOcr").textContent = ""; $("kIni").classList.remove("hide"); }
