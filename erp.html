@@ -1768,7 +1768,7 @@ function montarViewsExp(){
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
-      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button><button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button></div>
       <div id="bdSem">
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
@@ -1789,6 +1789,7 @@ function montarViewsExp(){
     if (k === "notas"){ sec.addEventListener("input", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); sec.addEventListener("change", e => { if (e.target.id && e.target.id.startsWith("q_")) renderConsulta(); }); }
     sec.addEventListener("click", e => {
       if (e.target.closest("[data-bdnf]")){ run(buscarNFsNovas); return; }
+      if (e.target.closest("[data-bdmat]")){ histPorMaterial(); return; }
       const bt = e.target.closest("button[data-bdtab]"); if (bt){ bdAba(bt.dataset.bdtab); return; }
       const pb = e.target.closest("button[data-per]");
       if (pb){
@@ -5468,6 +5469,33 @@ async function organizarDocs(){
     const fh = await sup.getFileHandle(nm, { create: true }), w = await fh.createWritable(); await w.write(ant + cab + log.join("\n") + "\n"); await w.close();
   } catch (e) { aviso("Organizei, mas não consegui gravar o relatório: " + e.message, true); }
   aviso("Pronto: " + ok + " organizado(s)" + (falha ? ", " + falha + " com erro" : "") + ". Relatório gravado em 14-Documentos_Suporte.", !!falha);
+}
+
+async function histPorMaterial(dias){
+  dias = dias == null ? 90 : dias;
+  const lim = dias ? new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10) : "";
+  const g = {};
+  expNotas.filter(n => n.data && (!lim || n.data >= lim) && !/sutco|engepe/i.test(n.cliente || "")).forEach(n => {
+    const ms = (n.mats || []).filter(x => x && x.m);
+    if (!ms.length) ((g["(material não informado)"] ||= { kg: 0, l: [] }).l.push({ n, q: n.peso || 0, u: "kg" }), g["(material não informado)"].kg += n.peso || 0);
+    else ms.forEach(x => { const o = (g[x.m] ||= { kg: 0, l: [] }), kg = x.u === "kg" ? Number(x.q) || 0 : 0; o.kg += kg; o.l.push({ n, q: Number(x.q) || 0, u: x.u || "" }); });
+  });
+  const nomes = Object.keys(g).sort((a, b) => g[b].kg - g[a].kg);
+  const sel = `<select class="input" id="hmDias" style="max-width:200px">${[[30, "Últimos 30 dias"], [90, "Últimos 90 dias"], [180, "Últimos 6 meses"], [0, "Tudo"]].map(([v, t]) => `<option value="${v}" ${v === dias ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+  const doc = (n, t) => { const k = (n.arq || {})[t] || 0, num = t === "nf" ? n.nf : n.mtr; if (!num && !k) return `<span class="muted">—</span>`; return `<a href="#" data-hn="${esc(n.id)}" style="color:var(--blue);text-decoration:underline">${esc(String(num || t.toUpperCase()).split(/[\s,;]+/)[0])}</a>${k ? " 📎" : ""}`; };
+  const blocos = nomes.map(m => { const o = g[m]; o.l.sort((a, b) => (b.n.data || "").localeCompare(a.n.data || ""));
+    return `<details style="margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--card)"><summary style="cursor:pointer;padding:10px 14px;display:flex;gap:12px;align-items:center"><b style="flex:1">${esc(m)}</b><span class="muted">${o.l.length} coleta(s)</span><b style="color:var(--blue)">${fmtNum(Math.round(o.kg))} kg</b></summary>
+      <table class="tb" style="font-size:13px;margin:0 8px 8px"><thead><tr><th>Data</th><th>Cliente</th><th style="text-align:right">Quantidade</th><th>NF</th><th>MTR</th></tr></thead><tbody>${o.l.map(r => `<tr><td>${fmtIso(r.n.data)}</td><td>${esc(r.n.cliente)}</td><td style="text-align:right">${fmtNum(Math.round(r.q))} ${esc(r.u)}</td><td>${doc(r.n, "nf")}</td><td>${doc(r.n, "mtr")}</td></tr>`).join("")}</tbody></table></details>`; }).join("");
+  const p = abrirModal({ titulo: "Histórico por material", ok: "Fechar", livre: true,
+    html: `<div class="row" style="gap:10px;align-items:center;margin-bottom:6px">${sel}<span class="muted">Clique no material para abrir · clique no número da NF/MTR para ver o arquivo</span></div><div style="max-height:62vh;overflow:auto">${blocos || '<div class="muted">Nada no período.</div>'}</div>` });
+  let acao = null;
+  const h = e => { const b = e.target.closest("[data-hn]"); if (b){ e.preventDefault(); acao = { abrir: b.dataset.hn }; fecharModal(null); } };
+  $("mCorpo").addEventListener("click", h);
+  $("mCorpo").addEventListener("change", e => { if (e.target.id === "hmDias"){ acao = { dias: Number(e.target.value) }; fecharModal(null); } });
+  await p; $("mCorpo").removeEventListener("click", h);
+  if (!acao) return;
+  if (acao.dias != null) return histPorMaterial(acao.dias);
+  const n = expNotas.find(x => x.id === acao.abrir); if (n) await abrirArquivos(n);
 }
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
