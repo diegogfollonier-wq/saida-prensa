@@ -5524,7 +5524,18 @@ function histPorCliente(cli){
   });
 }
 
-const COL_K = "teste_carregamentos"; let carregs = [];
+const COL_K = "teste_carregamentos"; let carregs = []; const ocrPlaca = {}, ocrTent = new Set();
+async function ocrDaFoto(id, foto){
+  if (ocrTent.has(id + foto.length)) return; ocrTent.add(id + foto.length); ocrPlaca[id] = { st: "lendo", v: "" }; renderCarAtual();
+  try {
+    if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    const rs = await Tesseract.recognize(foto, "eng", { tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" });
+    const t = String(rs.data.text || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), m = t.match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/);
+    ocrPlaca[id] = m ? { st: "ok", v: m[0] } : { st: "falhou", v: "" };
+  } catch (e) { ocrPlaca[id] = { st: "falhou", v: "" }; }
+  if (!document.activeElement || document.activeElement.id !== "kPlacaE") renderCarAtual();
+}
+function reduzirFoto(file){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.6)); }; im.onerror = no; im.src = u; }); }
 function renderCarAtual(){
   const el = $("carAtual"); if (!el) return;
   const at = carregs.find(k => k.status === "andamento"), hh = ms => ms ? new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
@@ -5532,17 +5543,20 @@ function renderCarAtual(){
   const foto = k => k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:64px;border-radius:8px;cursor:pointer;border:1px solid var(--line)">` : "";
   let h = `<b>Carregamento atual</b>`;
   if (at){ const d = dados(at); h += `<div style="display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap">${foto(at)}<div style="flex:1;min-width:180px"><span class="badge b-ok">● Em andamento</span> <span class="muted">desde ${hh(at.inicio_ms)} · ${esc(at.origem === "erp" ? "ERP" : (at.operador || "app"))}</span>
-      <div style="margin-top:6px"><label class="muted" style="font-size:12px">Placa</label> <input class="input" id="kPlacaE" value="${esc(at.placa || "")}" maxlength="8" style="width:120px;text-transform:uppercase" ${ehAdmin ? "" : "disabled"}> ${ehAdmin ? `<button class="btn xs" data-kplaca="${esc(at.id)}">Salvar placa</button>` : ""}</div>
+      <div style="margin-top:6px"><label class="muted" style="font-size:12px">Placa</label> <input class="input" id="kPlacaE" value="${esc(at.placa || (ocrPlaca[at.id] && ocrPlaca[at.id].v) || "")}" maxlength="8" style="width:120px;text-transform:uppercase" ${ehAdmin ? "" : "disabled"}> ${ehAdmin ? `<button class="btn xs" data-kplaca="${esc(at.id)}">Salvar placa</button>` : ""} ${ehAdmin ? `<label class="btn xs" style="cursor:pointer">📷 ${at.foto ? "Trocar foto" : "Foto da placa"}<input type="file" accept="image/*" capture="environment" data-kfotoin="${esc(at.id)}" style="display:none"></label>` : ""}${at.foto ? ` <button class="btn xs" data-kler="${esc(at.id)}">Ler da foto</button>` : ""}<div class="muted" style="font-size:12px;margin-top:3px">${!at.placa && ocrPlaca[at.id] ? (ocrPlaca[at.id].st === "lendo" ? "Lendo a placa da foto…" : ocrPlaca[at.id].st === "ok" ? "Placa lida da foto — confira, corrija se precisar e clique em Salvar placa." : "Não consegui ler a placa da foto — digite.") : ""}</div></div>
       <div class="muted" style="margin-top:4px">${d.n} pesada(s) · ${fmtNum(Math.round(d.kg))} kg</div></div>${ehAdmin ? `<button class="btn danger" data-kfim="${esc(at.id)}">■ Finalizar carregamento</button>` : ""}</div>`; }
   else h += `<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Nenhum carregamento em andamento. As pesagens continuam sendo gravadas e você dá o destino depois.</span>${ehAdmin ? `<button class="btn pri" data-kini="1">▶ Iniciar carregamento</button>` : ""}</div>`;
   const fin = carregs.filter(k => k.status === "finalizado").slice(0, 5);
   if (fin.length) h += `<div class="muted" style="margin-top:10px;font-size:12px">ÚLTIMOS CARREGAMENTOS</div>` + fin.map(k => { const d = dados(k); return `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span></div>`; }).join("");
   if (ehAdmin && carregs.length > 1) h += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
   el.innerHTML = h;
+  if (at && at.foto && !at.placa && !ocrPlaca[at.id]) ocrDaFoto(at.id, at.foto);
 }
+document.addEventListener("change", async e => { const inp = e.target.closest("[data-kfotoin]"); if (!inp || !inp.files || !inp.files[0] || !ehAdmin) return; try { const dt = await reduzirFoto(inp.files[0]); await setDoc(doc(db, COL_K, inp.dataset.kfotoin), { foto: dt }, { merge: true }); ocrTent.clear(); delete ocrPlaca[inp.dataset.kfotoin]; aviso("Foto salva. Lendo a placa…"); } catch (x) { aviso("Não consegui salvar a foto: " + (x.code || x.message), true); } });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar]"); if (!b) return;
+  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler]"); if (!b) return;
   try {
+    if (b.dataset.kler){ const k = carregs.find(x => x.id === b.dataset.kler); if (k && k.foto){ ocrTent.clear(); delete ocrPlaca[k.id]; ocrDaFoto(k.id, k.foto); } return; }
     if (b.dataset.kfoto){ const k = carregs.find(x => x.id === b.dataset.kfoto); if (k && k.foto) abrirImagemNova(k.foto); return; }
     if (!ehAdmin) return;
     if (b.dataset.kjuntar) return juntarCarregamentos();
