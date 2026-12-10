@@ -5535,18 +5535,40 @@ function renderCarAtual(){
   else h += `<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Nenhum carregamento em andamento. As pesagens continuam sendo gravadas e você dá o destino depois.</span>${ehAdmin ? `<button class="btn pri" data-kini="1">▶ Iniciar carregamento</button>` : ""}</div>`;
   const fin = carregs.filter(k => k.status === "finalizado").slice(0, 5);
   if (fin.length) h += `<div class="muted" style="margin-top:10px;font-size:12px">ÚLTIMOS CARREGAMENTOS</div>` + fin.map(k => { const d = dados(k); return `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span></div>`; }).join("");
+  if (ehAdmin && carregs.length > 1) h += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
   el.innerHTML = h;
 }
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto]"); if (!b) return;
+  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar]"); if (!b) return;
   try {
     if (b.dataset.kfoto){ const k = carregs.find(x => x.id === b.dataset.kfoto); if (k && k.foto) abrirImagemNova(k.foto); return; }
     if (!ehAdmin) return;
-    if (b.dataset.kini){ const ag = Date.now(); await setDoc(doc(db, COL_K, "K" + ag), { status: "andamento", inicio_ms: ag, hora_inicio: new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), data: diaKey(new Date(ag)), operador: "ERP", origem: "erp", placa: "", nome: "Carga " + new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), foto: "", fim_ms: 0 }); aviso("Carregamento iniciado."); }
+    if (b.dataset.kjuntar) return juntarCarregamentos();
+    if (b.dataset.kini){ if (carregs.some(k => k.status === "andamento")) return aviso("Já existe um carregamento em andamento. Finalize-o antes de iniciar outro.", true); const ag = Date.now(); await setDoc(doc(db, COL_K, "K" + ag), { status: "andamento", inicio_ms: ag, hora_inicio: new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), data: diaKey(new Date(ag)), operador: "ERP", origem: "erp", placa: "", nome: "Carga " + new Date(ag).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), foto: "", fim_ms: 0 }); aviso("Carregamento iniciado."); }
     else if (b.dataset.kfim){ if (!confirm("Finalizar este carregamento?")) return; const ag = Date.now(); await setDoc(doc(db, COL_K, b.dataset.kfim), { status: "finalizado", fim_ms: ag, finalizado_por: "ERP" }, { merge: true }); aviso("Carregamento finalizado."); }
     else if (b.dataset.kplaca){ const v = ($("kPlacaE").value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); await setDoc(doc(db, COL_K, b.dataset.kplaca), v ? { placa: v, nome: "Placa " + v } : { placa: "" }, { merge: true }); aviso("Placa salva."); }
   } catch (x) { aviso("Não consegui: " + (x.code || x.message), true); }
 });
+
+async function juntarCarregamentos(){
+  const hh = ms => ms ? new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
+  const rot = k => `${fmtIso(k.data)} ${hh(k.inicio_ms)} · ${k.placa || k.nome || k.id} (${k.status === "andamento" ? "em andamento" : "finalizado"})`;
+  const ops = carregs.map(k => `<option value="${esc(k.id)}">${esc(rot(k))}</option>`).join("");
+  const r = await abrirModal({ titulo: "Juntar carregamentos", ok: "Juntar", livre: true,
+    html: `<div class="txt">As pesagens do carregamento de <b>origem</b> passam para o de <b>destino</b>. A origem é encerrada.</div>
+      <label>Origem (será juntada)</label><select class="input" data-mf="o">${ops}</select><label>Destino (fica com tudo)</label><select class="input" data-mf="d">${ops}</select>` });
+  if (!r) return;
+  const o = carregs.find(k => k.id === r.o), d = carregs.find(k => k.id === r.d);
+  if (!o || !d || o.id === d.id) return aviso("Escolha dois carregamentos diferentes.", true);
+  const L = pesDocsT.filter(p => p.leitura === "carregamento" && (p.kid === o.id || (!p.kid && p.carga && p.carga === o.nome)));
+  if (!confirm("Juntar " + L.length + " pesagem(ns) de “" + (o.nome || o.id) + "” em “" + (d.nome || d.id) + "”?")) return;
+  try {
+    for (let i = 0; i < L.length; i += 400){ const wb = writeBatch(db); L.slice(i, i + 400).forEach(p => wb.update(doc(db, COL_PES, p.id), { carga: d.nome, carregamento_id: d.id })); await wb.commit(); }
+    await setDoc(doc(db, COL_K, o.id), { status: "finalizado", fim_ms: o.fim_ms || Date.now(), juntado_em: d.id }, { merge: true });
+    const ini = Math.min(o.inicio_ms || Infinity, d.inicio_ms || Infinity); if (ini !== d.inicio_ms) await setDoc(doc(db, COL_K, d.id), { inicio_ms: ini }, { merge: true });
+    aviso("Juntado: " + L.length + " pesagem(ns) agora em " + (d.nome || d.id) + ".");
+  } catch (x) { aviso("Não consegui juntar: " + (x.code || x.message), true); }
+}
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
   sec.addEventListener("click", e => {

@@ -117,7 +117,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
   storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
@@ -177,6 +177,7 @@ async function lerPlaca(dataUrl){
 $("kFoto").onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try { kFotoData = await reduzir(f); $("kPrev").src = kFotoData; $("kPrev").classList.remove("hide"); lerPlaca(kFotoData); } catch (x) { toast("Não consegui abrir a foto"); } };
 $("kGo").onclick = async () => {
   if (ativo) { $("kIni").classList.add("hide"); return; }
+  try { const ja = await getDocs(query(collection(db, COL_K), where("status", "==", "andamento"))); if (!ja.empty) { $("kIni").classList.add("hide"); toast("Já existe um carregamento em andamento."); return; } } catch (e) {}
   const agora = Date.now(), placaT = $("kPlaca").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), id = "K" + agora;
   const d = { status: "andamento", inicio_ms: agora, hora_inicio: horaBR(agora), data: hojeBR(), operador: operador, origem: "app", placa: placaT, nome: placaT ? "Placa " + placaT : "Carga " + horaBR(agora), foto: kFotoData, fim_ms: 0 };
   try { await setDoc(doc(db, COL_K, id), d); ativo = Object.assign({ id }, d); $("kIni").classList.add("hide"); pintaK(); vibra([60, 40, 60]); toast("Carregamento iniciado"); } catch (e) { toast("Não consegui iniciar: " + ((e && e.code) || "erro")); }
