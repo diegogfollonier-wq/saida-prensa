@@ -83,6 +83,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 <div id="sMain" class="tela hide">
   <div id="vMat">
     <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
+    <div id="kBar" style="margin:8px 0"></div>
     <input class="carga" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
     <div class="mat">Escolha o material</div>
     <div class="grid" id="tiles"></div>
@@ -102,16 +103,27 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   </div>
     <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
 </div>
+<div id="kIni" class="hide" style="position:fixed;inset:0;z-index:60;background:#0b1e2b;color:#fff;overflow:auto;padding:18px;text-align:center">
+  <h2 style="margin:6px 0 12px">Iniciar carregamento</h2>
+  <div style="opacity:.8;margin-bottom:12px">Tire uma foto da placa do caminhão</div>
+  <label class="b" style="display:block;background:#5EAAEC;color:#04202f;border-color:#5EAAEC;padding:18px;border-radius:14px;font-weight:700;font-size:20px">📷 TIRAR FOTO DA PLACA<input id="kFoto" type="file" accept="image/*" capture="environment" style="display:none"></label>
+  <img id="kPrev" class="hide" style="max-width:100%;max-height:30vh;border-radius:10px;margin-top:12px">
+  <div id="kOcr" style="margin-top:8px;opacity:.8;min-height:20px"></div>
+  <input id="kPlaca" placeholder="Placa (confira)" maxlength="8" autocapitalize="characters" autocomplete="off" style="margin-top:10px;width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:12px;border-radius:10px;border:1px solid #2a4a5e;background:#10303f;color:#fff;letter-spacing:3px">
+  <button class="b" id="kGo" style="margin-top:16px;background:#34d27b;color:#042a14;border-color:#34d27b">▶ INICIAR</button>
+  <button class="b" id="kCancel" style="margin-top:10px;background:transparent">Cancelar</button>
+</div>
 <div id="toast" class="hide"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app = initializeApp({
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA", authDomain: "controle-fardos-rfid.firebaseapp.com", projectId: "controle-fardos-rfid",
   storageBucket: "controle-fardos-rfid.firebasestorage.app", messagingSenderId: "811246572619", appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
 });
 const db = getFirestore(app);
+const COL_K = "teste_carregamentos";
 const COL = "teste_pesagens";            // TESTE: area aberta e separada da producao; nao entra no estoque
 const OPERADORES = [];
 
@@ -140,7 +152,40 @@ let operador = ls.get("cgNome", ""), material = ls.get("cgMat", ""), carga = ls.
 let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0);
 let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
 let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []);
+let ativo = null, kFotoData = "";
 
+
+/* ---------- iniciar / finalizar carregamento ---------- */
+function pintaK(){
+  const b = $("kBar"); if (!b) return;
+  if (ativo) { b.innerHTML = '<div style="background:#0f3a2a;border:1px solid #34d27b;border-radius:12px;padding:10px;text-align:center"><b style="color:#34d27b">● CARREGAMENTO EM ANDAMENTO</b><div style="opacity:.85;font-size:14px;margin:4px 0">' + (ativo.placa ? "Placa " + ativo.placa + " · " : "") + "desde " + (ativo.hora_inicio || "") + '</div><button class="b" id="kFim" style="background:#7a2230;border-color:#d9576b;min-height:56px;font-size:20px">■ FINALIZAR CARREGAMENTO</button></div>'; $("kFim").onclick = finalizarK; $("carga").value = ativo.nome; $("carga").disabled = true; }
+  else { b.innerHTML = '<button class="b" id="kIniBtn" style="background:#34d27b;color:#042a14;border-color:#34d27b;min-height:64px;font-size:22px">▶ INICIAR CARREGAMENTO</button>'; $("kIniBtn").onclick = abrirIni; $("carga").disabled = false; }
+}
+onSnapshot(query(collection(db, COL_K), where("status", "==", "andamento")), snap => { let a = null; snap.forEach(d => { const x = Object.assign({ id: d.id }, d.data()); if (!a || (x.inicio_ms || 0) > (a.inicio_ms || 0)) a = x; }); ativo = a; pintaK(); }, () => {});
+function abrirIni(){ kFotoData = ""; $("kPlaca").value = ""; $("kPrev").classList.add("hide"); $("kOcr").textContent = ""; $("kIni").classList.remove("hide"); }
+$("kCancel").onclick = () => $("kIni").classList.add("hide");
+function reduzir(file){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.6)); }; im.onerror = no; im.src = u; }); }
+async function lerPlaca(dataUrl){
+  try {
+    $("kOcr").textContent = "Lendo a placa…";
+    if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    const r = await Tesseract.recognize(dataUrl, "eng", { tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-" });
+    const t = String(r.data.text || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), m = t.match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/);
+    if (m) { if (!$("kPlaca").value) $("kPlaca").value = m[0]; $("kOcr").textContent = "Placa lida — confira."; } else $("kOcr").textContent = "Não consegui ler. Digite a placa (ou deixe em branco).";
+  } catch (e) { $("kOcr").textContent = "Leitura automática indisponível. Digite a placa (ou deixe em branco)."; }
+}
+$("kFoto").onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try { kFotoData = await reduzir(f); $("kPrev").src = kFotoData; $("kPrev").classList.remove("hide"); lerPlaca(kFotoData); } catch (x) { toast("Não consegui abrir a foto"); } };
+$("kGo").onclick = async () => {
+  if (ativo) { $("kIni").classList.add("hide"); return; }
+  const agora = Date.now(), placaT = $("kPlaca").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), id = "K" + agora;
+  const d = { status: "andamento", inicio_ms: agora, hora_inicio: horaBR(agora), data: hojeBR(), operador: operador, origem: "app", placa: placaT, nome: placaT ? "Placa " + placaT : "Carga " + horaBR(agora), foto: kFotoData, fim_ms: 0 };
+  try { await setDoc(doc(db, COL_K, id), d); ativo = Object.assign({ id }, d); $("kIni").classList.add("hide"); pintaK(); vibra([60, 40, 60]); toast("Carregamento iniciado"); } catch (e) { toast("Não consegui iniciar: " + ((e && e.code) || "erro")); }
+};
+async function finalizarK(){
+  if (!ativo || !confirm("Finalizar este carregamento?")) return;
+  const agora = Date.now(); try { await setDoc(doc(db, COL_K, ativo.id), { status: "finalizado", fim_ms: agora, hora_fim: horaBR(agora), finalizado_por: operador + " (app)" }, { merge: true }); ativo = null; pintaK(); toast("Carregamento finalizado"); } catch (e) { toast("Não consegui finalizar: " + ((e && e.code) || "erro")); }
+}
+pintaK();
 function mostra(v){
   tela = v;
   $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
@@ -219,7 +264,7 @@ function capturar(kg){
   const n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   trava = true; ls.set("cgTrava", true); estIni = 0; vazioDesde = 0; qtd = 0;
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
-    peso_lido_kg: kg, fardos: n, leitura: "carregamento", evento: "", carga: carga, operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+    peso_lido_kg: kg, fardos: n, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("cgFila", fila);
   hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
   ult = { id: id }; ultT = agora;
