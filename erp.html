@@ -1771,7 +1771,7 @@ function montarViewsExp(){
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
-      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button><button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button><button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button>${ehAdmin ? '<button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button>' : ""}<button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button></div>
       <div id="bdSem">
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
@@ -4198,7 +4198,7 @@ function renderCarTopo(){
   const st = bl.firstElementChild ? bl.firstElementChild.querySelector(".car-rol") : null, y = st ? st.scrollTop : 0;
   bl.innerHTML = `<div class="panel" style="margin:0"><b>Fardos pesados no app de carregamento · ${esc(nome)}</b> <span class="muted">(${fmtDiaKey(dia)})</span>
     <div class="table-wrap car-rol" style="margin-top:8px;max-height:420px;overflow:auto"><table style="width:100%"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th>${ehAdmin && !fim ? "<th></th>" : ""}</tr></thead><tbody>`
-    + L.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td>${ehAdmin && !fim ? `<td class="ac"><button class="btn xs danger" data-pdel="${esc(p.id)}">Eliminar</button></td>` : ""}</tr>`).join("") + `</tbody></table></div></div>`;
+    + L.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td>${ehAdmin && !fim ? `<td class="ac"><button class="btn xs" data-pedt="${esc(p.id)}">Alterar</button> <button class="btn xs danger" data-pdel="${esc(p.id)}">Eliminar</button></td>` : ""}</tr>`).join("") + `</tbody></table></div></div>`;
   const nr = bl.querySelector(".car-rol"); if (nr) nr.scrollTop = y;
   bt.innerHTML = `<div class="panel" style="text-align:center;padding:18px 12px;margin:0"><div class="muted" style="font-size:14px">TOTAL CARREGADO · ${esc(nome)}</div>
     <div style="font-size:72px;font-weight:800;line-height:1.05;margin:6px 0">${fmtNum(Math.round(tk))} <span style="font-size:28px;font-weight:600">kg</span></div>
@@ -5557,11 +5557,23 @@ function renderCarAtual(){
 }
 document.addEventListener("change", async e => { const inp = e.target.closest("[data-kfotoin]"); if (!inp || !inp.files || !inp.files[0] || !ehAdmin) return; try { const dt = await reduzirFoto(inp.files[0]); await setDoc(doc(db, COL_K, inp.dataset.kfotoin), { foto: dt }, { merge: true }); ocrTent.clear(); delete ocrPlaca[inp.dataset.kfotoin]; aviso("Foto salva. Lendo a placa…"); } catch (x) { aviso("Não consegui salvar a foto: " + (x.code || x.message), true); } });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel]"); if (!b) return;
+  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel],[data-pedt]"); if (!b) return;
   try {
     if (b.dataset.kler){ const k = carregs.find(x => x.id === b.dataset.kler); if (k && k.foto){ ocrTent.clear(); delete ocrPlaca[k.id]; ocrDaFoto(k.id, k.foto); } return; }
     if (b.dataset.kfoto){ const k = carregs.find(x => x.id === b.dataset.kfoto); if (k && k.foto) abrirImagemNova(k.foto); return; }
     if (!ehAdmin) return;
+    if (b.dataset.pedt){ const p = pesDocsT.find(x => x.id === b.dataset.pedt); if (!p) return;
+      const MA = [["PET cristal","PET Cristal"],["PET azul","PET Azul"],["PET verde","PET Verde"],["PET misto","PET Misto/Cor"],["PET óleo","PET Óleo"],["PP natural","PP Natural"],["PP colorido","PP Cor"],["PEAD natural","PEAD Branco"],["PEAD colorido","PEAD Cor"],["Latas","Latas"]];
+      if (!MA.some(m => m[0] === p.material)) MA.push([p.material, p.rot || p.material]);
+      const rr = await abrirModal({ titulo: "Alterar pesagem das " + p.hora, ok: "Salvar alteração", html: `<div class="txt">Altere o que estiver errado e confirme com sua senha. O valor original fica guardado.</div>
+        <label>Material</label><select class="input" data-mf="mat">${MA.map(m => `<option value="${esc(m[0])}" ${m[0] === p.material ? "selected" : ""}>${esc(m[1])}</option>`).join("")}</select>
+        <label>Peso (kg)</label><input class="input" data-mf="kg" inputmode="decimal" value="${String(Math.round(p.peso * 10) / 10).replace(".", ",")}">
+        <label>Fardos</label><input class="input" data-mf="fardos" inputmode="numeric" value="${p.fardos || 1}">`,
+        validar: d => { const kg = Number(String(d.kg).replace(",", ".")), fd = Number(d.fardos); return !(kg > 0 && kg < 20000) ? "Informe um peso válido." : !(fd >= 1 && fd <= 20 && Number.isInteger(fd)) ? "Informe a quantidade de fardos." : ""; } });
+      if (!rr) return; const kg = Math.round(Number(String(rr.kg).replace(",", ".")) * 10) / 10, rot = (MA.find(m => m[0] === rr.mat) || [0, rr.mat])[1];
+      const up = { peso_kg: kg, material: rr.mat, material_rotulo: rot, fardos: Number(rr.fardos), editado_por: "ERP", editado_ms: Date.now() };
+      if (p.orig == null) { up.peso_original_kg = p.peso; up.material_original = p.material; up.fardos_original = p.fardos || 1; }
+      await updateDoc(doc(db, COL_PES, p.id), up); aviso("Pesagem alterada."); return; }
     if (b.dataset.pdel){ const p = pesDocsT.find(x => x.id === b.dataset.pdel); if (!p) return;
       const rr = await abrirModal({ titulo: "Eliminar fardo carregado", ok: "Eliminar", perigo: true, html: `<div class="txt">Eliminar a pesagem das <b>${esc(p.hora)}</b> · ${esc(p.rot || p.material)} · <b>${fmtNum(Math.round(p.peso))} kg</b> (${p.fardos || 1} fardo(s))?<br>Isso tira o peso do total do carregamento. Confirme com sua senha.</div>` }); if (!rr) return;
       await deleteDoc(doc(db, COL_PES, p.id)); aviso("Pesagem eliminada: " + fmtNum(Math.round(p.peso)) + " kg."); return; }
@@ -5624,6 +5636,7 @@ async function expEscrever(dir){
   return x.n;
 }
 async function exportarBaseAgente(manual){
+  if (!ehAdmin) return;
   try {
     if (!window.showDirectoryPicker) return manual && aviso("Use o Chrome ou o Edge no computador.", true);
     let dir = await expGet("pasta");
@@ -5856,7 +5869,7 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(query(collection(db, COL_K), orderBy("inicio_ms", "desc"), limit(30)), snap => { carregs = []; snap.forEach(d => carregs.push(Object.assign({ id: d.id }, d.data()))); renderCarAtual(); }, err => console.error("Erro " + COL_K, err)));
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsT = []; pesErro = "";
-    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", kid: d.carregamento_id || "", evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "", operador: d.operador || "" }); });
+    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", kid: d.carregamento_id || "", orig: d.peso_original_kg == null ? null : d.peso_original_kg, evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "", operador: d.operador || "" }); });
     pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste(); try { if (!document.activeElement || document.activeElement.id !== "kPlacaE") renderCarAtual(); } catch (e) {} try { if (carTab === "res") renderCarRes(); if (carTab === "bal") renderCarBal(); } catch (e) {}
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {

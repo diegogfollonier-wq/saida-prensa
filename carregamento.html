@@ -152,7 +152,7 @@ let operador = ls.get("cgNome", ""), material = ls.get("cgMat", ""), carga = ls.
 let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0);
 let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
 let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []);
-let ativo = null, kFotoData = "";
+let ativo = null, kFotoData = "", residuo = ls.get("cgResid", 0);
 
 
 /* ---------- iniciar / finalizar carregamento ---------- */
@@ -238,6 +238,7 @@ function tick(){
     sin = ["Balança conectada", "ok"]; const kg = bal.kg;
     $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
     if (kg < VAZIA_KG){
+      const rz = kg > 0 ? Math.round(kg * 10) / 10 : 0; if (rz !== residuo) { residuo = rz; ls.set("cgResid", rz); }
       if (!vazioDesde) vazioDesde = agora;
       if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("cgTrava", false); }
       estIni = 0; hint = qtd ? "Balança vazia · pode pesar " + qtd + (qtd > 1 ? " fardos" : " fardo") : "Balança vazia · escolha 1, 2 ou 3 fardos";
@@ -262,10 +263,10 @@ function tick(){
   else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
 }
 function capturar(kg){
-  const n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  const desc = residuo > 0 ? residuo : 0, n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   trava = true; ls.set("cgTrava", true); estIni = 0; vazioDesde = 0; qtd = 0;
-  const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
-    peso_lido_kg: kg, fardos: n, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+  const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round((kg - desc) * 10) / 10,
+    peso_lido_kg: kg, desconto_kg: desc, fardos: n, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("cgFila", fila);
   hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
   ult = { id: id }; ultT = agora;
