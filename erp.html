@@ -4395,8 +4395,8 @@ function carMontarPedidos(L, r){
   let totTxt = fmtNum(Math.round(total)) + " kg", mtrTxt = totTxt; const rf = regraFluffy(por);
   if (rf){ const ls = Object.keys(por).filter(m => m && m !== rf.kf && m !== rf.kl).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)"));
     ls.push("• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"); linhas.length = 0; ls.forEach(x => linhas.push(x)); mtrTxt = fmtNum(rf.fer) + " kg"; }
-  return { nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
-    mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + mtrTxt + "*" };
+  return { nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
+    mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + data + "\n*Peso total: " + mtrTxt + "*" };
 }
 async function carEnviarPedido(tipo, nome, seg){
   const n = normCarga(nome), L = carRecsApp(n, seg), h = carDadosSeg(n, seg);
@@ -4474,8 +4474,8 @@ async function carBalPedido(){
   const linhas = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg" + (fard[m] ? " (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)") : ""));
   if (semMat) linhas.push("• Material a definir: " + fmtNum(Math.round(semMat)) + " kg");
   const totTxt = fmtNum(Math.round(total)) + " kg";
-  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*";
-  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + totTxt + "*";
+  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*";
+  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + data + "\n*Peso total: " + totTxt + "*";
   try { await navigator.clipboard.writeText(nf); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
   const r2 = await abrirModal({ livre: true, titulo: "Agora o MTR", ok: "Abrir MTR no WhatsApp",
@@ -4504,8 +4504,8 @@ async function pedirNfMtr(n){
   if (porM !== porM0){ itens.length = 0; Object.keys(porM).forEach(m => itens.push({ m, kg: porM[m] })); }
   const rf = regraFluffy(porM);
   const linhasNF = rf ? itens.filter(x => x.m !== rf.kf && x.m !== rf.kl).map(x => "• " + x.m + (x.kg ? ": " + fmtNum(Math.round(x.kg)) + " kg" : "")).concat(["• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"]) : itens.map(x => "• " + x.m + (x.kg ? ": " + fmtNum(Math.round(x.kg)) + " kg" : ""));
-  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", r.placa) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhasNF.join("\n") + "\n\n*Peso total: " + totTxt + "*";
-  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", r.placa) + data + "\n*Peso total: " + (rf ? fmtNum(rf.fer) : fmtNum(Math.round(total))) + " kg*";
+  const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhasNF.join("\n") + "\n\n*Peso total: " + totTxt + "*";
+  const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + data + "\n*Peso total: " + (rf ? fmtNum(rf.fer) : fmtNum(Math.round(total))) + " kg*";
   try { await navigator.clipboard.writeText(nf); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
   try { if (!n.ped) await updateDoc(doc(db, COL_EXP, n.id), { pedido_nf: new Date().toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) }); } catch (e) { console.warn(e); }
