@@ -4290,11 +4290,11 @@ function renderCarTopo(){
   const nome = todos[0].carga || sel.nome || SEM_CARGA, n = normCarga(nome), dia = diaKey(new Date(todos[0].ms)), seg = carSegApp(n, todos[0].ms), fim = carFims(n)[seg] || null;
   carTopoSel = { nome, seg };
   const L = carRecsApp(n, seg, dia);
-  const sig = L.map(p => p.id + ":" + p.peso + ":" + (p.fardos || 1) + ":" + (p.material || "")).join(",") + "|" + sel.id + "|" + nome + "|" + (fim ? fim.fechada_ms : "") + "|" + ehAdmin; if (sig === carTopoSig) return; carTopoSig = sig;
+  const av = semAviso(sel), sig = av.length + ":" + (sel.ign || []).length + "|" + L.map(p => p.id + ":" + p.peso + ":" + (p.fardos || 1) + ":" + (p.material || "")).join(",") + "|" + sel.id + "|" + nome + "|" + (fim ? fim.fechada_ms : "") + "|" + ehAdmin; if (sig === carTopoSig) return; carTopoSig = sig;
   const tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0), hh = m => new Date(m).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   const gm = {}; L.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { f: 0, kg: 0 }); gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
   const st = bl.firstElementChild ? bl.firstElementChild.querySelector(".car-rol") : null, y = st ? st.scrollTop : 0;
-  bl.innerHTML = `<div class="panel" style="margin:0"><b>Fardos pesados no app de carregamento · ${esc(nome)}</b> <span class="muted">(${fmtDiaKey(dia)})</span>
+  bl.innerHTML = av + `<div class="panel" style="margin:0"><b>Fardos pesados no app de carregamento · ${esc(nome)}</b> <span class="muted">(${fmtDiaKey(dia)})</span>
     <div class="table-wrap car-rol" style="margin-top:8px;max-height:420px;overflow:auto"><table style="width:100%"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg líquido</th><th class="num">lido</th><th class="num">desc.</th><th>Operador</th>${ehAdmin && !fim ? "<th></th>" : ""}</tr></thead><tbody>`
     + L.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td class="num muted">${p.lido != null ? fmtNum(Math.round(p.lido * 10) / 10) : "—"}</td><td class="num muted">${p.desc ? fmtNum(Math.round(p.desc * 10) / 10) : "—"}</td><td>${esc(p.operador || "")}</td>${ehAdmin && !fim ? `<td class="ac"><button class="btn xs pri corr-m" data-pcor="${esc(p.id)}">Corrigir</button><button class="btn xs" data-pedt="${esc(p.id)}">Alterar</button> <button class="btn xs danger" data-pdel="${esc(p.id)}">Eliminar</button></td>` : ""}</tr>`).join("") + `</tbody></table></div></div>`;
   const nr = bl.querySelector(".car-rol"); if (nr) nr.scrollTop = y;
@@ -5762,11 +5762,11 @@ function renderCarAtual(){
   if (at){ const d = dados(at); h += `<div style="display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap">${foto(at)}<div style="flex:1;min-width:180px"><span class="badge b-ok">● Em andamento</span> <span class="muted">desde ${hh(at.inicio_ms)} · ${esc(at.origem === "erp" ? "ERP" : (at.operador || "app"))}</span>
       <div style="margin-top:6px"><label class="muted" style="font-size:12px">Placa</label> <input class="input" id="kPlacaE" value="${esc(at.placa || (ocrPlaca[at.id] && ocrPlaca[at.id].v) || "")}" maxlength="8" style="width:120px;text-transform:uppercase" ${ehAdmin ? "" : "disabled"}> ${ehAdmin ? `<button class="btn xs${at.placa ? " hide" : ""}" id="kPlacaBtn" data-kplaca="${esc(at.id)}">Salvar placa</button>` : ""} ${ehAdmin ? `<label class="btn xs" style="cursor:pointer">📷 ${at.foto ? "Trocar foto" : "Foto da placa"}<input type="file" accept="image/*" capture="environment" data-kfotoin="${esc(at.id)}" style="display:none"></label>` : ""}${at.foto ? ` <button class="btn xs" data-kler="${esc(at.id)}">Ler da foto</button>` : ""}<div class="muted" style="font-size:12px;margin-top:3px">${!at.placa && ocrPlaca[at.id] ? (ocrPlaca[at.id].st === "lendo" ? "Lendo a placa da foto…" : ocrPlaca[at.id].st === "ok" ? "Placa lida da foto — confira, corrija se precisar e clique em Salvar placa." : "Não consegui ler a placa da foto — digite.") : ""}</div></div>
       <div class="muted" style="margin-top:4px">${d.n} pesada(s) · ${fmtNum(Math.round(d.kg))} kg</div>${ehAdmin && soltas().length ? `<button class="btn sm" style="margin-top:6px" data-kpuxar="${esc(at.id)}">⤵ Puxar ${soltas().length} pesada(s) sem carga de hoje para este carregamento</button>` : ""}</div>${ehAdmin ? `<button class="btn danger" data-kfim="${esc(at.id)}">■ Finalizar carregamento</button>` : ""}</div>`; }
-  if (at) h += semAviso(at);
+  if (at){ /* aviso da balança fica abaixo, junto da lista */ }
   else h += `<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Nenhum carregamento em andamento. As pesagens continuam sendo gravadas e você dá o destino depois.</span>${ehAdmin ? `<button class="btn pri" data-kini="1">▶ Iniciar carregamento</button>` : ""}</div>`;
   const fin = carregs.filter(k => k.status === "finalizado").slice(0, 5);
   let u = "";
-  if (fin.length) u += `<b>Últimos carregamentos</b>${carVSel ? ` <button class="btn xs" data-ksel="">← Voltar</button>` : ""}` + fin.map(k => { const d = dados(k); return `<div style="border-top:1px solid var(--line);margin-top:6px"><div style="display:flex;gap:10px;align-items:center;padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1;cursor:pointer" data-ksel="${esc(k.id)}" title="Abrir este carregamento">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b>${(() => { const c = k.cliente || ((expNotas.find(x => x.data === k.data && k.placa && normPlaca(x.placa) === normPlaca(k.placa)) || {}).cliente) || ""; return c ? ` · <span style="color:var(--blue)">${esc(c)}</span>` : ""; })()}</span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs" data-klanc="${esc(k.id)}" title="Preenche a linha da Base Diária (mesmo cliente, placa e dia) com os dados deste carregamento">Lançar na Base Diária</button>` : ""}</div>${carVSel === k.id ? semAviso(k) : ""}</div>`; }).join("");
+  if (fin.length) u += `<b>Últimos carregamentos</b>${carVSel ? ` <button class="btn xs" data-ksel="">← Voltar</button>` : ""}` + fin.map(k => { const d = dados(k); return `<div style="border-top:1px solid var(--line);margin-top:6px"><div style="display:flex;gap:10px;align-items:center;padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1;cursor:pointer" data-ksel="${esc(k.id)}" title="Abrir este carregamento">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b>${(() => { const c = k.cliente || ((expNotas.find(x => x.data === k.data && k.placa && normPlaca(x.placa) === normPlaca(k.placa)) || {}).cliente) || ""; return c ? ` · <span style="color:var(--blue)">${esc(c)}</span>` : ""; })()}</span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs" data-klanc="${esc(k.id)}" title="Preenche a linha da Base Diária (mesmo cliente, placa e dia) com os dados deste carregamento">Lançar na Base Diária</button>` : ""}</div></div>`; }).join("");
   if (ehAdmin && carregs.length > 1) u += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
   if (carVSel && !carregs.some(k => k.id === carVSel)) carVSel = "";
   const sec = $("v-carregamentos"); if (sec){ const v = at ? "ativo" : (carVSel ? "detalhe" : "lista"); if (sec.dataset.cv !== v){ sec.dataset.cv = v; carTopoSig = ""; } }
@@ -5786,7 +5786,7 @@ document.addEventListener("click", e => {
   const k = e.target.closest("[data-ksel]"); if (k){ carVSel = k.dataset.ksel || ""; carTopoSig = ""; renderCarAtual(); renderCarTopo(); }
 });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel],[data-pedt],[data-klanc],[data-kadd],[data-kpuxar]"); if (!b) return;
+  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel],[data-pedt],[data-klanc],[data-kadd],[data-kpuxar],[data-kign]"); if (!b) return; if (b.dataset.kign !== undefined) e.preventDefault();
   try {
     if (b.dataset.kler){ const k = carregs.find(x => x.id === b.dataset.kler); if (k && k.foto){ ocrTent.clear(); delete ocrPlaca[k.id]; ocrDaFoto(k.id, k.foto); } return; }
     if (b.dataset.kfoto){ const k = carregs.find(x => x.id === b.dataset.kfoto); if (k && k.foto) abrirImagemNova(k.foto); return; }
@@ -5811,6 +5811,9 @@ document.addEventListener("click", async e => {
       if (!confirm("Ligar " + L.length + " pesada(s) sem carga de hoje a “" + (k.nome || k.id) + "”?")) return;
       for (let i = 0; i < L.length; i += 400){ const wb = writeBatch(db); L.slice(i, i + 400).forEach(p => wb.update(doc(db, COL_PES, p.id), { carga: k.nome || "", carregamento_id: k.id })); await wb.commit(); }
       aviso(L.length + " pesada(s) ligada(s) ao carregamento."); return; }
+    if (b.dataset.kign){ const k = carregs.find(x => x.id === b.dataset.kign); if (!k) return;
+      const ids = b.dataset.kres ? [] : [...new Set((k.ign || []).concat(b.dataset.ev ? [b.dataset.ev] : carSemPesagem(k).map(e => e.id)))];
+      await setDoc(doc(db, COL_K, k.id), { ign: ids }, { merge: true }); carTopoSig = ""; aviso(b.dataset.kres ? "Pesos restaurados." : "Pesos ignorados neste carregamento."); return; }
     if (b.dataset.kadd) return addPesagemCarregamento(b.dataset.kadd, b.dataset.kms, b.dataset.kkg);
     if (b.dataset.klanc) return lancarCarregamentoBase(b.dataset.klanc);
     if (b.dataset.kjuntar) return juntarCarregamentos();
@@ -5928,12 +5931,21 @@ function carSemPesagem(k){
   }
   const un = []; let i = n, j = m;
   while (i > 0 || j > 0){ const w = from[i][j]; if (!w) break; if (w.t === "skip"){ un.push(R[j - 1]); j--; } else if (w.t === "pnone"){ i--; } else { i--; j -= w.q; } }
-  return un.reverse();
+  const ign = new Set(k.ign || []);
+  return un.reverse().filter(e => !ign.has(e.id));
 }
 function semAviso(k){
-  let L = []; try { L = carSemPesagem(k); } catch (e) {} if (!L.length) return "";
+  let L = []; try { L = carSemPesagem(k); } catch (e) {}
+  const nIgn = (k.ign || []).length;
+  if (!L.length && !nIgn) return "";
   const hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
-  return `<div style="margin:6px 0 4px;padding:8px 10px;border:1px solid var(--err);border-radius:8px;background:rgba(220,70,70,.08)"><b style="color:var(--err)">⚠ Peso da balança sem pesagem gravada neste carregamento</b>` + L.map(e => `<div style="display:flex;gap:10px;align-items:center;margin-top:4px"><span style="flex:1">${hm(e.ms)} · <b>${fmtNum(Math.round(e.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs pri" data-kadd="${esc(k.id)}" data-kms="${e.ms}" data-kkg="${Math.round(e.kg)}">Adicionar pesagem</button>` : ""}</div>`).join("") + `</div>`;
+  let h = `<div class="panel" style="margin:0 0 12px;padding:10px 12px">`;
+  if (L.length){
+    h += `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="color:var(--blue);flex:1">Pesos da balança sem pesagem gravada (${L.length})</b>${ehAdmin ? `<button class="btn xs" data-kign="${esc(k.id)}">Ignorar todas</button>` : ""}</div>`
+      + L.map(e => `<div style="display:flex;gap:10px;align-items:center;margin-top:5px;border-top:1px solid var(--line);padding-top:5px"><span style="flex:1">${hm(e.ms)} · <b>${fmtNum(Math.round(e.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs" data-kign="${esc(k.id)}" data-ev="${esc(e.id)}">Ignorar</button><button class="btn xs pri" data-kadd="${esc(k.id)}" data-kms="${e.ms}" data-kkg="${Math.round(e.kg)}">Adicionar pesagem</button>` : ""}</div>`).join("");
+  }
+  if (nIgn) h += `<div class="muted" style="margin-top:${L.length ? 8 : 0}px;font-size:12.5px">${nIgn} peso(s) da balança ignorado(s) neste carregamento${ehAdmin ? ` · <a href="#" data-kign="${esc(k.id)}" data-kres="1" style="color:var(--blue)">Restaurar</a>` : ""}</div>`;
+  return h + `</div>`;
 }
 const MAT_APP = [["PET cristal","PET Cristal"],["PET azul","PET Azul"],["PET verde","PET Verde"],["PET misto","PET Misto/Cor"],["PET óleo","PET Óleo"],["PP natural","PP Natural"],["PP colorido","PP Cor"],["PEAD natural","PEAD Branco"],["PEAD colorido","PEAD Cor"],["Latas","Latas"]];
 async function addPesagemCarregamento(kid, ms0, kg0){
