@@ -1687,6 +1687,7 @@ async function executarAcao(b){
     else if (a === "mat-edit") await editarMaterial(expPrecos.find(p => p.id === id));
     else if (a === "mat-del") await excluirMaterial(expPrecos.find(p => p.id === id));
     else if (a === "mat-cad") await editarMaterial(null, b.dataset.nome);
+    else if (a === "viag-lig") await ligarViagem(expNotas.find(n => n.id === id));
     else if (a === "obs-add") await obsNota(expNotas.find(n => n.id === id));
     else if (a === "ped-nm") await pedirNfMtr(expNotas.find(n => n.id === id));
     else if (a === "obs-edit") await obsNota(expNotas.find(n => n.id === id), Number(b.dataset.idx));
@@ -1735,7 +1736,7 @@ function paraLocal(id, d){
   return { id, data: d.data || "", cliente: d.cliente || "", placa: d.placa || "", mtr: d.mtr || "", nf: d.nf || "", peso: Number(d.peso_kg || 0),
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
     ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
-    status: d.status || "Ativa", carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
+    status: d.status || "Ativa", liga: d.liga_id || "", parcial: d.parcial === true, carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
     conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, atu: (d.atualizado_em && d.atualizado_em.toMillis) ? d.atualizado_em.toMillis() : ((d.criado_em && d.criado_em.toMillis) ? d.criado_em.toMillis() : 0), obsx: Array.isArray(d.observacoes) ? d.observacoes : [], arq: (d.arquivos && typeof d.arquivos === "object") ? d.arquivos : {} };
 }
 function paraDoc(n){
@@ -1896,13 +1897,28 @@ function expResumoCliente(k, lista){
 
 const fmtObsData = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 const obsExtra = n => (n.obsx || []).map(o => `<div class="obsx">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i></div>`).join("");
-const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> <button class="btn xs" data-act="ped-nm" data-id="${esc(n.id)}" title="Pedir NF e MTR por WhatsApp (caçamba/granel ou sem contagem de fardos)">Pedir NF/MTR</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
+const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> <button class="btn xs" data-act="ped-nm" data-id="${esc(n.id)}" title="Pedir NF e MTR por WhatsApp (caçamba/granel ou sem contagem de fardos)">Pedir NF/MTR</button> ` : ""}${k === "notas" ? `<button class="btn xs" data-act="viag-lig" data-id="${esc(n.id)}" title="Ligar esta viagem à NF de outra coleta (ou marcar como parcial)">${n.liga ? "NF ligada" : "Ligar à NF"}</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
 const nfLink = nf => !nf ? `<span class="badge b-warn" title="NF ainda não emitida">Sem NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
 const stBadge = n => n.status === "Cancelada" ? ` <span class="badge b-err">Cancelada</span>` : "";
 const hh2 = (a, b) => (a || b) ? `${esc(a) || "—"} → ${esc(b) || "—"}` : "—";
+const filhas = n => expNotas.filter(x => x.liga === n.id && x.status !== "Cancelada");
+const principalDe = n => n.liga ? expNotas.find(x => x.id === n.liga) : null;
+function grupoInfo(n){
+  const f = filhas(n); if (!f.length && !n.parcial) return null;
+  const vs = [n].concat(f).map(x => x.veolia).filter(v => v != null), soma = vs.reduce((a, b) => a + b, 0);
+  return { f, soma, temV: vs.length > 0, falta: n.peso ? n.peso - soma : 0 };
+}
 function pendNota(n){
   const p = [];
   if (n.status === "Cancelada") return p;
+  const pr = principalDe(n), gi = grupoInfo(n);
+  if (gi && gi.temV && n.peso && gi.falta > n.peso * 0.015) p.push(["w", "Parcial · faltam " + fmtNum(Math.round(gi.falta)) + " kg", ""]);
+  if (pr && pr.nf){
+    if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
+    const rec0 = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
+    if (n.veolia == null && rec0) p.push(["w", "Sem ticket", "ticket"]);
+    return p;
+  }
   if (/ajuste|complement|devolu/i.test([n.obs].concat((n.obsx || []).map(o => o.texto)).join(" "))) return p;
   if (!n.nf) p.push(["e", "Sem NF", "nf"]);
   if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
@@ -1913,6 +1929,11 @@ function pendNota(n){
   if (n.hf && !n.emi && !n.nf && (n.data < hj || (n.data === hj && mn(n.hf) != null && minAg - mn(n.hf) > 60))) p.push(["w", "Carga pronta sem NF emitida", ""]);
   if (n.data && n.data < hj && n.data >= addDiasIso(hj, -30) && n.ent && !n.sai) p.push(["w", "Sem saída do pátio", ""]);
   return p;
+}
+function difG(n){
+  if (principalDe(n)) return { d: null, pct: 0 };
+  const gi = grupoInfo(n), v = gi && gi.f.length ? (gi.temV ? gi.soma : null) : n.veolia;
+  const d = (v != null && n.peso) ? v - n.peso : null; return { d, pct: d != null && n.peso ? Math.abs(d) / n.peso * 100 : 0 };
 }
 function expLinhasNotas(l){
   const dias = new Map(); l.forEach(n => { const d = n.data || "0000-00-00"; if (!dias.has(d)) dias.set(d, []); dias.get(d).push(n); });
@@ -1927,8 +1948,8 @@ function expLinhasNotas(l){
       const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="Clique para carregar o documento que falta">${x[1]} ＋</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
-      return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${nfLink(n.nf)}</td>
-        <td class="num"><b>${fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}</td><td class="num" style="${difPct > 1.5 ? "color:var(--err)" : ""}">${dif != null ? (dif > 0 ? "+" : "") + fmtNum(dif) : "—"}</td><td class="num">${brl(n.valor)}</td>
+      return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${(() => { const pr = principalDe(n), gi = grupoInfo(n); return pr ? `<span class="muted" title="Mesma NF de outra viagem">↳</span> ${nfLink(pr.nf)}<div class="muted" style="font-size:11px">viagem da NF</div>` : nfLink(n.nf) + (gi && gi.f.length ? `<div class="muted" style="font-size:11px">${gi.f.length + 1} viagens</div>` : ""); })()}</td>
+        <td class="num"><b>${principalDe(n) ? "—" : fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}${(() => { const gi = grupoInfo(n); return gi && gi.f.length && gi.temV ? `<div class="muted" style="font-size:11px" title="Soma das viagens ligadas">soma ${fmtNum(gi.soma)}</div>` : ""; })()}</td><td class="num" style="${difG(n).pct > 1.5 ? "color:var(--err)" : ""}">${difG(n).d != null ? (difG(n).d > 0 ? "+" : "") + fmtNum(difG(n).d) : "—"}</td><td class="num">${brl(n.valor)}</td>
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
         <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td><td>${arqCell(n)}</td>${exAc("notas", n)}</tr>`;
     }).join("");
@@ -2094,6 +2115,18 @@ function atualizarTempos(){
 }
 $("mCorpo").addEventListener("input", () => atualizarTempos());
 $("mCorpo").addEventListener("change", () => atualizarTempos());
+async function ligarViagem(n){
+  if (!n) return;
+  const cand = expNotas.filter(x => x.id !== n.id && !x.liga && x.nf && x.cliente === n.cliente && x.status !== "Cancelada").sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 25);
+  const ops = cand.map(x => `<option value="${esc(x.id)}" ${n.liga === x.id ? "selected" : ""}>NF ${esc(x.nf)} · ${esc(fmtCurto(x.data))} · ${fmtNum(x.peso)} kg</option>`).join("");
+  const r = await abrirModal({ titulo: "Viagens da mesma NF · " + n.cliente, ok: "Confirmar",
+    html: `<div class="txt">Esta viagem (${esc(fmtCurto(n.data))}) completa a NF de outra coleta. Ticket e fotos continuam nesta linha; o peso da NF fica só na principal.</div>
+    <label>Ligar à NF</label><select class="input" data-mf="liga"><option value="">— nenhuma (desligar) —</option>${ops}</select>
+    <label>Esta NF ainda terá mais viagens?</label><select class="input" data-mf="parcial"><option value="n" ${n.parcial ? "" : "selected"}>Não</option><option value="s" ${n.parcial ? "selected" : ""}>Sim, marcar como parcial</option></select>` });
+  if (!r) return;
+  await updateDoc(doc(db, COL_EXP, n.id), { liga_id: r.liga || "", parcial: r.parcial === "s" });
+  aviso(r.liga ? "Viagem ligada à NF ✔" : "Ligação atualizada ✔");
+}
 async function obsNota(n, idx){
   if (!n) return; const novo = idx == null;
   const r = await abrirModal({ titulo: (novo ? "Nova observação" : "Editar observação") + " · NF " + n.nf, ok: novo ? "Confirmar" : "Confirmar alteração",
