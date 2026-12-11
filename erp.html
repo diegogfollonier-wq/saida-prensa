@@ -63,7 +63,7 @@ input,select{font:inherit;color:var(--txt)}
 @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(79,195,138,0)}100%{box-shadow:0 0 0 0 rgba(79,195,138,0)}}
 .main{padding:26px 30px 40px;min-width:0;max-width:1500px;width:100%}
 .main:has(#v-expNotas.on),.main:has(#v-carregamentos.on){max-width:none}
-.car-topo{display:grid;grid-template-columns:minmax(340px,1.7fr) minmax(250px,1fr) minmax(250px,1fr);gap:14px;align-items:start;margin:0 0 14px}@media(max-width:1000px){.car-topo{grid-template-columns:1fr}}
+.car-topo{display:grid;grid-template-columns:minmax(340px,1.7fr) minmax(250px,1fr) minmax(250px,1fr);gap:14px;align-items:start;margin:0 0 14px}@media(max-width:1000px){.car-topo{grid-template-columns:1fr}.car-col{display:contents}#carAtual{order:1}#carTopoTot{order:2}#carTopoLista{order:3}#carLive{order:4}#carApps{order:5}#carUltimos{order:6}}
 #v-expNotas .acc{max-width:none;width:100%}
 .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:22px}
 .page-head h1{font-size:26px;font-weight:700;letter-spacing:.2px}
@@ -629,7 +629,7 @@ td.err{color:var(--err);font-weight:700}
     <!-- ===== CARREGAMENTOS ===== -->
     <section class="view" id="v-carregamentos">
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
-      <div class="car-topo"><div><div id="carAtual" class="panel" style="margin:0 0 12px"></div><div id="carApps" class="panel" style="margin:0 0 12px"></div><div id="carTopoLista"></div><div id="carUltimos" class="panel" style="margin:12px 0 0"></div></div><div id="carLive" class="bal-live"></div><div id="carTopoTot"></div></div>
+      <div class="car-topo"><div class="car-col"><div id="carAtual" class="panel" style="margin:0 0 12px"></div><div id="carApps" class="panel" style="margin:0 0 12px"></div><div id="carTopoLista"></div><div id="carUltimos" class="panel" style="margin:12px 0 0"></div></div><div id="carLive" class="bal-live"></div><div id="carTopoTot"></div></div>
       <div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
