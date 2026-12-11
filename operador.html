@@ -111,10 +111,13 @@ const MATS = [
   ["PET verde", "PET Verde", "#5EAAEC"], ["PET misto", "PET Misto/Cor", "#5EAAEC"],
   ["PET óleo", "PET Óleo", "#5EAAEC"], ["PP natural", "PP Natural", "#f5b84a"],
   ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
-  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"]
+  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"],
+  ["Flexíveis", "Filme", "#fb7185"], ["Alum. bag", "Bag Alumínio", "#94a3b8"], ["Aero. bag", "Bag Aerossol", "#94a3b8"]
 ];
 const SEM_FARDO_MS = 30000;
 const MIN_KG = 125, VAZIA_KG = 20, TOL = 2, CONF_MS = 3000, DESFAZ_MS = 10000, VIVO_MS = 75000;
+const BAGS = ["Alum. bag", "Aero. bag"], MIN_BAG = 50;
+const minKg = () => (typeof material !== "undefined" && BAGS.indexOf(material) >= 0) ? MIN_BAG : MIN_KG;
 
 const $ = i => document.getElementById(i);
 const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
@@ -194,7 +197,7 @@ function tick(){
       if (tela === "peso"){ if (!vaziaPeso) vaziaPeso = agora; const f = Math.ceil((SEM_FARDO_MS - (agora - vaziaPeso)) / 1000); if (f <= 0){ mostra("mat"); return; } hint += " · volta em " + f + " s"; } }
     else if (trava){ vaziaPeso = 0; vazioDesde = 0; estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
     else if (!bal.est){ estIni = 0; hint = "Aguarde estabilizar…"; }
-    else if (kg < MIN_KG){ estIni = 0; hint = "Peso baixo (mínimo " + MIN_KG + " kg)"; }
+    else if (kg < minKg()){ estIni = 0; hint = "Peso baixo (mínimo " + minKg() + " kg)"; }
     else {
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
       pct = Math.min(1, (agora - estIni) / CONF_MS);

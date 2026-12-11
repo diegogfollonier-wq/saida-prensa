@@ -137,9 +137,12 @@ const MATS = [
   ["PET verde", "PET Verde", "#5EAAEC"], ["PET misto", "PET Misto/Cor", "#5EAAEC"],
   ["PET óleo", "PET Óleo", "#5EAAEC"], ["PP natural", "PP Natural", "#f5b84a"],
   ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
-  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"]
+  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"],
+  ["Flexíveis", "Filme", "#fb7185"], ["Alum. bag", "Bag Alumínio", "#94a3b8"], ["Aero. bag", "Bag Aerossol", "#94a3b8"]
 ];
 const MIN_KG = 100, VAZIA_KG = 20, TOL = 2, CONF_MS = 2500, DESFAZ_MS = 10000, VIVO_MS = 75000;
+const BAGS = ["Alum. bag", "Aero. bag"], MIN_BAG = 50;
+const minKg = () => (typeof material !== "undefined" && BAGS.indexOf(material) >= 0) ? MIN_BAG : MIN_KG;
 
 const $ = i => document.getElementById(i);
 const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
@@ -210,7 +213,7 @@ $("carga").value = carga; $("carga").oninput = e => { carga = e.target.value.tri
 
 /* ---------- material (fica ate o operador trocar) ---------- */
 $("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
-$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("cgMat", material); qtd = 0; vibra(30); mostra("peso"); };
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("cgMat", material); qtd = BAGS.indexOf(material) >= 0 ? 1 : 0; vibra(30); mostra("peso"); };
 $("bVolta").onclick = () => { material = ""; ls.set("cgMat", ""); qtd = 0; mostra("mat"); };
 $("qtd").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; qtd = Number(b.dataset.q); vibra(25); pinta(); };
 
@@ -250,7 +253,7 @@ function tick(){
     }
     else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire os fardos para pesar de novo"; }
     else if (!bal.est){ vazioDesde = 0; estIni = 0; hint = "Aguarde estabilizar…"; }
-    else if (kg < MIN_KG){ vazioDesde = 0; estIni = 0; hint = "Peso baixo (mínimo " + MIN_KG + " kg)"; }
+    else if (kg < minKg()){ vazioDesde = 0; estIni = 0; hint = "Peso baixo (mínimo " + minKg() + " kg)"; }
     else {
       vazioDesde = 0;
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
@@ -398,6 +401,7 @@ $("okQtd").onclick = e => {
 /* ---------- tela ---------- */
 function pinta(){
   $("matNome").textContent = material ? rotulo(material) : "";
+  $("qtd").classList.toggle("hide", BAGS.indexOf(material) >= 0);
   document.querySelectorAll("#qtd [data-q]").forEach(b => b.classList.toggle("on", Number(b.dataset.q) === qtd));
   const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.st !== "elim" && h.ms > encMs && (!carga || h.carga === carga));
   const dest = hj.filter(h => h.material === material), soma = a => a.reduce((t, h) => t + h.kg, 0), fd = a => a.reduce((t, h) => t + (h.fardos || 1), 0);
