@@ -1795,7 +1795,7 @@ function montarViewsExp(){
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
-      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button>${ehAdmin ? '<button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button>' : ""}<button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button><button data-bdres="1" class="bdnf" title="Resumo de um período: faturado, kg, clientes, materiais e NFs">💰 Resumo do período</button></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons" style="display:none">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button>${ehAdmin ? '<button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button>' : ""}<button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button><button data-bdres="1" class="bdnf" title="Resumo de um período: faturado, kg, clientes, materiais e NFs">💰 Resumo do período</button></div>
       <div id="bdSem">
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
@@ -2467,6 +2467,7 @@ function bdAba(t){
   bdTab = t;
   [["sem", "bdSem"], ["pend", "bdPend"], ["cons", "bdCons"], ["tot", "bdTot"], ["fer", "bdFer"]].forEach(([k, id]) => { const el = $(id); if (el) el.classList.toggle("hide", k !== t); });
   document.querySelectorAll("#bdTabs button").forEach(b => b.classList.toggle("on", b.dataset.bdtab === t));
+  try { if (viewAtual === "expNotas") renderAreaBar("expNotas"); } catch (e) {}
 }
 function menuConsultas(){
   return `<div class="qmenu" id="expNotasMenu">${Object.keys(Q_DEF).filter(k => k !== "todas").map(k => `<button class="qbtn ${k === consulta ? "on" : ""}" data-q="${k}">${Q_DEF[k].t}<small>${Q_DEF[k].s}</small></button>`).join("")}</div>`;
@@ -5393,7 +5394,7 @@ function menuAbreGrupo(v){
 }
 const AREAS = [
   { k: "exp", t: "Expedição", e: "🚚", d: "Base Diária · carregamentos", tabs: [
-    { t: "Base Diária", vs: ["expNotas"] }, { t: "Carregamentos", vs: ["carregamentos"] }] },
+    { t: "Base Diária", vs: ["expNotas"], bd: "sem" }, { t: "Carregamentos", vs: ["carregamentos"] }, { t: "Consultas", vs: ["expNotas"], bd: "cons" }] },
   { k: "cert", t: "Certificados", e: "📜", d: "MTR · NF · CDF · baixas", tabs: [{ t: "Certificados", vs: ["certs"] }] },
   { k: "prod", t: "Produção", e: "♻️", d: "Prensa · Veolia · balança", tabs: [
     { t: "Balança", vs: ["balanca", "pesTeste"], sub: { balanca: "Balança da prensa", pesTeste: "Pesagens (teste)" } },
@@ -5420,9 +5421,11 @@ function renderAreaBar(v){
   const r = areaDe(v);
   if (!r){ bar.classList.add("hide"); bar.innerHTML = ""; return; }
   bar.classList.remove("hide");
-  const abas = r.a.tabs.filter(x => x.vs.some(podeVer)), subs = r.t.vs.filter(podeVer);
-  bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(r.t.t)}</div><div class="ab-row"><div class="tabs">${abas.map(x => `<button data-v="${x.vs.find(podeVer)}" class="${x === r.t ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
-    + (subs.length > 1 ? `<div class="tabs sub">${subs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(r.t.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "") + `</div>`;
+  const cons = v === "expNotas" && typeof bdTab !== "undefined" && bdTab === "cons";
+  const atual = r.a.tabs.find(x => x.vs.includes(v) && (x.bd ? (cons ? x.bd === "cons" : x.bd !== "cons") : true)) || r.t;
+  const abas = r.a.tabs.filter(x => x.vs.some(podeVer)), subs = atual.vs.filter(podeVer);
+  bar.innerHTML = `<div class="crumb"><a data-go-home="1">Início</a> › ${r.a.t} › ${esc(atual.t)}</div><div class="ab-row"><div class="tabs">${abas.map(x => `<button data-v="${x.vs.find(podeVer)}"${x.bd ? ` data-bd="${x.bd}"` : ""} class="${x === atual ? "on" : ""}">${esc(x.t)}</button>`).join("")}</div>`
+    + (subs.length > 1 ? `<div class="tabs sub">${subs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(atual.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "") + `</div>`;
   if (v === "balanca" && bh) bar.querySelector(".ab-row").appendChild(bh);
 }
 function renderHoje(){ try { renderHoje2(); } catch (e) { console.warn("renderHoje:", e); } }
