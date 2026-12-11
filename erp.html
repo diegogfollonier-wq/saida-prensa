@@ -63,6 +63,10 @@ input,select{font:inherit;color:var(--txt)}
 @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(79,195,138,0)}100%{box-shadow:0 0 0 0 rgba(79,195,138,0)}}
 .main{padding:26px 30px 40px;min-width:0;max-width:1500px;width:100%}
 .main:has(#v-expNotas.on),.main:has(#v-carregamentos.on){max-width:none}
+#v-carregamentos .car-col{display:flex;flex-direction:column}#v-carregamentos #carAtual{order:0}#v-carregamentos #carApps{order:1}#v-carregamentos #carUltimos{order:2}#v-carregamentos #carTopoLista{order:3}
+#v-carregamentos[data-cv=lista] #carAtual,#v-carregamentos[data-cv=lista] #carApps,#v-carregamentos[data-cv=lista] #carTopoLista,#v-carregamentos[data-cv=lista] #carTopoTot{display:none}
+#v-carregamentos[data-cv=detalhe] #carAtual,#v-carregamentos[data-cv=detalhe] #carApps{display:none}#v-carregamentos[data-cv=detalhe] #carUltimos{order:-1;margin:0 0 12px!important}
+#v-carregamentos[data-cv=ativo] #carUltimos{display:none}#carIniBtn{display:none}#v-carregamentos[data-cv=lista] #carIniBtn{display:block;margin:6px 0 16px}
 .corr-m{display:none}.car-mini{display:none}.car-topo{display:grid;grid-template-columns:minmax(340px,1.7fr) minmax(250px,1fr) minmax(250px,1fr);gap:14px;align-items:start;margin:0 0 14px}@media(max-width:1000px){.car-topo{grid-template-columns:minmax(0,1fr)}.car-topo>*,#carAtual,#carApps,#carTopoLista,#carTopoTot,#carLive,#carUltimos{min-width:0;max-width:100%;box-sizing:border-box}#carTopoLista .car-rol{overflow-x:hidden!important}#carTopoLista table{table-layout:auto;font-size:14px}#carTopoLista th,#carTopoLista td{padding:8px 5px!important}#carTopoLista th:nth-child(5),#carTopoLista td:nth-child(5){display:none}#carTopoLista td.ac{white-space:nowrap}#carTopoLista td.ac .btn{padding:6px 8px}#carTopoLista td.ac [data-pedt],#carTopoLista td.ac [data-pdel]{display:none}#carTopoLista td.ac .corr-m{display:inline-block;padding:8px 14px;font-size:14px}#carTopoTot [style*="font-size:72px"]{font-size:56px!important}#carApps{overflow-x:auto}.car-col{display:contents}#carAtual{order:1;position:relative}.car-mini{display:block;position:absolute;right:16px;bottom:16px;width:36%;text-align:center;background:rgba(94,170,236,.10);border:1px solid #2a5a78;border-radius:14px;padding:8px 6px}.car-mini small{display:block;font-size:11px;color:#9bb4c4}.car-mini b{display:block;font-size:34px;line-height:1.1}.car-mini i{display:block;font-style:normal;font-size:12.5px;font-weight:700}#carTopoTot{order:2}#carTopoLista{order:3}#carLive{order:4}#carApps{order:5}#carUltimos{order:6}}
 #v-expNotas .acc{max-width:none;width:100%}
 .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:22px}
@@ -630,13 +634,13 @@ td.err{color:var(--err);font-weight:700}
     <section class="view" id="v-carregamentos">
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
       <div class="car-topo"><div class="car-col"><div id="carAtual" class="panel" style="margin:0 0 12px"></div><div id="carApps" class="panel" style="margin:0 0 12px"></div><div id="carTopoLista"></div><div id="carUltimos" class="panel" style="margin:12px 0 0"></div></div><div id="carLive" class="bal-live"></div><div id="carTopoTot"></div></div>
-      <div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
+      <div id="carIniBtn"></div><button class="btn sm" data-carmais="1" style="margin:4px 0 10px">Mais opções ▾</button><div id="carMais" class="hide"><div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
       <div id="carRes" style="margin-top:12px"></div>
       <div id="carProg" class="hide" style="margin-top:12px"></div>
       <div id="carBal" class="hide" style="margin-top:12px"></div>
-    </section>
+    </div></section>
 
     <!-- ===== SAÍDA DA PRENSA ===== -->
     <section class="view" id="v-prensa">
@@ -4260,12 +4264,14 @@ function carConferenciaHtml(nome, tf, L){
 }
 function renderCarTopo(){
   const bl = $("carTopoLista"), bt = $("carTopoTot"); if (!bl || !bt) return;
-  const todos = pesDocsT.filter(p => p.leitura === "carregamento").sort((a, b) => b.ms - a.ms);
-  if (!todos.length){ const h = `<div class="panel"><div class="vazio-box">Nenhum fardo pesado no app de carregamento ainda.</div></div>`; if (carTopoSig !== "v"){ carTopoSig = "v"; bl.innerHTML = h; bt.innerHTML = ""; } return; }
-  const nome = todos[0].carga || SEM_CARGA, n = normCarga(nome), dia = diaKey(new Date(todos[0].ms)), seg = carSegApp(n, todos[0].ms), fim = carFims(n)[seg] || null;
+  const atK = carregs.find(k => k.status === "andamento"), sel = atK || carregs.find(k => k.id === carVSel);
+  if (!sel){ if (carTopoSig !== "x"){ carTopoSig = "x"; bl.innerHTML = ""; bt.innerHTML = ""; } return; }
+  const todos = pesDocsT.filter(p => p.leitura === "carregamento" && (p.kid === sel.id || (!p.kid && sel.nome && p.carga === sel.nome))).sort((a, b) => b.ms - a.ms);
+  if (!todos.length){ const h = `<div class="panel"><div class="vazio-box">Carregamento ${esc(sel.placa || sel.nome || "")} · nenhuma pesagem ainda. Cada pesagem do celular aparece aqui.</div></div>`; if (carTopoSig !== "v" + sel.id){ carTopoSig = "v" + sel.id; bl.innerHTML = h; bt.innerHTML = ""; } return; }
+  const nome = todos[0].carga || sel.nome || SEM_CARGA, n = normCarga(nome), dia = diaKey(new Date(todos[0].ms)), seg = carSegApp(n, todos[0].ms), fim = carFims(n)[seg] || null;
   carTopoSel = { nome, seg };
   const L = carRecsApp(n, seg, dia);
-  const sig = L.map(p => p.id).join(",") + "|" + nome + "|" + (fim ? fim.fechada_ms : "") + "|" + ehAdmin; if (sig === carTopoSig) return; carTopoSig = sig;
+  const sig = L.map(p => p.id + ":" + p.peso + ":" + (p.fardos || 1) + ":" + (p.material || "")).join(",") + "|" + sel.id + "|" + nome + "|" + (fim ? fim.fechada_ms : "") + "|" + ehAdmin; if (sig === carTopoSig) return; carTopoSig = sig;
   const tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0), hh = m => new Date(m).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   const gm = {}; L.forEach(p => { const m = p.rot || p.material || "—"; (gm[m] ||= { f: 0, kg: 0 }); gm[m].f += p.fardos || 1; gm[m].kg += p.peso; });
   const st = bl.firstElementChild ? bl.firstElementChild.querySelector(".car-rol") : null, y = st ? st.scrollTop : 0;
@@ -4485,7 +4491,7 @@ async function carEncerrar(nome){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const n = normCarga(nome), L = carRecsApp(n); if (!L.length){ aviso("Nenhum fardo para encerrar.", true); return; }
   const seg = carSegApp(n, L[0].ms); if (carFims(n)[seg]){ aviso("Este carregamento já está encerrado.", true); return; }
-  const ant = carDadosCaminhao(nome), cl = listaClientesNC(), tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0);
+  const ant0 = carDadosCaminhao(nome), kc = carregs.find(x => x.nome === nome || normCarga(x.nome || "") === n) || {}, ant = { cliente: ant0.cliente || kc.cliente || "", placa: ant0.placa || kc.placa || "" }, cl = listaClientesNC(), tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0);
   const r = await abrirModal({ titulo: "Encerrar carregamento", ok: "Encerrar", perigo: true,
     html: `<div class="txt"><b>${esc(nome)}</b> · ${fmtNum(tf)} fardo(s) · <b>${fmtNum(Math.round(tk))} kg</b> em ${fmtNum(L.length)} pesada(s).<br>Informe o cliente e a placa e confirme com a senha. Depois você envia os pedidos de NF e MTR.</div>
       <label>Cliente</label><select class="input" data-mf="cliente"><option value="">Selecione o cliente…</option>${cl.map(c => `<option value="${esc(c)}"${ant.cliente === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
@@ -4530,7 +4536,7 @@ async function carAppFinalizar(acao, nome, seg){
   if (acao === "reabrir"){ const h = carFims(normCarga(nome))[seg]; if (!h) return; await deleteDoc(doc(db, COL_BCG, h.fid || carFimId(h.nome, h.dia))); aviso("Carregamento reaberto"); return; }
   await carEncerrar(nome);
 }
-let carTopoSel = { nome: "", seg: 0 };
+let carTopoSel = { nome: "", seg: 0 }; let carVSel = "";
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-encerrar],[data-penv],[data-topfim]"); if (!a) return;
   if (a.dataset.encerrar) run(() => carEncerrar(carTopoSel.nome));
@@ -5361,8 +5367,9 @@ function menuAbreGrupo(v){
   const sep = document.querySelector('#nav .nav-sep[data-grp="' + b.dataset.grp + '"]'); if (sep) sep.click();
 }
 const AREAS = [
-  { k: "exp", t: "Expedição", e: "🚚", d: "Base Diária · carregamentos · certificados", tabs: [
-    { t: "Base Diária", vs: ["expNotas"] }, { t: "Carregamentos", vs: ["carregamentos"] }, { t: "Certificados", vs: ["certs"] }] },
+  { k: "exp", t: "Expedição", e: "🚚", d: "Base Diária · carregamentos", tabs: [
+    { t: "Base Diária", vs: ["expNotas"] }, { t: "Carregamentos", vs: ["carregamentos"] }] },
+  { k: "cert", t: "Certificados", e: "📜", d: "MTR · NF · CDF · baixas", tabs: [{ t: "Certificados", vs: ["certs"] }] },
   { k: "prod", t: "Produção", e: "♻️", d: "Prensa · Veolia · balança", tabs: [
     { t: "Balança", vs: ["balanca", "pesTeste"], sub: { balanca: "Balança da prensa", pesTeste: "Pesagens (teste)" } },
     { t: "Prensa", vs: ["prensa", "prensaV"], sub: { prensa: "RFID", prensaV: "Veolia" } }] },
@@ -5728,13 +5735,20 @@ function renderCarAtual(){
   else h += `<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Nenhum carregamento em andamento. As pesagens continuam sendo gravadas e você dá o destino depois.</span>${ehAdmin ? `<button class="btn pri" data-kini="1">▶ Iniciar carregamento</button>` : ""}</div>`;
   const fin = carregs.filter(k => k.status === "finalizado").slice(0, 5);
   let u = "";
-  if (fin.length) u += `<b>Últimos carregamentos</b>` + fin.map(k => { const d = dados(k); return `<div style="border-top:1px solid var(--line);margin-top:6px"><div style="display:flex;gap:10px;align-items:center;padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs" data-klanc="${esc(k.id)}" title="Preenche a linha da Base Diária (mesmo cliente, placa e dia) com os dados deste carregamento">Lançar na Base Diária</button>` : ""}</div>${semAviso(k)}</div>`; }).join("");
+  if (fin.length) u += `<b>Últimos carregamentos</b>${carVSel ? ` <button class="btn xs" data-ksel="">← Voltar</button>` : ""}` + fin.map(k => { const d = dados(k); return `<div style="border-top:1px solid var(--line);margin-top:6px"><div style="display:flex;gap:10px;align-items:center;padding:6px 0">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1;cursor:pointer" data-ksel="${esc(k.id)}" title="Abrir este carregamento">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs" data-klanc="${esc(k.id)}" title="Preenche a linha da Base Diária (mesmo cliente, placa e dia) com os dados deste carregamento">Lançar na Base Diária</button>` : ""}</div>${semAviso(k)}</div>`; }).join("");
   if (ehAdmin && carregs.length > 1) u += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
+  if (carVSel && !carregs.some(k => k.id === carVSel)) carVSel = "";
+  const sec = $("v-carregamentos"); if (sec){ const v = at ? "ativo" : (carVSel ? "detalhe" : "lista"); if (sec.dataset.cv !== v){ sec.dataset.cv = v; carTopoSig = ""; } }
+  const bi = $("carIniBtn"); if (bi) bi.innerHTML = (ehAdmin && !at) ? `<button class="btn pri" data-kini="1" style="width:100%;font-size:24px;padding:34px 10px;border-radius:14px">▶ Iniciar carregamento novo</button>` : "";
   const eu = $("carUltimos"); if (eu){ eu.innerHTML = u; eu.style.display = u ? "" : "none"; }
   el.innerHTML = h; try { renderLiveBal(); } catch (e) {}
   if (at && at.foto && !at.placa && !ocrPlaca[at.id]) ocrDaFoto(at.id, at.foto);
 }
 document.addEventListener("change", async e => { const inp = e.target.closest("[data-kfotoin]"); if (!inp || !inp.files || !inp.files[0] || !ehAdmin) return; try { const dt = await reduzirFoto(inp.files[0]); await setDoc(doc(db, COL_K, inp.dataset.kfotoin), { foto: dt }, { merge: true }); ocrTent.clear(); delete ocrPlaca[inp.dataset.kfotoin]; aviso("Foto salva. Lendo a placa…"); } catch (x) { aviso("Não consegui salvar a foto: " + (x.code || x.message), true); } });
+document.addEventListener("click", e => {
+  const m = e.target.closest("[data-carmais]"); if (m){ const x = $("carMais"); if (x){ x.classList.toggle("hide"); m.textContent = x.classList.contains("hide") ? "Mais opções ▾" : "Mais opções ▴"; } return; }
+  const k = e.target.closest("[data-ksel]"); if (k){ carVSel = k.dataset.ksel || ""; carTopoSig = ""; renderCarAtual(); renderCarTopo(); }
+});
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel],[data-pedt],[data-klanc],[data-kadd],[data-kpuxar]"); if (!b) return;
   try {
