@@ -1774,7 +1774,7 @@ function montarViewsExp(){
       sec.innerHTML = `
       <div class="page-head"><div><h1>Base Diária</h1><p>Cada coleta por semana e por dia: o que aconteceu, o que falta e o que precisa de atenção.</p></div></div>
       <div id="expNotasErro"></div>
-      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button>${ehAdmin ? '<button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button>' : ""}<button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button></div>
+      <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button>${ehAdmin ? '<button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button>' : ""}<button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button><button data-bdres="1" class="bdnf" title="Resumo de um período: faturado, kg, clientes, materiais e NFs">💰 Resumo do período</button></div>
       <div id="bdSem">
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
@@ -1797,6 +1797,7 @@ function montarViewsExp(){
       if (e.target.closest("[data-bdnf]")){ run(buscarNFsNovas); return; }
       if (e.target.closest("[data-bdexp]")){ exportarBaseAgente(true); return; }
       if (e.target.closest("[data-bdmat]")){ histPorMaterial(); return; }
+      if (e.target.closest("[data-bdres]")){ resumoPeriodo(); return; }
       const hc = e.target.closest("[data-hcli]"); if (hc){ histPorCliente(hc.dataset.hcli); return; }
       const bt = e.target.closest("button[data-bdtab]"); if (bt){ bdAba(bt.dataset.bdtab); return; }
       const pb = e.target.closest("button[data-per]");
@@ -5578,6 +5579,81 @@ async function histModal(titulo, gera, dias0){
     primeira = false;
     const n = expNotas.find(x => x.id === acao); if (n) await abrirArquivos(n);
   }
+}
+
+function rpDados(de, ate){
+  const L = expNotas.filter(n => n.data && n.data >= de && n.data <= ate && n.status !== "Cancelada" && !/sutco|engepe/i.test(n.cliente || ""));
+  const T = { valor: 0, kg: 0, cam: L.length, nfs: 0, semValor: [], cli: {}, mat: {}, per: {}, lista: L };
+  const dias = Math.round((new Date(ate + "T12:00:00Z") - new Date(de + "T12:00:00Z")) / 864e5) + 1, mensal = dias > 62;
+  L.forEach(n => {
+    const v = Number(n.valor) || 0, kg = Number(n.peso) || 0;
+    T.valor += v; T.kg += kg;
+    if (!n.liga && n.nf) T.nfs += 1 + (n.compl || []).length;
+    if (!n.liga && kg > 0 && n.valor == null) T.semValor.push(n);
+    const c = (T.cli[n.cliente || "(sem cliente)"] ||= { valor: 0, kg: 0, nfs: 0, cam: 0 }); c.valor += v; c.kg += kg; c.cam++; if (!n.liga && n.nf) c.nfs += 1 + (n.compl || []).length;
+    const ms = (n.mats || []).filter(x => x && x.m && x.u === "kg" && Number(x.q) > 0), tk = ms.reduce((a, x) => a + Number(x.q), 0);
+    if (!ms.length){ const m = (T.mat["(material não informado)"] ||= { valor: 0, kg: 0 }); m.valor += v; m.kg += kg; }
+    else ms.forEach(x => { const m = (T.mat[x.m] ||= { valor: 0, kg: 0 }); m.kg += Number(x.q); m.valor += v * Number(x.q) / tk; });
+    const chave = mensal ? n.data.slice(0, 7) : semanaSeg(n.data); const q = (T.per[chave] ||= { valor: 0, kg: 0 }); q.valor += v; q.kg += kg;
+  });
+  T.mensal = mensal; return T;
+}
+async function resumoPeriodo(){
+  const hj = diaKey(new Date()); let de = hj.slice(0, 8) + "01", ate = hj, aba = "cli", ord = "data", asc = false;
+  const MN = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  const atalho = k => { const d = new Date(hj + "T12:00:00Z"), y = d.getUTCFullYear(), m = d.getUTCMonth(); const iso = (a, b, c) => new Date(Date.UTC(a, b, c, 12)).toISOString().slice(0, 10);
+    if (k === "mes"){ de = iso(y, m, 1); ate = hj; } else if (k === "ant"){ de = iso(y, m - 1, 1); ate = iso(y, m, 0); } else if (k === "30"){ de = addDiasIso(hj, -29); ate = hj; } else if (k === "ano"){ de = iso(y, 0, 1); ate = hj; } };
+  const delta = (a, b) => b ? ((a - b) / b * 100) : null;
+  const dl = (a, b) => { const x = delta(a, b); return x == null ? "" : `<span style="color:${x >= 0 ? "var(--ok)" : "var(--err)"};font-size:12px">${x >= 0 ? "▲ +" : "▼ "}${nf2.format(x)}% vs período anterior</span>`; };
+  const corpo = () => {
+    const T = rpDados(de, ate), len = Math.round((new Date(ate + "T12:00:00Z") - new Date(de + "T12:00:00Z")) / 864e5) + 1, A = rpDados(addDiasIso(de, -len), addDiasIso(de, -1));
+    window.__rp = { T, de, ate };
+    const card = (t, v, sub) => `<div style="flex:1;min-width:170px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px"><div class="muted" style="font-size:12px">${t}</div><div style="font-size:24px;font-weight:700;color:var(--blue)">${v}</div><div>${sub || ""}</div></div>`;
+    const cards = `<div class="row" style="gap:10px;flex-wrap:wrap;margin:10px 0">${card("Faturado total", brl(T.valor), dl(T.valor, A.valor))}${card("Peso total", fmtNum(Math.round(T.kg)) + " kg", dl(T.kg, A.kg))}${card("NFs / caminhões", fmtNum(T.nfs) + " / " + fmtNum(T.cam), "")}${card("Preço médio", T.kg ? "R$ " + nf2.format(T.valor / T.kg) + "/kg" : "—", "")}</div>`;
+    const av = T.semValor.length ? `<div class="panel" style="border-color:var(--warn);padding:8px 12px;margin-bottom:8px"><b style="color:var(--warn)">⚠ ${T.semValor.length} nota(s) sem valor lançado</b> <span class="muted">— o total pode estar menor que o real: ${T.semValor.slice(0, 6).map(n => esc(n.cliente) + " " + fmtCurto(n.data)).join(", ")}${T.semValor.length > 6 ? "…" : ""}</span></div>` : "";
+    const abas = [["cli", "Por cliente"], ["mat", "Por material"], ["nfs", "Lista de NFs"], ["per", T.mensal ? "Por mês" : "Por semana"]].map(([k, t]) => `<button class="btn sm ${aba === k ? "pri" : ""}" data-rpaba="${k}">${t}</button>`).join(" ");
+    const tr = (cols, b) => `<tr>${cols.map((c, i) => `<td ${i ? 'style="text-align:right"' : ""}>${b && i === 0 ? "<b>" + c + "</b>" : c}</td>`).join("")}</tr>`;
+    const th = h => `<thead><tr>${h.map((x, i) => `<th ${i ? 'style="text-align:right"' : ""}>${x}</th>`).join("")}</tr></thead>`;
+    let tab = "";
+    if (aba === "cli" || aba === "mat"){
+      const o = aba === "cli" ? T.cli : T.mat, ks = Object.keys(o).sort((a, b) => o[b].valor - o[a].valor);
+      tab = `<table class="tb" style="font-size:13px;width:100%">${th([aba === "cli" ? "Cliente" : "Material", ...(aba === "cli" ? ["NFs"] : []), "kg", "Faturado", "% do total"])}<tbody>${ks.map(k => tr([esc(k), ...(aba === "cli" ? [fmtNum(o[k].nfs)] : []), fmtNum(Math.round(o[k].kg)), brl(o[k].valor), (T.valor ? nf2.format(o[k].valor / T.valor * 100) : "0,00") + "%"], true)).join("")}</tbody></table>${aba === "mat" ? '<div class="muted" style="font-size:12px;margin-top:6px">Valor por material é rateado pelo peso de cada material dentro da NF.</div>' : ""}`;
+    } else if (aba === "nfs"){
+      const l = T.lista.filter(n => !n.liga).slice(); const cmp = { data: (a, b) => String(a.data).localeCompare(b.data), cli: (a, b) => String(a.cliente).localeCompare(b.cliente), kg: (a, b) => (a.peso || 0) - (b.peso || 0), valor: (a, b) => (a.valor || 0) - (b.valor || 0) }[ord];
+      l.sort((a, b) => (asc ? 1 : -1) * cmp(a, b));
+      const sh = (k, t) => `<a href="#" data-rpord="${k}" style="color:inherit">${t}${ord === k ? (asc ? " ▲" : " ▼") : ""}</a>`;
+      tab = `<table class="tb" style="font-size:13px;width:100%"><thead><tr><th>${sh("data", "Data")}</th><th>${sh("cli", "Cliente")}</th><th>NF</th><th style="text-align:right">${sh("kg", "kg")}</th><th style="text-align:right">${sh("valor", "Faturado")}</th></tr></thead><tbody>${l.map(n => `<tr><td>${fmtIso(n.data)}</td><td>${esc(n.cliente)}</td><td>${histDoc(n, "nf")}${(n.compl || []).map(c => " + " + esc(c.nf)).join("")}</td><td style="text-align:right">${fmtNum(Math.round(n.peso || 0))}</td><td style="text-align:right">${n.valor == null ? '<span class="muted">—</span>' : brl(n.valor)}</td></tr>`).join("")}</tbody></table>`;
+    } else {
+      const ks = Object.keys(T.per).sort(), mx = Math.max(1, ...ks.map(k => T.per[k].valor)), nome = k => T.mensal ? MN[Number(k.slice(5)) - 1] + "/" + k.slice(2, 4) : fmtCurto(k);
+      tab = `<div style="display:flex;align-items:flex-end;gap:10px;height:230px;padding:24px 8px 0;overflow-x:auto">${ks.map(k => `<div style="flex:1;min-width:54px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:11px;margin-bottom:4px;white-space:nowrap">${brl(Math.round(T.per[k].valor))}</div><div style="width:70%;background:#5EAAEC;border-radius:4px 4px 0 0;height:${Math.max(2, T.per[k].valor / mx * 75)}%"></div><div class="muted" style="font-size:11px;margin-top:4px">${nome(k)}</div></div>`).join("") || '<div class="muted">Nada no período.</div>'}</div>`;
+    }
+    return cards + av + `<div class="row" style="gap:6px;margin-bottom:8px">${abas}</div><div style="max-height:52vh;overflow:auto">${tab}</div>`;
+  };
+  const topo = () => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="muted">De</span><input type="date" class="input" id="rpDe" value="${de}" style="max-width:160px"><span class="muted">até</span><input type="date" class="input" id="rpAte" value="${ate}" style="max-width:160px">
+    ${[["mes", "Este mês"], ["ant", "Mês anterior"], ["30", "Últimos 30 dias"], ["ano", "Este ano"]].map(([k, t]) => `<button class="btn xs" data-rpat="${k}">${t}</button>`).join("")}<span style="flex:1"></span><button class="btn sm" data-rpx="xlsx">⬇ Excel</button><button class="btn sm" data-rpx="print">🖨 Imprimir</button></div><div id="rpCorpo">${corpo()}</div>`;
+  const p = abrirModal({ titulo: "Resumo do período", ok: "Fechar", livre: true, grande: true, html: topo() });
+  const redo = () => { $("mCorpo").innerHTML = topo(); };
+  const h = e => {
+    const t = e.target, at = t.closest("[data-rpat]"), ab = t.closest("[data-rpaba]"), od = t.closest("[data-rpord]"), x = t.closest("[data-rpx]");
+    if (at){ atalho(at.dataset.rpat); redo(); }
+    else if (ab){ aba = ab.dataset.rpaba; $("rpCorpo").innerHTML = corpo(); }
+    else if (od){ e.preventDefault(); const k = od.dataset.rpord; if (ord === k) asc = !asc; else { ord = k; asc = k === "cli"; } $("rpCorpo").innerHTML = corpo(); }
+    else if (x && x.dataset.rpx === "xlsx"){
+      const { T } = window.__rp, wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Período", fmtIso(de) + " a " + fmtIso(ate)], ["Faturado (R$)", Math.round(T.valor * 100) / 100], ["Peso (kg)", Math.round(T.kg)], ["NFs", T.nfs], ["Caminhões", T.cam], ["Notas sem valor", T.semValor.length]]), "Resumo");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Cliente", "NFs", "kg", "Faturado (R$)"], ...Object.keys(T.cli).map(k => [k, T.cli[k].nfs, Math.round(T.cli[k].kg), Math.round(T.cli[k].valor * 100) / 100])]), "Por cliente");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Material", "kg", "Faturado rateado (R$)"], ...Object.keys(T.mat).map(k => [k, Math.round(T.mat[k].kg), Math.round(T.mat[k].valor * 100) / 100])]), "Por material");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Data", "Cliente", "NF", "NF complementar", "Placa", "kg", "Faturado (R$)"], ...T.lista.filter(n => !n.liga).sort((a, b) => a.data.localeCompare(b.data)).map(n => [fmtIso(n.data), n.cliente, n.nf, (n.compl || []).map(c => c.nf).join(", "), fmtPlaca(n.placa), Math.round(n.peso || 0), n.valor == null ? "" : n.valor])]), "NFs");
+      XLSX.writeFile(wb, "resumo_" + de + "_a_" + ate + ".xlsx");
+    } else if (x && x.dataset.rpx === "print"){
+      const w = window.open("", "_blank"); if (!w){ aviso("O navegador bloqueou a janela de impressão.", true); return; }
+      const old = aba; aba = "cli"; const a1 = corpo(); aba = "nfs"; const a2 = corpo(); aba = old;
+      w.document.write(`<html><head><title>Resumo ${fmtIso(de)} a ${fmtIso(ate)}</title><style>body{font-family:Arial;color:#222;padding:20px}table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}th,td{border-bottom:1px solid #ccc;padding:4px 6px}.btn,.row{display:none}:root{--card:#f4f0e6;--line:#ccc;--blue:#0F4C6A}</style></head><body><h2 style="color:#0F4C6A">Resumo do período · ${fmtIso(de)} a ${fmtIso(ate)}</h2>${a1}<h3>NFs</h3>${a2}</body></html>`); w.document.close(); setTimeout(() => w.print(), 400);
+    }
+  };
+  const ch = e => { if (e.target.id === "rpDe" || e.target.id === "rpAte"){ const a = $("rpDe").value, b = $("rpAte").value; if (a && b && a <= b){ de = a; ate = b; $("rpCorpo").innerHTML = corpo(); } } };
+  $("mCorpo").addEventListener("click", h); $("mCorpo").addEventListener("change", ch);
+  await p; $("mCorpo").removeEventListener("click", h); $("mCorpo").removeEventListener("change", ch);
 }
 const histDoc = (n, t) => { const k = (n.arq || {})[t] || 0, num = t === "nf" ? n.nf : n.mtr; if (!num && !k) return `<span class="muted">—</span>`; return `<a href="#" data-hn="${esc(n.id)}" style="color:var(--blue);text-decoration:underline">${esc(String(num || t.toUpperCase()).split(/[\s,;]+/)[0])}</a>${k ? " 📎" : ""}`; };
 function histPorMaterial(){
