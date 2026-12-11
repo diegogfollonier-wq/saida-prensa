@@ -2721,8 +2721,8 @@ function cdfLinhas(){
     if (n.status === "Cancelada") return;
     const c = pvNorm(n.cliente); if (CDF_EXCL.some(x => c.includes(x))) return;
     const ids = Array.from(new Set(String(n.mtr || "").match(/\d{8,}/g) || []));
-    if (!ids.length) out.push({ mtr: "", nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: null, st: "sem" });
-    else ids.forEach(m => { const d = cdfDocs[m] || null; out.push({ mtr: m, nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: d, st: d ? "ok" : "falta", pdf: mtrDocs[m] || null }); });
+    if (!ids.length) out.push({ nid: n.id, mtr: "", nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: null, st: "sem" });
+    else ids.forEach(m => { const d = cdfDocs[m] || null; out.push({ nid: n.id, mtr: m, nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: d, st: d ? "ok" : "falta", pdf: mtrDocs[m] || ((n.arq && n.arq.mtr > 0) ? { qtd_kg: 0, base: true } : null) }); });
   });
   return out.sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : (a.nf < b.nf ? 1 : -1));
 }
@@ -2732,11 +2732,11 @@ function cdfTextoPedido(cli, ls){
 }
 function montarViewCerts(){
   const sec = $("v-certs");
-  sec.innerHTML = `<div class="page-head"><div><h1>Certificados · MTR + NF + CDF</h1><p>Cada MTR já vem da nota fiscal correspondente. O que falta é o CDF emitido no sistema MTR do IMA-SC. Suba o PDF do CDF e o sistema lê a quais MTRs ele corresponde para dar a baixa.</p></div></div>
+  sec.innerHTML = `<div class="page-head"><div><h1>Certificados · MTR + NF + CDF</h1><p>Os MTRs entram sozinhos a partir da Base Diária (número e PDF anexado na nota). O que falta é o CDF emitido no sistema MTR do IMA-SC: suba o PDF do CDF e o sistema lê a quais MTRs ele corresponde para dar a baixa.</p></div></div>
     <div id="cdErro"></div>
     <div class="toolbar"><select class="input" id="cdCliSel" style="max-width:220px"></select><select class="input" id="cdStSel" style="max-width:190px"><option value="">Todos os status</option><option value="falta">Falta CDF</option><option value="ok">Completo</option><option value="sem">Sem MTR</option></select>
       <input class="input" id="cdQ" placeholder="Buscar MTR, NF ou CDF" style="max-width:220px">
-      <button class="btn sm pri" data-cbtn="mtr" data-cadm="1">Subir PDFs dos MTRs</button><input type="file" id="mtFile" accept=".pdf,application/pdf" multiple class="hide"><button class="btn sm pri" data-cbtn="pdf" data-cadm="1">Subir PDF do CDF</button><input type="file" id="cdFile" accept=".pdf,application/pdf" class="hide">
+      <button class="btn sm pri" data-cbtn="pdf" data-cadm="1">Subir PDF do CDF</button><input type="file" id="cdFile" accept=".pdf,application/pdf" class="hide">
       <button class="btn sm" data-cbtn="exportar">Exportar pendências (.xlsx)</button><span class="muted" id="cdInfo"></span></div>
     <h3 style="margin:14px 0 6px">Falta CDF · por cliente</h3><div id="cdPend"></div>
     <h3 style="margin:22px 0 6px">Todos os MTRs</h3>
@@ -2748,8 +2748,8 @@ function montarViewCerts(){
     else if (op === "exportar") run(exportarPendCDF);
     else if (op === "copiar"){ const cli = b.dataset.cli, ls = cdfLinhas().filter(l => l.st === "falta" && l.cliente === cli); copiarTexto(cdfTextoPedido(cli, ls)).then(() => aviso("Texto copiado ✔ — cole no e-mail ou WhatsApp")); }
     else if (op === "baixa") run(() => baixaCDF(b.dataset.mtr));
+    else if (op === "vermtr"){ const n = expNotas.find(x => x.id === b.dataset.nid); if (n) run(() => abrirArquivos(n, "mtr")); }
   });
-  $("mtFile").addEventListener("change", e => { const f = Array.from(e.target.files); e.target.value = ""; if (f.length) run(() => subirMTRs(f)); });
   $("cdFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => lerCDFpdf(f)); });
   $("cdCliSel").addEventListener("change", e => { cdCli = e.target.value; renderCerts(); });
   $("cdStSel").addEventListener("change", e => { cdSt = e.target.value; renderCerts(); });
@@ -2775,11 +2775,11 @@ function renderCerts(){
   falta.forEach(l => { (grupos[l.cliente] ||= []).push(l); });
   const nomes = Object.keys(grupos).sort((a, b) => grupos[b].length - grupos[a].length);
   $("cdPend").innerHTML = nomes.length ? nomes.map(c => `<div class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${esc(c)}</b><span><span class="muted">${fmtNum(grupos[c].length)} MTR(s) sem CDF</span> <button class="btn xs" data-cbtn="copiar" data-cli="${esc(c)}">Copiar lista para pedir o CDF</button></span></div>
-      <div class="table-wrap"><table><thead><tr><th>Data</th><th>NF</th><th>MTR</th><th></th></tr></thead><tbody>${grupos[c].map(l => `<tr><td>${fmtIso(l.data)}</td><td class="mono">${l.nf ? esc(l.nf) : "pend. NF"}</td><td class="mono">${esc(l.mtr)}${l.pdf ? "" : ` <span class="warn">· digitado</span>`}</td><td class="ac"><button class="btn xs" data-cbtn="baixa" data-cadm="1" data-mtr="${esc(l.mtr)}">Dar baixa</button></td></tr>`).join("")}</tbody></table></div></div>`).join("")
+      <div class="table-wrap"><table><thead><tr><th>Data</th><th>NF</th><th>MTR</th><th></th></tr></thead><tbody>${grupos[c].map(l => `<tr><td>${fmtIso(l.data)}</td><td class="mono">${l.nf ? esc(l.nf) : "pend. NF"}</td><td class="mono">${esc(l.mtr)}${l.pdf ? "" : ` <span class="warn">· digitado</span>`}</td><td class="ac" style="white-space:nowrap"><button class="btn xs" data-cbtn="vermtr" data-nid="${esc(l.nid)}" title="Abrir o MTR carregado nesta nota">Ver MTR</button> <button class="btn xs" data-cbtn="baixa" data-cadm="1" data-mtr="${esc(l.mtr)}">Dar baixa</button></td></tr>`).join("")}</tbody></table></div></div>`).join("")
     : `<div class="muted">Nenhum MTR pendente${cdCli || cdQ ? " neste filtro" : ""}.</div>`;
   const lista = todas.filter(l => passa(l) && (!cdSt || l.st === cdSt));
   const rot = { ok: "Completo", falta: "Falta CDF", sem: "Sem MTR" }, cor = { ok: "var(--ok)", falta: "var(--warn)", sem: "var(--bad)" };
-  $("cdTodos").innerHTML = lista.length ? lista.map(l => `<tr><td>${fmtIso(l.data)}</td><td>${esc(l.cliente)}</td><td class="mono">${l.nf ? esc(l.nf) : "pend. NF"}</td><td class="mono">${esc(l.mtr || "—")}${l.mtr ? (l.pdf ? ` <span class="muted" title="Confirmado pelo PDF do MTR">· PDF</span>` : ` <span class="warn" title="Número digitado na nota; ainda sem PDF">· digitado</span>`) : ""}</td><td class="num">${l.pdf && l.pdf.qtd_kg ? fmtNum(l.pdf.qtd_kg) : "—"}</td><td class="mono">${l.cdf ? esc(l.cdf.cdf) : "—"}</td><td>${l.cdf && l.cdf.data ? fmtIso(l.cdf.data) : "—"}</td><td style="color:${cor[l.st]}">${rot[l.st]}</td><td class="ac">${l.mtr ? `<button class="btn xs" data-cbtn="baixa" data-cadm="1" data-mtr="${esc(l.mtr)}">${l.cdf ? "Editar" : "Dar baixa"}</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">Nada para mostrar.</td></tr>`;
+  $("cdTodos").innerHTML = lista.length ? lista.map(l => `<tr><td>${fmtIso(l.data)}</td><td>${esc(l.cliente)}</td><td class="mono">${l.nf ? esc(l.nf) : "pend. NF"}</td><td class="mono">${esc(l.mtr || "—")}${l.mtr ? (l.pdf ? ` <span class="muted" title="Confirmado pelo PDF do MTR">· PDF</span>` : ` <span class="warn" title="Número digitado na nota; ainda sem PDF">· digitado</span>`) : ""}</td><td class="num">${l.pdf && l.pdf.qtd_kg ? fmtNum(l.pdf.qtd_kg) : "—"}</td><td class="mono">${l.cdf ? esc(l.cdf.cdf) : "—"}</td><td>${l.cdf && l.cdf.data ? fmtIso(l.cdf.data) : "—"}</td><td style="color:${cor[l.st]}">${rot[l.st]}</td><td class="ac" style="white-space:nowrap">${l.mtr ? `<button class="btn xs" data-cbtn="vermtr" data-nid="${esc(l.nid)}" title="Abrir o MTR carregado nesta nota">Ver MTR</button> <button class="btn xs" data-cbtn="baixa" data-cadm="1" data-mtr="${esc(l.mtr)}">${l.cdf ? "Editar" : "Dar baixa"}</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">Nada para mostrar.</td></tr>`;
 }
 async function baixaCDF(mtr){
   const at = cdfDocs[mtr] || null;
