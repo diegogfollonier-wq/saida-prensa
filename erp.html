@@ -63,7 +63,7 @@ input,select{font:inherit;color:var(--txt)}
 @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(79,195,138,0)}100%{box-shadow:0 0 0 0 rgba(79,195,138,0)}}
 .main{padding:26px 30px 40px;min-width:0;max-width:1500px;width:100%}
 .main:has(#v-expNotas.on),.main:has(#v-carregamentos.on){max-width:none}
-.car-topo{display:grid;grid-template-columns:minmax(340px,1.7fr) minmax(250px,1fr) minmax(250px,1fr);gap:14px;align-items:start;margin:0 0 14px}@media(max-width:1000px){.car-topo{grid-template-columns:minmax(0,1fr)}.car-topo>*,#carAtual,#carApps,#carTopoLista,#carTopoTot,#carLive,#carUltimos{min-width:0;max-width:100%;box-sizing:border-box}#carTopoLista .car-rol{overflow-x:hidden!important}#carTopoLista table{table-layout:auto;font-size:14px}#carTopoLista th,#carTopoLista td{padding:8px 5px!important}#carTopoLista th:nth-child(5),#carTopoLista td:nth-child(5){display:none}#carTopoLista td.ac{white-space:nowrap}#carTopoLista td.ac .btn{padding:6px 8px}#carTopoTot [style*="font-size:72px"]{font-size:56px!important}#carApps{overflow-x:auto}.car-col{display:contents}#carAtual{order:1}#carTopoTot{order:2}#carTopoLista{order:3}#carLive{order:4}#carApps{order:5}#carUltimos{order:6}}
+.corr-m{display:none}.car-mini{display:none}.car-topo{display:grid;grid-template-columns:minmax(340px,1.7fr) minmax(250px,1fr) minmax(250px,1fr);gap:14px;align-items:start;margin:0 0 14px}@media(max-width:1000px){.car-topo{grid-template-columns:minmax(0,1fr)}.car-topo>*,#carAtual,#carApps,#carTopoLista,#carTopoTot,#carLive,#carUltimos{min-width:0;max-width:100%;box-sizing:border-box}#carTopoLista .car-rol{overflow-x:hidden!important}#carTopoLista table{table-layout:auto;font-size:14px}#carTopoLista th,#carTopoLista td{padding:8px 5px!important}#carTopoLista th:nth-child(5),#carTopoLista td:nth-child(5){display:none}#carTopoLista td.ac{white-space:nowrap}#carTopoLista td.ac .btn{padding:6px 8px}#carTopoLista td.ac [data-pedt],#carTopoLista td.ac [data-pdel]{display:none}#carTopoLista td.ac .corr-m{display:inline-block;padding:8px 14px;font-size:14px}#carTopoTot [style*="font-size:72px"]{font-size:56px!important}#carApps{overflow-x:auto}.car-col{display:contents}#carAtual{order:1;position:relative}.car-mini{display:block;position:absolute;right:16px;bottom:16px;width:36%;text-align:center;background:rgba(94,170,236,.10);border:1px solid #2a5a78;border-radius:14px;padding:8px 6px}.car-mini small{display:block;font-size:11px;color:#9bb4c4}.car-mini b{display:block;font-size:34px;line-height:1.1}.car-mini i{display:block;font-style:normal;font-size:12.5px;font-weight:700}#carTopoTot{order:2}#carTopoLista{order:3}#carLive{order:4}#carApps{order:5}#carUltimos{order:6}}
 #v-expNotas .acc{max-width:none;width:100%}
 .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:22px}
 .page-head h1{font-size:26px;font-weight:700;letter-spacing:.2px}
@@ -4125,6 +4125,7 @@ function renderLiveBal(){
         <div class="bl-2"><div><span>Na balança agora (degrau confirmado)</span><b>${nivelTxt}</b></div><div><span>Já saiu desde que foi ocupada</span><b>${saiuTxt}</b></div></div>
     <div class="bl-l"><b>Últimos registros no ERP</b>${ult.length ? ult.map(e => `<div><span>${esc(e.data ? e.data.split("-").reverse().slice(0, 2).join("/") : "")} ${esc(e.hora)}</span><b>${fmtNum(e.kg)} kg</b></div>`).join("") : '<div class="muted">Nenhum registro ainda.</div>'}</div>
     <div class="muted" style="margin-top:8px;font-size:12px">Peso lido pela placa ESP32 ligada ao conversor da balança (não depende de computador).</div>`;
+  const mini = $("carMini"); if (mini) mini.innerHTML = `<small>Balança agora</small><b style="${vivo ? "" : "opacity:.45"}">${kg != null ? fmtNum(Math.max(0, Math.round(kg * 10) / 10)) : "—"}<span style="font-size:15px"> kg</span></b><i style="color:${!vivo ? "#ef5350" : kg != null && kg < 20 ? "#9bb4c4" : L.estavel ? "#34d27b" : "#f5b84a"}">${!vivo ? "sem sinal" : kg == null ? "" : kg < 20 ? "vazia" : L.estavel ? "estável" : "oscilando"}</i>`;
   if (box) box.innerHTML = base + appsHtml();
   if (box2) box2.innerHTML = `<div class="muted" style="font-size:12.5px">Balança da prensa · peso atual</div><div class="bl-st ${cls}">${esc(txt)}</div>
     <div class="bl-peso" style="${vivo ? "" : "opacity:.45"}">${kg != null ? fmtNum(Math.max(0, Math.round(kg * 10) / 10)) : "—"} <small>kg</small></div>
@@ -4208,18 +4209,18 @@ function renderCarTopo(){
   const st = bl.firstElementChild ? bl.firstElementChild.querySelector(".car-rol") : null, y = st ? st.scrollTop : 0;
   bl.innerHTML = `<div class="panel" style="margin:0"><b>Fardos pesados no app de carregamento · ${esc(nome)}</b> <span class="muted">(${fmtDiaKey(dia)})</span>
     <div class="table-wrap car-rol" style="margin-top:8px;max-height:420px;overflow:auto"><table style="width:100%"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th>${ehAdmin && !fim ? "<th></th>" : ""}</tr></thead><tbody>`
-    + L.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td>${ehAdmin && !fim ? `<td class="ac"><button class="btn xs" data-pedt="${esc(p.id)}">Alterar</button> <button class="btn xs danger" data-pdel="${esc(p.id)}">Eliminar</button></td>` : ""}</tr>`).join("") + `</tbody></table></div></div>`;
+    + L.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td>${ehAdmin && !fim ? `<td class="ac"><button class="btn xs pri corr-m" data-pcor="${esc(p.id)}">Corrigir</button><button class="btn xs" data-pedt="${esc(p.id)}">Alterar</button> <button class="btn xs danger" data-pdel="${esc(p.id)}">Eliminar</button></td>` : ""}</tr>`).join("") + `</tbody></table></div></div>`;
   const nr = bl.querySelector(".car-rol"); if (nr) nr.scrollTop = y;
   const conf = carConferenciaHtml(nome, tf, L);
   bt.innerHTML = conf + `<div class="panel" style="text-align:center;padding:18px 12px;margin:0"><div class="muted" style="font-size:14px">TOTAL CARREGADO · ${esc(nome)}</div>
     <div style="font-size:72px;font-weight:800;line-height:1.05;margin:6px 0">${fmtNum(Math.round(tk))} <span style="font-size:28px;font-weight:600">kg</span></div>
     <div class="muted">${fmtNum(tf)} fardo(s) em ${fmtNum(L.length)} pesada(s) · de ${hh(L[L.length - 1].ms)} até ${hh(L[0].ms)}</div>
     <div class="muted" style="margin-top:8px;text-align:left">${Object.keys(gm).map(m => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,#2a3f4f);padding:4px 0"><span>${esc(m)}</span><b>${gm[m].f} fardo(s) · ${fmtNum(Math.round(gm[m].kg))} kg</b></div>`).join("")}</div></div>`
-    + `<div class="panel" style="margin:12px 0 0;text-align:center">` + (fim
+    + (!fim ? "" : `<div class="panel" style="margin:12px 0 0;text-align:center">` + (fim
       ? `<span class="badge b-ok">Carregamento encerrado</span><div class="muted" style="margin:8px 0">${esc(fim.cliente || "")} · placa ${esc(fim.placa || "")}${fim.motorista ? " · " + esc(fim.motorista) : ""}</div>
          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button></div>
          ${ehAdmin ? `<div style="margin-top:8px"><button class="btn sm" data-topfim="1">Reabrir</button></div>` : ""}`
-      : (ehAdmin ? `<span class="muted">Para encerrar, use “Finalizar carregamento” no painel Carregamento atual.</span>` : `<span class="muted">Carregamento em andamento</span>`)) + `</div>`;
+      : "") + `</div>`);
 }
 setInterval(() => { renderLiveBal(); renderCarApps(); }, 2000);
 function montarViewBalanca(){
@@ -5549,6 +5550,15 @@ async function ocrDaFoto(id, foto){
 }
 function reduzirFoto(file){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.6)); }; im.onerror = no; im.src = u; }); }
 const soltas = () => pesDocsT.filter(p => p.leitura === "carregamento" && !p.kid && p.data === diaKey(new Date()));
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-pcor]"); if (!c) return; const id = c.dataset.pcor;
+  const o = document.createElement("div"); o.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(5,15,22,.85);display:flex;align-items:center;justify-content:center;padding:20px";
+  o.innerHTML = '<div style="background:#16303f;border:1px solid #2a5a78;border-radius:16px;padding:18px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px"><b style="font-size:18px">Corrigir pesagem</b><button class="btn pri" data-x="e" style="padding:14px;font-size:17px">Alterar (material, peso, fardos)</button><button class="btn danger" data-x="d" style="padding:14px;font-size:17px">Eliminar</button><button class="btn" data-x="c" style="padding:12px">Cancelar</button></div>';
+  o.addEventListener("click", ev => { const x = ev.target.closest("[data-x]"); if (!x && ev.target !== o) return; o.remove(); if (!x) return;
+    const alvo = x.dataset.x === "e" ? document.querySelector('[data-pedt="' + id + '"]') : x.dataset.x === "d" ? document.querySelector('[data-pdel="' + id + '"]') : null; if (alvo) alvo.click(); });
+  document.body.appendChild(o);
+});
+document.addEventListener("input", e => { if (e.target && e.target.id === "kPlacaE"){ const bt = $("kPlacaBtn"), at = carregs.find(k => k.status === "andamento"); if (bt && at) bt.classList.toggle("hide", (e.target.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "") === (at.placa || "")); } });
 const autoLig = new Set();
 function autoLigar(at){
   if (!at || !ehAdmin) return;
@@ -5563,9 +5573,9 @@ function renderCarAtual(){
   const dados = k => { const L = (typeof pesDocs !== "undefined" ? pesDocs : []).filter(p => p.kid === k.id); return { n: L.length, kg: L.reduce((s, p) => s + (p.peso || 0), 0) }; };
   const foto = k => k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:64px;border-radius:8px;cursor:pointer;border:1px solid var(--line)">` : "";
   try { autoLigar(at); } catch (e) {}
-  let h = `<b>Carregamento atual</b>`;
+  let h = `<b>Carregamento atual</b><div class="car-mini" id="carMini"></div>`;
   if (at){ const d = dados(at); h += `<div style="display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap">${foto(at)}<div style="flex:1;min-width:180px"><span class="badge b-ok">● Em andamento</span> <span class="muted">desde ${hh(at.inicio_ms)} · ${esc(at.origem === "erp" ? "ERP" : (at.operador || "app"))}</span>
-      <div style="margin-top:6px"><label class="muted" style="font-size:12px">Placa</label> <input class="input" id="kPlacaE" value="${esc(at.placa || (ocrPlaca[at.id] && ocrPlaca[at.id].v) || "")}" maxlength="8" style="width:120px;text-transform:uppercase" ${ehAdmin ? "" : "disabled"}> ${ehAdmin ? `<button class="btn xs" data-kplaca="${esc(at.id)}">Salvar placa</button>` : ""} ${ehAdmin ? `<label class="btn xs" style="cursor:pointer">📷 ${at.foto ? "Trocar foto" : "Foto da placa"}<input type="file" accept="image/*" capture="environment" data-kfotoin="${esc(at.id)}" style="display:none"></label>` : ""}${at.foto ? ` <button class="btn xs" data-kler="${esc(at.id)}">Ler da foto</button>` : ""}<div class="muted" style="font-size:12px;margin-top:3px">${!at.placa && ocrPlaca[at.id] ? (ocrPlaca[at.id].st === "lendo" ? "Lendo a placa da foto…" : ocrPlaca[at.id].st === "ok" ? "Placa lida da foto — confira, corrija se precisar e clique em Salvar placa." : "Não consegui ler a placa da foto — digite.") : ""}</div></div>
+      <div style="margin-top:6px"><label class="muted" style="font-size:12px">Placa</label> <input class="input" id="kPlacaE" value="${esc(at.placa || (ocrPlaca[at.id] && ocrPlaca[at.id].v) || "")}" maxlength="8" style="width:120px;text-transform:uppercase" ${ehAdmin ? "" : "disabled"}> ${ehAdmin ? `<button class="btn xs${at.placa ? " hide" : ""}" id="kPlacaBtn" data-kplaca="${esc(at.id)}">Salvar placa</button>` : ""} ${ehAdmin ? `<label class="btn xs" style="cursor:pointer">📷 ${at.foto ? "Trocar foto" : "Foto da placa"}<input type="file" accept="image/*" capture="environment" data-kfotoin="${esc(at.id)}" style="display:none"></label>` : ""}${at.foto ? ` <button class="btn xs" data-kler="${esc(at.id)}">Ler da foto</button>` : ""}<div class="muted" style="font-size:12px;margin-top:3px">${!at.placa && ocrPlaca[at.id] ? (ocrPlaca[at.id].st === "lendo" ? "Lendo a placa da foto…" : ocrPlaca[at.id].st === "ok" ? "Placa lida da foto — confira, corrija se precisar e clique em Salvar placa." : "Não consegui ler a placa da foto — digite.") : ""}</div></div>
       <div class="muted" style="margin-top:4px">${d.n} pesada(s) · ${fmtNum(Math.round(d.kg))} kg</div>${ehAdmin && soltas().length ? `<button class="btn sm" style="margin-top:6px" data-kpuxar="${esc(at.id)}">⤵ Puxar ${soltas().length} pesada(s) sem carga de hoje para este carregamento</button>` : ""}</div>${ehAdmin ? `<button class="btn danger" data-kfim="${esc(at.id)}">■ Finalizar carregamento</button>` : ""}</div>`; }
   else h += `<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted">Nenhum carregamento em andamento. As pesagens continuam sendo gravadas e você dá o destino depois.</span>${ehAdmin ? `<button class="btn pri" data-kini="1">▶ Iniciar carregamento</button>` : ""}</div>`;
   const fin = carregs.filter(k => k.status === "finalizado").slice(0, 5);
@@ -5573,7 +5583,7 @@ function renderCarAtual(){
   if (fin.length) u += `<b>Últimos carregamentos</b>` + fin.map(k => { const d = dados(k); return `<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0;margin-top:6px">${k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:34px;border-radius:5px;cursor:pointer">` : ""}<span style="flex:1">${fmtIso(k.data)} · ${hh(k.inicio_ms)}–${hh(k.fim_ms)} · <b>${esc(k.placa || "sem placa")}</b></span><span class="muted">${d.n} pesada(s) · <b>${fmtNum(Math.round(d.kg))} kg</b></span></div>`; }).join("");
   if (ehAdmin && carregs.length > 1) u += `<div style="margin-top:10px"><button class="btn sm" data-kjuntar="1">Juntar carregamentos</button></div>`;
   const eu = $("carUltimos"); if (eu){ eu.innerHTML = u; eu.style.display = u ? "" : "none"; }
-  el.innerHTML = h;
+  el.innerHTML = h; try { renderLiveBal(); } catch (e) {}
   if (at && at.foto && !at.placa && !ocrPlaca[at.id]) ocrDaFoto(at.id, at.foto);
 }
 document.addEventListener("change", async e => { const inp = e.target.closest("[data-kfotoin]"); if (!inp || !inp.files || !inp.files[0] || !ehAdmin) return; try { const dt = await reduzirFoto(inp.files[0]); await setDoc(doc(db, COL_K, inp.dataset.kfotoin), { foto: dt }, { merge: true }); ocrTent.clear(); delete ocrPlaca[inp.dataset.kfotoin]; aviso("Foto salva. Lendo a placa…"); } catch (x) { aviso("Não consegui salvar a foto: " + (x.code || x.message), true); } });
@@ -5589,10 +5599,11 @@ document.addEventListener("click", async e => {
       const rr = await abrirModal({ titulo: "Alterar pesagem das " + p.hora, ok: "Salvar alteração", html: `<div class="txt">Altere o que estiver errado e confirme com sua senha. O valor original fica guardado.</div>
         <label>Material</label><select class="input" data-mf="mat">${MA.map(m => `<option value="${esc(m[0])}" ${m[0] === p.material ? "selected" : ""}>${esc(m[1])}</option>`).join("")}</select>
         <label>Peso (kg)</label><input class="input" data-mf="kg" inputmode="decimal" value="${String(Math.round(p.peso * 10) / 10).replace(".", ",")}">
-        <label>Fardos</label><input class="input" data-mf="fardos" inputmode="numeric" value="${p.fardos || 1}">`,
+        <label>Fardos</label><input class="input" data-mf="fardos" inputmode="numeric" value="${p.fardos || 1}">
+        <label>Operador (pode deixar em branco)</label><input class="input" data-mf="op" maxlength="30" value="${esc(p.operador || "")}">`,
         validar: d => { const kg = Number(String(d.kg).replace(",", ".")), fd = Number(d.fardos); return !(kg > 0 && kg < 20000) ? "Informe um peso válido." : !(fd >= 1 && fd <= 20 && Number.isInteger(fd)) ? "Informe a quantidade de fardos." : ""; } });
       if (!rr) return; const kg = Math.round(Number(String(rr.kg).replace(",", ".")) * 10) / 10, rot = (MA.find(m => m[0] === rr.mat) || [0, rr.mat])[1];
-      const up = { peso_kg: kg, material: rr.mat, material_rotulo: rot, fardos: Number(rr.fardos), editado_por: "ERP", editado_ms: Date.now() };
+      const up = { peso_kg: kg, material: rr.mat, material_rotulo: rot, fardos: Number(rr.fardos), operador: String(rr.op || "").trim(), editado_por: "ERP", editado_ms: Date.now() };
       if (p.orig == null) { up.peso_original_kg = p.peso; up.material_original = p.material; up.fardos_original = p.fardos || 1; }
       await updateDoc(doc(db, COL_PES, p.id), up); aviso("Pesagem alterada."); return; }
     if (b.dataset.pdel){ const p = pesDocsT.find(x => x.id === b.dataset.pdel); if (!p) return;
