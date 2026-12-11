@@ -77,7 +77,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <div class="top"><button class="op" id="bNomeVolta">← Voltar</button></div>
   <h1>Quem está carregando?</h1>
   <div id="nomes"></div>
-  <input id="nomeNovo" placeholder="Digite seu nome" maxlength="30" autocomplete="off">
+  <input id="nomeNovo" placeholder="Digite seu nome (pode deixar em branco)" maxlength="30" autocomplete="off">
   <button class="b" id="bNome" style="background:var(--ok);color:#042a14;border-color:var(--ok)">ENTRAR</button>
 </div>
 <div id="sMain" class="tela hide">
@@ -85,8 +85,11 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
     <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
     <div id="kBar" style="margin:8px 0"></div>
     <input class="carga" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
+    <div class="alertaQ hide" id="avisoPeso">⚠ HÁ PESO NA BALANÇA<small id="avisoPesoTxt"></small></div>
+    <button class="op" id="bCorrigir" style="width:100%;min-height:54px;margin:4px 0 6px;font-size:18px">✏️ CORRIGIR ÚLTIMAS 2 ENTRADAS</button>
     <div class="mat">Escolha o material</div>
     <div class="grid" id="tiles"></div>
+    <button class="volta" id="bTerminei" style="border-color:var(--ok);margin-top:18px">✅ TERMINEI MEU TRABALHO</button>
   </div>
   <div id="vPeso" class="hide">
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
@@ -98,6 +101,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   </div>
   <div id="vOk" class="hide">
     <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okTxt">GRAVADO</div><div class="okProx">Próximo fardo</div></div>
+    <div id="okQtdBox" class="hide"><div class="alertaQ" style="animation:none">QUANTOS FARDOS FORAM?</div><div class="qtd" id="okQtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div></div>
     <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
     <button class="volta" id="bOkVolta">← Voltar</button>
   </div>
@@ -113,6 +117,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <button class="b" id="kGo" style="margin-top:16px;background:#34d27b;color:#042a14;border-color:#34d27b">▶ INICIAR</button>
   <button class="b" id="kCancel" style="margin-top:10px;background:transparent">Cancelar</button>
 </div>
+<div id="mod" class="hide" style="position:fixed;inset:0;z-index:70;background:rgba(5,15,22,.97);overflow:auto;padding:16px"></div>
 <div id="toast" class="hide"></div>
 
 <script type="module">
@@ -148,10 +153,10 @@ const ls = {
 };
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
-let operador = ls.get("cgNome", ""), material = ls.get("cgMat", ""), carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
+let operador = ls.get("cgNome", ""), material = "", carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
 let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0);
 let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
-let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []);
+let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []), okId = "", okTimer = null;
 let ativo = null, kFotoData = "", residuo = ls.get("cgResid", 0);
 
 
@@ -197,9 +202,9 @@ function telaNome(){
   $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
   $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
 }
-function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("cgNome", n); ls.set("opNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra(material ? "peso" : "mat"); }
+function entrar(n){ n = (n || "").trim(); operador = n; if (n) { ls.set("cgNome", n); ls.set("opNome", n); } $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = n ? "👤 " + n : "👤 sem nome (toque)"; mostra(material ? "peso" : "mat"); }
 $("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
-$("bNome").onclick = () => entrar($("nomeNovo").value);
+$("bNome").onclick = () => entrar($("nomeNovo").value || operador);
 $("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
 $("carga").value = carga; $("carga").oninput = e => { carga = e.target.value.trim(); ls.set("cgCarga", carga); };
 
@@ -241,7 +246,7 @@ function tick(){
       const rz = kg > 0 ? Math.round(kg * 10) / 10 : 0; if (rz !== residuo) { residuo = rz; ls.set("cgResid", rz); }
       if (!vazioDesde) vazioDesde = agora;
       if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("cgTrava", false); }
-      estIni = 0; hint = qtd ? "Balança vazia · pode pesar " + qtd + (qtd > 1 ? " fardos" : " fardo") : "Balança vazia · escolha 1, 2 ou 3 fardos";
+      estIni = 0; hint = tela === "mat" ? "Balança vazia · escolha o material" : (qtd ? "Balança vazia · pode pesar " + qtd + (qtd > 1 ? " fardos" : " fardo") : "Balança vazia · pode pesar (1, 2 ou 3 fardos)");
     }
     else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire os fardos para pesar de novo"; }
     else if (!bal.est){ vazioDesde = 0; estIni = 0; hint = "Aguarde estabilizar…"; }
@@ -250,13 +255,16 @@ function tick(){
       vazioDesde = 0;
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
       pct = Math.min(1, (agora - estIni) / CONF_MS);
-      if (!qtd){ hint = "ESCOLHA 1, 2 OU 3 FARDOS"; semQtd = tela === "peso"; }
-      else if (pct < 1){ hint = "Estabilizando…"; }
+      if (pct < 1){ hint = tela === "peso" ? "Estabilizando…" + (qtd ? "" : " (toque 1, 2 ou 3 fardos)") : "ESCOLHA O MATERIAL"; }
       else if (tela === "peso"){ capturar(kg); hint = ""; pct = 1; }
+      else { hint = "ESCOLHA O MATERIAL"; }
     }
   }
   $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
-  $("alertaQ").classList.toggle("hide", !semQtd); if (semQtd && agora - ultVibQ > 2500){ ultVibQ = agora; vibra([300, 120, 300]); }
+  $("alertaQ").classList.add("hide");
+  const avisa = tela === "mat" && vivo() && bal.kg >= MIN_KG && bal.est && !trava;
+  $("avisoPeso").classList.toggle("hide", !avisa);
+  if (avisa){ $("avisoPesoTxt").textContent = fmt(bal.kg) + " kg · escolha o material abaixo"; if (agora - ultVibQ > 2500){ ultVibQ = agora; vibra([300, 120, 300]); } }
   $("qtd").classList.toggle("pisca", !qtd && vivo() && !!bal && bal.kg >= MIN_KG && !trava);
   const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
   if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
@@ -266,13 +274,15 @@ function capturar(kg){
   const desc = residuo > 0 ? residuo : 0, n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   trava = true; ls.set("cgTrava", true); estIni = 0; vazioDesde = 0; qtd = 0;
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round((kg - desc) * 10) / 10,
-    peso_lido_kg: kg, desconto_kg: desc, fardos: n, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+    peso_lido_kg: kg, desconto_kg: desc, fardos: n, fardos_pendente: n === 0, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("cgFila", fila);
-  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
-  ult = { id: id }; ultT = agora;
-  $("ult").classList.remove("hide"); $("uTxt").textContent = n + (n > 1 ? " fardos · " : " fardo · ") + fmt(d.peso_kg) + " kg";
-  $("okMat").textContent = rotulo(material); $("okQ").textContent = n + (n > 1 ? " fardos" : " fardo"); $("okKg").textContent = fmt(d.peso_kg) + " kg";
-  vibra([80, 40, 80]); mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("peso"); }, 5000); enviarFila();
+  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, cid: d.carregamento_id, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
+  ult = { id: id }; ultT = agora; okId = id;
+  $("ult").classList.remove("hide"); $("uTxt").textContent = (n ? n + (n > 1 ? " fardos · " : " fardo · ") : "") + fmt(d.peso_kg) + " kg";
+  $("okMat").textContent = rotulo(material); $("okQ").textContent = n ? n + (n > 1 ? " fardos" : " fardo") : ""; $("okKg").textContent = fmt(d.peso_kg) + " kg";
+  $("okQtdBox").classList.toggle("hide", n > 0);
+  material = ""; ls.set("cgMat", "");   // depois de gravar volta para escolher o material
+  vibra([80, 40, 80]); mostra("ok"); clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, n ? 3500 : 20000); enviarFila();
 }
 const voando = {}, cancelados = {};
 function enviarFila(){
@@ -292,20 +302,104 @@ function enviarFila(){
 }
 async function desfazer(){
   if (!ult) return; const id = ult.id; $("ult").classList.add("hide"); ult = null; trava = false; ls.set("cgTrava", false);
-  const h = hist.find(x => x.id === id);
-  if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("cgFila", fila); if (h) h.st = "desf"; ls.set("cgHist", hist); toast("Desfeito"); pinta(); return; }
-  try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("cgHist", hist); toast("Desfeito"); }
-  catch (e) { toast("Não consegui desfazer. Avise o responsável."); }
-  pinta();
+  eliminarEntrada(id, "Desfeito pelo operador logo após gravar (botão DESFAZER)", true); toast("Desfeito (fica registrado, não conta no carregamento)");
 }
 $("bDesf").onclick = desfazer;
-$("bDesf2").onclick = () => { desfazer(); mostra("peso"); };
+$("bDesf2").onclick = () => { desfazer(); mostra("mat"); };
+
+
+/* ---------- correcoes com motivo, quantidade depois, terminei ---------- */
+const COL_AUD = "teste_pesagens_alteracoes", COL_FIM = "teste_carregamentos_contagens";
+let audFila = ls.get("cgAud", []); const voandoA = {};
+function enviarAud(){
+  for (const it of audFila.slice()) {
+    if (voandoA[it.qid]) continue; voandoA[it.qid] = true;
+    (it.merge ? setDoc(doc(db, it.col, it.id), it.d, { merge: true }) : setDoc(doc(db, it.col, it.id), it.d))
+      .then(() => { audFila = audFila.filter(x => x.qid !== it.qid); ls.set("cgAud", audFila); })
+      .catch(() => {}).finally(() => { delete voandoA[it.qid]; });
+  }
+}
+function guardaAud(col, id, d, merge){ audFila.push({ qid: "q" + Date.now() + Math.floor(Math.random() * 1e6), col: col, id: id, d: d, merge: !!merge }); ls.set("cgAud", audFila); enviarAud(); }
+setInterval(enviarAud, 8000); window.addEventListener("online", enviarAud);
+const rid = () => Math.floor(Math.random() * 1296).toString(36);
+function atualizarEntrada(id, patch, hpatch){
+  const h = hist.find(x => x.id === id); if (h && hpatch) Object.assign(h, hpatch); ls.set("cgHist", hist);
+  const q = fila.find(x => x.id === id);
+  if (q) { Object.assign(q.d, patch); ls.set("cgFila", fila); } else guardaAud(COL, id, patch, true);
+  pinta();
+}
+function auditoria(tipo, h, antes, depois, motivo, auto){
+  const agora = Date.now();
+  guardaAud(COL_AUD, "A" + agora + "_" + rid(), { pesagem_id: h.id, tipo: tipo, antes: antes, depois: depois || null, motivo: motivo, auto: !!auto, operador: operador, ms: agora, data: hojeBR(), hora: horaBR(agora), carga: h.carga || "", carregamento_id: h.cid || "" });
+}
+function eliminarEntrada(id, motivo, auto){
+  const h = hist.find(x => x.id === id); if (!h) return;
+  const antes = { material: h.material, fardos: h.fardos || 0, kg: h.kg }, agora = Date.now();
+  atualizarEntrada(id, { eliminada: true, eliminada_motivo: motivo, eliminada_ms: agora, eliminada_por: operador || "" }, { st: "elim" });
+  auditoria("eliminar", h, antes, null, motivo, auto);
+}
+function modal(html){ const m = $("mod"); m.innerHTML = html; m.classList.remove("hide"); m.scrollTop = 0; }
+function fechaModal(){ $("mod").classList.add("hide"); $("mod").innerHTML = ""; }
+const ultimasDuas = () => hist.filter(h => h.st !== "desf" && h.st !== "elim").slice(0, 2);
+function abreCorr(){
+  const L = ultimasDuas();
+  modal('<h2 style="margin:4px 0 12px">Corrigir últimas entradas</h2>' + (L.length ? L.map(h => '<div class="res" style="margin-bottom:10px;color:var(--txt)"><b>' + horaBR(h.ms) + " · " + rotulo(h.material) + "</b><br>" + (h.fardos ? h.fardos + " fardo(s)" : "fardos: não informado") + " · " + fmt(h.kg) + ' kg<div style="display:flex;gap:8px;margin-top:8px"><button class="op" style="flex:1;min-height:52px" data-alt="' + h.id + '">ALTERAR</button><button class="desf" style="flex:1" data-eli="' + h.id + '">ELIMINAR</button></div></div>').join("") : '<div class="res">Nenhuma entrada para corrigir.</div>') + '<button class="volta" data-fecha="1">Fechar</button>');
+}
+let fAlt = null;
+function formAlt(id){
+  const h = hist.find(x => x.id === id); if (!h) return; fAlt = { id: id, mat: h.material, q: h.fardos || 0 };
+  modal('<h2 style="margin:4px 0 8px">Alterar entrada</h2><div class="mat">Material</div><div class="grid" id="fMats">' + MATS.map(m => '<button class="tl' + (m[0] === h.material ? " on" : "") + '" data-fm="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("") +
+    '</div><div class="mat">Fardos</div><div class="qtd" id="fQtd">' + [1, 2, 3].map(q => '<button data-fq="' + q + '"' + (q === fAlt.q ? ' class="on"' : "") + ">" + q + "<small>" + (q > 1 ? "fardos" : "fardo") + "</small></button>").join("") +
+    '</div><div class="mat">Peso (kg)</div><input class="carga" id="fKg" inputmode="decimal" value="' + h.kg + '"><div class="mat" style="color:var(--warn)">Motivo da alteração (obrigatório)</div><input class="carga" id="fMot" maxlength="120" placeholder="Ex.: escolhi o material errado" autocomplete="off">' +
+    '<button class="volta" id="fOk" style="background:var(--ok);color:#042a14">SALVAR ALTERAÇÃO</button><button class="volta" data-fecha="1">Cancelar</button>');
+}
+function formEli(id){
+  const h = hist.find(x => x.id === id); if (!h) return; fAlt = { id: id };
+  modal('<h2 style="margin:4px 0 8px">Eliminar entrada</h2><div class="res" style="color:var(--txt)"><b>' + horaBR(h.ms) + " · " + rotulo(h.material) + "</b><br>" + (h.fardos ? h.fardos + " fardo(s)" : "fardos: não informado") + " · " + fmt(h.kg) + ' kg</div><div class="res">A entrada fica guardada só para conferência e <b>não conta</b> no peso nem no material carregado.</div><div class="mat" style="color:var(--warn)">Motivo (obrigatório)</div><input class="carga" id="fMot" maxlength="120" placeholder="Ex.: pesei duas vezes o mesmo fardo" autocomplete="off">' +
+    '<button class="volta" id="fEli" style="background:var(--err)">ELIMINAR</button><button class="volta" data-fecha="1">Cancelar</button>');
+}
+$("mod").onclick = e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.fecha) return fechaModal();
+  if (t.dataset.alt) return formAlt(t.dataset.alt);
+  if (t.dataset.eli) return formEli(t.dataset.eli);
+  if (t.dataset.fm){ fAlt.mat = t.dataset.fm; document.querySelectorAll("#fMats .tl").forEach(b => b.classList.toggle("on", b.dataset.fm === fAlt.mat)); return; }
+  if (t.dataset.fq){ fAlt.q = Number(t.dataset.fq); document.querySelectorAll("#fQtd button").forEach(b => b.classList.toggle("on", Number(b.dataset.fq) === fAlt.q)); return; }
+  if (t.id === "fOk"){
+    const mot = ($("fMot").value || "").trim(), kg = parseFloat(String($("fKg").value).replace(",", "."));
+    if (mot.length < 3){ toast("Escreva o motivo da alteração"); $("fMot").focus(); return; }
+    if (!(kg > 0)){ toast("Digite o peso em kg"); return; }
+    const h = hist.find(x => x.id === fAlt.id); if (!h) return fechaModal();
+    const antes = { material: h.material, fardos: h.fardos || 0, kg: h.kg }, depois = { material: fAlt.mat, fardos: fAlt.q, kg: Math.round(kg * 10) / 10 };
+    atualizarEntrada(h.id, { material: depois.material, material_rotulo: rotulo(depois.material), fardos: depois.fardos, fardos_pendente: !depois.fardos, peso_kg: depois.kg, alterada: true, alterada_motivo: mot, alterada_ms: Date.now(), alterada_por: operador || "" }, { material: depois.material, fardos: depois.fardos, kg: depois.kg });
+    auditoria("alterar", h, antes, depois, mot, false); fechaModal(); toast("Alteração registrada"); return;
+  }
+  if (t.id === "fEli"){
+    const mot = ($("fMot").value || "").trim(); if (mot.length < 3){ toast("Escreva o motivo"); $("fMot").focus(); return; }
+    eliminarEntrada(fAlt.id, mot, false); fechaModal(); toast("Entrada eliminada (fica registrada, não conta)"); return;
+  }
+  if (t.id === "tOk"){
+    const n = parseInt($("tCont").value, 10); if (!(n >= 0)){ toast("Digite quantos fardos há no caminhão"); return; }
+    const L = hist.filter(h => h.st !== "desf" && h.st !== "elim" && h.dia === hojeBR() && h.ms > encMs && (ativo ? h.cid === ativo.id : (!carga || h.carga === carga)));
+    const lanc = L.reduce((t2, h) => t2 + (h.fardos || 0), 0), agora = Date.now();
+    guardaAud(COL_FIM, "F" + agora + "_" + rid(), { contagem_fardos: n, lancados_fardos: lanc, lancados_kg: Math.round(L.reduce((t2, h) => t2 + h.kg, 0) * 10) / 10, lancamentos: L.length, sem_quantidade: L.filter(h => !h.fardos).length, diferenca: n - lanc, operador: operador, carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", ms: agora, data: hojeBR(), hora: horaBR(agora) });
+    modal('<h2 style="margin:30px 0 10px;text-align:center">Contagem enviada</h2><div class="res" style="text-align:center;font-size:20px;color:var(--txt)">' + n + ' fardo(s) no caminhão.<br>Obrigado!</div><button class="volta" data-fecha="1">Fechar</button>'); return;
+  }
+};
+$("bCorrigir").onclick = abreCorr;
+$("bTerminei").onclick = () => modal('<h2 style="margin:4px 0 12px">Terminei meu trabalho</h2><div class="res" style="color:var(--txt);font-size:18px">Conte os fardos que estão no caminhão e digite o número.</div><input class="carga" id="tCont" inputmode="numeric" placeholder="Fardos no caminhão" style="font-size:32px;text-align:center;min-height:70px"><button class="volta" id="tOk" style="background:var(--ok);color:#042a14">ENVIAR CONTAGEM</button><button class="volta" data-fecha="1">Cancelar</button>');
+$("okQtd").onclick = e => {
+  const b = e.target.closest("[data-q]"); if (!b || !okId) return; const q = Number(b.dataset.q);
+  atualizarEntrada(okId, { fardos: q, fardos_pendente: false }, { fardos: q });
+  $("okQ").textContent = q + (q > 1 ? " fardos" : " fardo"); $("okQtdBox").classList.add("hide"); vibra(25);
+  clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, 1500);
+};
 
 /* ---------- tela ---------- */
 function pinta(){
   $("matNome").textContent = material ? rotulo(material) : "";
   document.querySelectorAll("#qtd [data-q]").forEach(b => b.classList.toggle("on", Number(b.dataset.q) === qtd));
-  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.ms > encMs && (!carga || h.carga === carga));
+  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.st !== "elim" && h.ms > encMs && (!carga || h.carga === carga));
   const dest = hj.filter(h => h.material === material), soma = a => a.reduce((t, h) => t + h.kg, 0), fd = a => a.reduce((t, h) => t + (h.fardos || 1), 0);
   $("res").innerHTML = "<b>" + (material ? rotulo(material) : "") + ":</b> " + dest.length + " pesada(s) · " + fd(dest) + " fardo(s) · <b>" + fmt(soma(dest)) + " kg</b><br>Carga toda: " + hj.length + " pesada(s) · " + fd(hj) + " fardo(s) · <b>" + fmt(soma(hj)) + " kg</b>" + (carga ? " (" + carga + ")" : "");
 }
@@ -314,10 +408,10 @@ setInterval(enviarFila, 8000);
 setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
 window.addEventListener("online", enviarFila);
 try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
-function abrirCarga(){ $("sMenu").classList.add("hide"); if (operador) entrar(operador); else telaNome(); }
+function abrirCarga(){ $("sMenu").classList.add("hide"); entrar(operador); }
 $("mCarga").onclick = abrirCarga;
-$("bNomeVolta").onclick = () => { if (operador) entrar(operador); else location.reload(); };
-$("bOkVolta").onclick = () => mostra("peso");
+$("bNomeVolta").onclick = () => entrar(operador);
+$("bOkVolta").onclick = () => mostra("mat");
 $("mPrensa").onclick = () => { location.href = "operador.html"; };
 $("bMenu").onclick = () => { location.reload(); };
 operador = operador || ls.get("opNome", "");
@@ -341,7 +435,7 @@ pinta(); enviarFila();
   const APP = "carregamento"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
   let ultSig = "", ultW = 0, vooP = false, vooT = 0;
   function estado(fechado){
-    const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf")) || null;
+    const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf" && x.st !== "elim")) || null;
     return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
       qtd: (typeof qtd !== "undefined" ? qtd : 0) || 0, carga: (typeof carga !== "undefined" ? carga : "") || "",
       semqtd: !!semQtd, sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,

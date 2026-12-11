@@ -4036,7 +4036,7 @@ function renderXC(){
 /* ---------- Pesagens (teste): app de pesagem na prensa (pesagem.html). Só leitura; não entra em nenhum cálculo do estoque ---------- */
 const COL_PES = "teste_pesagens", COL_PESF = "teste_pesagens_fotos";
 let pesDocs = [], pesErro = "", pesDia = "";
-const COL_PESOP = "pesagens_operador"; let pesDocsT = [], pesDocsO = [];   // pesagens do app do operador (produção) + do app de teste
+const COL_PESOP = "pesagens_operador"; let pesDocsT = [], pesDocsO = [], pesElim = [], audAlt = [], audCont = [];   // pesagens do app do operador (produção) + do app de teste
 const PES_ROT = { "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "PP natural": "PP Natural", "PP colorido": "PP Cor", "PET misto": "PET Misto/Cor" };
 const pesRot = m => PES_ROT[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : "—");
 function montarViewPesTeste(){
@@ -4185,6 +4185,17 @@ function liveDesligar(){ liveUnsubs.forEach(u => { try { u(); } catch (e) {} });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") liveDesligar(); else if (auth.currentUser) liveLigar(); });
 function renderCarApps(){ const b = $("carApps"); if (b) b.innerHTML = appsHtml("carregamento"); renderCarTopo(); }
 let carTopoSig = "";
+function carConferenciaHtml(nome, tf, L){
+  const n = normCarga(nome), ct = audCont.filter(c => normCarga(c.carga) === n), al = audAlt.filter(a => normCarga(a.carga) === n), el = pesElim.filter(x => normCarga(x.carga) === n);
+  const semN = L.filter(p => p.semNome).length, semQ = L.filter(p => p.qtdPend).length;
+  if (!ct.length && !al.length && !el.length && !semN && !semQ) return "";
+  let h = `<div class="panel" style="margin:0 0 12px;border:2px solid #f5b84a"><b>Conferência</b>`;
+  ct.slice(0, 3).forEach(c => { const dif = c.contagem_fardos - tf; h += `<div style="margin-top:6px">${esc(c.operador || "sem nome")} terminou às ${esc(c.hora)}: contou <b>${c.contagem_fardos}</b> no caminhão · lançados <b>${fmtNum(tf)}</b> · ${dif === 0 ? '<span style="color:#34d27b">confere ✔</span>' : '<b style="color:#ef5350">diferença ' + (dif > 0 ? "+" : "") + dif + " fardo(s)</b>"}</div>`; });
+  if (semN) h += `<div class="muted" style="margin-top:6px">${semN} pesada(s) sem nome de operador (valem normalmente).</div>`;
+  if (semQ) h += `<div class="muted" style="margin-top:6px">${semQ} pesada(s) sem quantidade de fardos informada (contadas como 1).</div>`;
+  al.forEach(a => { const A = a.antes || {}, D = a.depois || null; h += `<div style="margin-top:6px;border-top:1px solid #2a3f4f;padding-top:4px"><b>${a.tipo === "eliminar" ? "Eliminada" : "Alterada"}</b> ${esc(a.hora)} por ${esc(a.operador || "sem nome")}: ${esc(A.material || "")} ${A.fardos || 0} fardo(s) ${fmtNum(Math.round(A.kg || 0))} kg${D ? " → " + esc(D.material || "") + " " + (D.fardos || 0) + " fardo(s) " + fmtNum(Math.round(D.kg || 0)) + " kg" : ""}<br><span class="muted">Motivo: ${esc(a.motivo || "")}</span></div>`; });
+  return h + "</div>";
+}
 function renderCarTopo(){
   const bl = $("carTopoLista"), bt = $("carTopoTot"); if (!bl || !bt) return;
   const todos = pesDocsT.filter(p => p.leitura === "carregamento").sort((a, b) => b.ms - a.ms);
@@ -4200,7 +4211,8 @@ function renderCarTopo(){
     <div class="table-wrap car-rol" style="margin-top:8px;max-height:420px;overflow:auto"><table style="width:100%"><thead><tr><th>Hora</th><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th>Operador</th>${ehAdmin && !fim ? "<th></th>" : ""}</tr></thead><tbody>`
     + L.map(p => `<tr><td>${esc(p.hora)}</td><td>${esc(p.rot || p.material)}</td><td class="num">${p.fardos || 1}</td><td class="num"><b>${fmtNum(Math.round(p.peso))}</b></td><td>${esc(p.operador || "")}</td>${ehAdmin && !fim ? `<td class="ac"><button class="btn xs" data-pedt="${esc(p.id)}">Alterar</button> <button class="btn xs danger" data-pdel="${esc(p.id)}">Eliminar</button></td>` : ""}</tr>`).join("") + `</tbody></table></div></div>`;
   const nr = bl.querySelector(".car-rol"); if (nr) nr.scrollTop = y;
-  bt.innerHTML = `<div class="panel" style="text-align:center;padding:18px 12px;margin:0"><div class="muted" style="font-size:14px">TOTAL CARREGADO · ${esc(nome)}</div>
+  const conf = carConferenciaHtml(nome, tf, L);
+  bt.innerHTML = conf + `<div class="panel" style="text-align:center;padding:18px 12px;margin:0"><div class="muted" style="font-size:14px">TOTAL CARREGADO · ${esc(nome)}</div>
     <div style="font-size:72px;font-weight:800;line-height:1.05;margin:6px 0">${fmtNum(Math.round(tk))} <span style="font-size:28px;font-weight:600">kg</span></div>
     <div class="muted">${fmtNum(tf)} fardo(s) em ${fmtNum(L.length)} pesada(s) · de ${hh(L[L.length - 1].ms)} até ${hh(L[0].ms)}</div>
     <div class="muted" style="margin-top:8px;text-align:left">${Object.keys(gm).map(m => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,#2a3f4f);padding:4px 0"><span>${esc(m)}</span><b>${gm[m].f} fardo(s) · ${fmtNum(Math.round(gm[m].kg))} kg</b></div>`).join("")}</div></div>`
@@ -5576,7 +5588,7 @@ document.addEventListener("click", async e => {
       await updateDoc(doc(db, COL_PES, p.id), up); aviso("Pesagem alterada."); return; }
     if (b.dataset.pdel){ const p = pesDocsT.find(x => x.id === b.dataset.pdel); if (!p) return;
       const rr = await abrirModal({ titulo: "Eliminar fardo carregado", ok: "Eliminar", perigo: true, html: `<div class="txt">Eliminar a pesagem das <b>${esc(p.hora)}</b> · ${esc(p.rot || p.material)} · <b>${fmtNum(Math.round(p.peso))} kg</b> (${p.fardos || 1} fardo(s))?<br>Isso tira o peso do total do carregamento. Confirme com sua senha.</div>` }); if (!rr) return;
-      await deleteDoc(doc(db, COL_PES, p.id)); aviso("Pesagem eliminada: " + fmtNum(Math.round(p.peso)) + " kg."); return; }
+      await updateDoc(doc(db, COL_PES, p.id), { eliminada: true, eliminada_motivo: "Eliminada pelo ERP (Diego)", eliminada_ms: Date.now(), eliminada_por: "ERP – Diego" }); aviso("Pesagem eliminada (fica registrada, não conta): " + fmtNum(Math.round(p.peso)) + " kg."); return; }
     if (b.dataset.kjuntar) return juntarCarregamentos();
     if (b.dataset.kini){ if (carregs.some(k => k.status === "andamento")) return aviso("Já existe um carregamento em andamento. Finalize-o antes de iniciar outro.", true);
       const rr = await abrirModal({ titulo: "Iniciar carregamento", ok: "Iniciar", html: `<div class="txt">Confirme com sua senha para iniciar. As pesagens do celular passam a ser ligadas a este carregamento.</div><label>Placa (opcional, pode preencher depois)</label><input class="input" data-mf="placa" maxlength="8" style="text-transform:uppercase">` }); if (!rr) return;
@@ -5869,9 +5881,11 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(query(collection(db, COL_K), orderBy("inicio_ms", "desc"), limit(30)), snap => { carregs = []; snap.forEach(d => carregs.push(Object.assign({ id: d.id }, d.data()))); renderCarAtual(); }, err => console.error("Erro " + COL_K, err)));
   unsubs.push(onSnapshot(query(collection(db, COL_PES), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsT = []; pesErro = "";
-    snap.forEach(dc => { const d = dc.data(); pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", kid: d.carregamento_id || "", orig: d.peso_original_kg == null ? null : d.peso_original_kg, evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "", operador: d.operador || "" }); });
+    pesElim = []; snap.forEach(dc => { const d = dc.data(); if (d.eliminada){ pesElim.push({ id: dc.id, carga: d.carga || "", hora: d.hora || "", rot: d.material_rotulo || d.material || "", peso: Number(d.peso_kg) || 0, fardos: Number(d.fardos) || 0, motivo: d.eliminada_motivo || "", por: d.eliminada_por || "" }); return; } pesDocsT.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: d.ocr_conf || 0, thumb: d.thumb || "", kid: d.carregamento_id || "", orig: d.peso_original_kg == null ? null : d.peso_original_kg, evento: d.evento || "", carga: d.carga || "", fardos: Number(d.fardos) || 1, rot: d.material_rotulo || "", operador: d.operador || "", semNome: !d.operador, qtdPend: !!d.fardos_pendente, altMot: d.alterada_motivo || "" }); });
     pesDocs = pesDocsT.concat(pesDocsO); renderPesTeste(); try { if (!document.activeElement || document.activeElement.id !== "kPlacaE") renderCarAtual(); } catch (e) {} try { if (carTab === "res") renderCarRes(); if (carTab === "bal") renderCarBal(); } catch (e) {}
   }, err => { console.error("Erro " + COL_PES + ":", err); pesErro = err && err.message ? err.message : String(err); renderPesTeste(); }));
+  unsubs.push(onSnapshot(query(collection(db, "teste_pesagens_alteracoes"), orderBy("ms", "desc"), limit(200)), snap => { audAlt = []; snap.forEach(d => audAlt.push(d.data())); carTopoSig = ""; try { renderCarTopo(); } catch (e) {} }, err => console.warn("Erro alteracoes:", err)));
+  unsubs.push(onSnapshot(query(collection(db, "teste_carregamentos_contagens"), orderBy("ms", "desc"), limit(50)), snap => { audCont = []; snap.forEach(d => audCont.push(d.data())); carTopoSig = ""; try { renderCarTopo(); } catch (e) {} }, err => console.warn("Erro contagens:", err)));
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsO = [];
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
