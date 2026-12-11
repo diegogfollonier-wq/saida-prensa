@@ -5952,7 +5952,7 @@ function montarViewInicio(){
     const c = e.target.closest("[data-car]"); if (c){ carTab = "rfid"; irPara("carregamentos"); return abrirDia("car", c.dataset.car, true); }
     const v = e.target.closest("button[data-v]"); if (v){ irPara(v.dataset.v); if (v.dataset.bd) bdAba(v.dataset.bd); }
   });
-  const ab = $("areaBar"); ab.addEventListener("click", e => { if (e.target.closest("[data-go-home]")) return irPara("inicio"); const b = e.target.closest("button[data-v]"); if (b) irPara(b.dataset.v); });
+  const ab = $("areaBar"); ab.addEventListener("click", e => { if (e.target.closest("[data-go-home]")) return irPara("inicio"); const b = e.target.closest("button[data-v]"); if (b){ irPara(b.dataset.v); if (b.dataset.bd) bdAba(b.dataset.bd); } });
   const fecha = () => { $("sidebarEl").classList.remove("open"); $("drawerBg").classList.add("hide"); };
   $("tbMenu").addEventListener("click", () => irPara("inicio")); $("tbSair").addEventListener("click", () => $("btnSair").click());
   $("drawerBg").addEventListener("click", fecha); window.fecharDrawer = fecha;
@@ -5984,7 +5984,7 @@ function montarMenuMovel(){
   body.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b){ abrir(false); irPara(b.dataset.v); } });
   $("msClose").addEventListener("click", () => abrir(false)); $("msBg").addEventListener("click", () => abrir(false));
 }
-$("nav").addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b) irPara(b.dataset.v); });
+$("nav").addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (b){ irPara(b.dataset.v); if (b.dataset.bd) bdAba(b.dataset.bd); } });
 $("segDias").addEventListener("click", e => {
   const b = e.target.closest("button[data-d]"); if (!b) return;
   diasGrafico = Number(b.dataset.d);
