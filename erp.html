@@ -4188,10 +4188,9 @@ let carTopoSig = "";
 function carConferenciaHtml(nome, tf, L){
   const n = normCarga(nome), ct = audCont.filter(c => normCarga(c.carga) === n), al = audAlt.filter(a => normCarga(a.carga) === n), el = pesElim.filter(x => normCarga(x.carga) === n);
   const semN = L.filter(p => p.semNome).length, semQ = L.filter(p => p.qtdPend).length;
-  if (!ct.length && !al.length && !el.length && !semN && !semQ) return "";
+  if (!ct.length && !al.length && !el.length && !semQ) return "";
   let h = `<div class="panel" style="margin:0 0 12px;border:2px solid #f5b84a"><b>Conferência</b>`;
   ct.slice(0, 3).forEach(c => { const dif = c.contagem_fardos - tf; h += `<div style="margin-top:6px">${esc(c.operador || "sem nome")} terminou às ${esc(c.hora)}: contou <b>${c.contagem_fardos}</b> no caminhão · lançados <b>${fmtNum(tf)}</b> · ${dif === 0 ? '<span style="color:#34d27b">confere ✔</span>' : '<b style="color:#ef5350">diferença ' + (dif > 0 ? "+" : "") + dif + " fardo(s)</b>"}</div>`; });
-  if (semN) h += `<div class="muted" style="margin-top:6px">${semN} pesada(s) sem nome de operador (valem normalmente).</div>`;
   if (semQ) h += `<div class="muted" style="margin-top:6px">${semQ} pesada(s) sem quantidade de fardos informada (contadas como 1).</div>`;
   al.forEach(a => { const A = a.antes || {}, D = a.depois || null; h += `<div style="margin-top:6px;border-top:1px solid #2a3f4f;padding-top:4px"><b>${a.tipo === "eliminar" ? "Eliminada" : "Alterada"}</b> ${esc(a.hora)} por ${esc(a.operador || "sem nome")}: ${esc(A.material || "")} ${A.fardos || 0} fardo(s) ${fmtNum(Math.round(A.kg || 0))} kg${D ? " → " + esc(D.material || "") + " " + (D.fardos || 0) + " fardo(s) " + fmtNum(Math.round(D.kg || 0)) + " kg" : ""}<br><span class="muted">Motivo: ${esc(a.motivo || "")}</span></div>`; });
   return h + "</div>";
@@ -5550,11 +5549,20 @@ async function ocrDaFoto(id, foto){
 }
 function reduzirFoto(file){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.6)); }; im.onerror = no; im.src = u; }); }
 const soltas = () => pesDocsT.filter(p => p.leitura === "carregamento" && !p.kid && p.data === diaKey(new Date()));
+const autoLig = new Set();
+function autoLigar(at){
+  if (!at || !ehAdmin) return;
+  const L = soltas().filter(p => p.ms >= (at.inicio_ms || 0) - 60000 && !autoLig.has(p.id)); if (!L.length) return;
+  L.forEach(p => autoLig.add(p.id));
+  const wb = writeBatch(db); L.forEach(p => wb.update(doc(db, COL_PES, p.id), { carga: at.nome || "", carregamento_id: at.id }));
+  wb.commit().catch(() => L.forEach(p => autoLig.delete(p.id)));
+}
 function renderCarAtual(){
   const el = $("carAtual"); if (!el) return;
   const at = carregs.find(k => k.status === "andamento"), hh = ms => ms ? new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—";
   const dados = k => { const L = (typeof pesDocs !== "undefined" ? pesDocs : []).filter(p => p.kid === k.id); return { n: L.length, kg: L.reduce((s, p) => s + (p.peso || 0), 0) }; };
   const foto = k => k.foto ? `<img src="${k.foto}" data-kfoto="${esc(k.id)}" style="height:64px;border-radius:8px;cursor:pointer;border:1px solid var(--line)">` : "";
+  try { autoLigar(at); } catch (e) {}
   let h = `<b>Carregamento atual</b>`;
   if (at){ const d = dados(at); h += `<div style="display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap">${foto(at)}<div style="flex:1;min-width:180px"><span class="badge b-ok">● Em andamento</span> <span class="muted">desde ${hh(at.inicio_ms)} · ${esc(at.origem === "erp" ? "ERP" : (at.operador || "app"))}</span>
       <div style="margin-top:6px"><label class="muted" style="font-size:12px">Placa</label> <input class="input" id="kPlacaE" value="${esc(at.placa || (ocrPlaca[at.id] && ocrPlaca[at.id].v) || "")}" maxlength="8" style="width:120px;text-transform:uppercase" ${ehAdmin ? "" : "disabled"}> ${ehAdmin ? `<button class="btn xs" data-kplaca="${esc(at.id)}">Salvar placa</button>` : ""} ${ehAdmin ? `<label class="btn xs" style="cursor:pointer">📷 ${at.foto ? "Trocar foto" : "Foto da placa"}<input type="file" accept="image/*" capture="environment" data-kfotoin="${esc(at.id)}" style="display:none"></label>` : ""}${at.foto ? ` <button class="btn xs" data-kler="${esc(at.id)}">Ler da foto</button>` : ""}<div class="muted" style="font-size:12px;margin-top:3px">${!at.placa && ocrPlaca[at.id] ? (ocrPlaca[at.id].st === "lendo" ? "Lendo a placa da foto…" : ocrPlaca[at.id].st === "ok" ? "Placa lida da foto — confira, corrija se precisar e clique em Salvar placa." : "Não consegui ler a placa da foto — digite.") : ""}</div></div>
