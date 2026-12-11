@@ -218,12 +218,14 @@ $("bVolta").onclick = () => { material = ""; ls.set("cgMat", ""); qtd = 0; mostr
 $("qtd").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; qtd = Number(b.dataset.q); vibra(25); pinta(); };
 
 /* ---------- balança ao vivo ---------- */
+function aplicaBal(d){ const ms = Number(d.ms) || 0; if (bal && ms < (bal.ms || 0)) return; bal = { kg: Number(d.kg), est: d.estavel === true, ms: ms, rec: Date.now() }; }
 try {
   onSnapshot(doc(db, "teste_balanca", "atual"), s => {
-    const d = s.data(); if (!d) return;
-    bal = { kg: Number(d.kg), est: d.estavel === true, ms: Number(d.ms) || 0, rec: Date.now() };
+    const d = s.data(); if (!d) return; aplicaBal(d);
   }, err => { bal = null; erroLeitura = err && err.code ? err.code : "erro"; });
 } catch (e) {}
+/* peso ao vivo tambem pelo Realtime Database (mais rapido e sem custo por leitura); vale o dado mais novo */
+try { import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js").then(m => { const rdb = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); m.onValue(m.ref(rdb, "balanca/atual"), s => { const d = s.val(); if (d) aplicaBal(d); }, () => {}); }).catch(() => {}); } catch (e) {}
 /* quando o escritorio encerra o carregamento no ERP: mostra o aviso, zera o resumo e limpa o campo Carga */
 try { onSnapshot(doc(db, "teste_balanca", "encerrado"), s => {
   const d = s.data(); if (!d || !d.ms || d.ms <= encMs) return;
