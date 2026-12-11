@@ -4295,14 +4295,13 @@ function montarViewBalanca(){
   const sec = $("v-balanca");
   sec.innerHTML = `<div id="balHeadStash"><div id="balHead" class="bal-head"><div class="seg" id="balTabs"><button data-baltab="prod">Produção do dia</button><button data-baltab="todos" class="on">Todos os pesos</button></div><span class="muted bal-desc">Todo peso estável na balança (dia e hora) e o que o operador gravou com material no celular. Aprovar marca o fardo como conferido; ainda não altera o estoque.</span></div></div>
     <div class="bal-top"><div><div id="balKpiBox" class="hide"><div class="kpis k4" id="balKpis"></div>
-    <h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
-    <div class="table-wrap bal-scroll"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div>
+    <div class="hide"><h3 style="margin:14px 0 6px">Fardos gravados por material</h3>
+    <div class="table-wrap bal-scroll"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">kg aprovado</th><th class="num">kg pendente</th></tr></thead><tbody id="balResumo"></tbody></table></div></div>
     <div class="toolbar" style="margin-top:12px"><select class="input" id="balDiaSel" style="max-width:200px"></select>
       <select class="input" id="balStSel" style="max-width:220px"><option value="">Todas as situações</option><option value="pesou">Só pesou</option><option value="pend">Gravado · pendente</option><option value="aprov">Aprovado</option><option value="desc">Descartado</option></select>
       <button class="btn sm pri" data-bal="todos" id="balTodos">Aprovar pendentes</button> <button class="btn sm" data-bal="add" id="balAdd">Adicionar peso</button> <button class="btn sm" data-exphist="1">Exportar histórico (Excel)</button> <button class="btn sm danger" data-bal="limpar" id="balLimpar">Limpar repetidos de 03/12</button></div>
     <div style="display:flex;align-items:baseline;gap:12px;margin:12px 0 6px;flex-wrap:wrap"><h3 style="margin:0">Pesos estáveis</h3><span class="muted" id="balInfo"></span></div>
-    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div></div></div><div id="balLive" class="bal-live"></div></div>
-    <div id="balProdBox"></div>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th class="num">Peso (kg)</th><th>Situação</th><th>Material</th><th></th></tr></thead><tbody id="balLista"></tbody></table></div></div><div id="balProdBox"></div></div><div id="balLive" class="bal-live"></div></div>
     <div id="balTodosBox" class="hide"><div id="balErro"></div></div>`;
   sec.querySelectorAll("[data-baltab]").forEach(b => b.addEventListener("click", () => { balTab = b.dataset.baltab; renderBalanca(); }));
   $("balDiaSel").addEventListener("change", e => { balDia = e.target.value; renderBalanca(); });
@@ -4756,7 +4755,7 @@ function renderCarBal(soTotal){
   }).join("") || vazio(6, "Nenhum peso estável neste intervalo.");
 }
 /* ===== PRODUÇÃO PELA BALANÇA: tudo que a balança registrar fora de um carregamento (da abertura à finalização da carga) é produção, um fardo por vez ===== */
-let balTab = "todos", balProdDia = "";
+let balTab = "todos", balProdDia = "", balProdAberto = null;
 const PROD_FIM_H = 22, PAUSA_MIN = 30;
 function carPeriodos(){
   const m = {};
@@ -4769,11 +4768,10 @@ function renderBalProd(){
   const box = $("balProdBox"); if (!box) return;
   if (!box.dataset.ok){
     box.dataset.ok = "1";
-    box.innerHTML = `<div class="toolbar" style="gap:8px"><button class="btn sm" data-bp="ant">◀ Dia anterior</button><input type="date" class="input" id="balProdData" style="max-width:170px"><button class="btn sm" data-bp="prox">Dia seguinte ▶</button><button class="btn sm" data-bp="hoje">Hoje</button><button class="btn sm" data-bp="add">Adicionar peso</button></div>
-      <div class="muted" style="margin:6px 0">Produção = pesos da balança fora de um carregamento, até as 22:00. Um fardo por vez, sem material por enquanto.</div><div id="balProdCorpo"></div>`;
-    $("balProdData").addEventListener("change", e => { balProdDia = e.target.value || balProdDia; renderBalProd(); });
+    box.innerHTML = `<div class="toolbar" style="gap:8px"><button class="btn sm" data-bp="add">Adicionar peso</button></div><div class="muted" style="margin:6px 0">Produção = pesos da balança fora de um carregamento, até as 22:00. Um fardo por vez, sem material por enquanto.</div><div class="muted" id="balProdInfo" style="margin:0 0 8px"></div><div id="balProdCorpo"></div>`;
     box.addEventListener("click", e => {
       const b = e.target.closest("button[data-bp]");
+      const dd = e.target.closest("[data-acc=bpdia]"); if (dd){ const v = dd.dataset.dia; balProdAberto = balProdAberto === v ? "" : v; renderBalProd(); return; }
       if (b){ const k = b.dataset.bp, d = new Date((balProdDia || diaKey(new Date())) + "T12:00:00Z");
         if (k === "ant"){ d.setUTCDate(d.getUTCDate() - 1); balProdDia = d.toISOString().slice(0, 10); } else if (k === "prox"){ d.setUTCDate(d.getUTCDate() + 1); balProdDia = d.toISOString().slice(0, 10); } else if (k === "hoje") balProdDia = diaKey(new Date()); else if (k === "add"){ run(() => balAdicionarPeso(false)); return; }
         renderBalProd(); return; }
@@ -4781,8 +4779,17 @@ function renderBalProd(){
       const ds = e.target.closest("button[data-pdesc]"); if (ds){ run(() => balDescartar(ds.dataset.pdesc)); }
     });
   }
-  if (!balProdDia) balProdDia = diaKey(new Date());
-  $("balProdData").value = balProdDia;
+  const P0 = carPeriodos(), hr0 = e => parseInt(String(e.hora).slice(0, 2), 10) || 0, dias = [...new Set(balEv.filter(e => !e.desc && e.data).map(e => e.data))].sort().reverse();
+  if (balProdAberto === null) balProdAberto = "";
+  const salvo = balProdDia;
+  $("balProdCorpo").innerHTML = dias.map(d => {
+    const pr = balEv.filter(e => !e.desc && e.data === d && !ehCarga(e, P0) && hr0(e) < PROD_FIM_H), kg = pr.reduce((t, e) => t + e.kg, 0), ab = d === balProdAberto;
+    let corpo = ""; if (ab){ balProdDia = d; corpo = balProdCorpoHtml(); }
+    return accHtml("bpdia", d, `${fmtNum(pr.length)} fardo(s) · <b style="color:var(--blue)">${fmtNum(Math.round(kg))} kg</b>`, ab, corpo);
+  }).join("") || '<div class="muted">Nenhum peso registrado.</div>';
+  balProdDia = salvo; $("balProdInfo").textContent = dias.length + " data(s) · mais recente em cima · clique no dia para abrir";
+}
+function balProdCorpoHtml(){
   const P = carPeriodos(), hr = e => parseInt(String(e.hora).slice(0, 2), 10) || 0, hm = e => String(e.hora).slice(0, 5);
   const dia = balEv.filter(e => !e.desc && e.data === balProdDia).sort((a, b) => a.ms - b.ms);
   const car = dia.filter(e => ehCarga(e, P)), livre = dia.filter(e => !ehCarga(e, P)), prod = livre.filter(e => hr(e) < PROD_FIM_H), tarde = livre.filter(e => hr(e) >= PROD_FIM_H);
@@ -4793,7 +4800,7 @@ function renderBalProd(){
   const linhasH = []; for (let h = h0; h <= h1; h++){ const o = porH[h] || { n: 0, kg: 0 }; linhasH.push(`<tr><td>${String(h).padStart(2, "0")}:00</td><td class="num">${fmtNum(o.n)}</td><td class="num"><b>${fmtNum(Math.round(o.kg))}</b></td><td style="width:45%"><div style="height:14px;border-radius:4px;background:var(--blue,#5EAAEC);width:${Math.round(o.kg / maxH * 100)}%"></div></td></tr>`); }
   const pausas = []; for (let i = 1; i < prod.length; i++){ const g = (prod[i].ms - prod[i - 1].ms) / 60000; if (g > PAUSA_MIN) pausas.push(`${hm(prod[i - 1])} – ${hm(prod[i])} (${fmtNum(Math.round(g))} min)`); }
   const nomes = [...new Set(P.filter(p => dia.some(e => e.ms >= p.de && e.ms <= p.ate)).map(p => p.nome).filter(Boolean))];
-  $("balProdCorpo").innerHTML = `<div class="kpis k4">` + kpi("blue", "Produção do dia", fmtNum(Math.round(kg)) + " kg", fmtDiaKey(balProdDia) + " · até 22:00") +
+  return `<div class="kpis k4">` + kpi("blue", "Produção do dia", fmtNum(Math.round(kg)) + " kg", fmtDiaKey(balProdDia) + " · até 22:00") +
       kpi("ok", "Fardos", fmtNum(n), n ? "média " + fmt1.format(media) + " kg" : "") + kpi("vio", "Maior / menor", n ? fmtNum(Math.round(mx)) + " / " + fmtNum(Math.round(mn)) + " kg" : "—", "") +
       kpi("", "No carregamento", fmtNum(car.length) + " peso(s)", fmtNum(Math.round(soma(car))) + " kg" + (nomes.length ? " · " + esc(nomes.join(", ")) : "")) + `</div>` +
     (tarde.length ? `<div class="muted" style="margin:8px 0">Depois das 22:00 (fora da produção do dia): ${fmtNum(tarde.length)} peso(s), ${fmtNum(Math.round(soma(tarde)))} kg.</div>` : "") +
