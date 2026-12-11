@@ -5402,8 +5402,9 @@ const AREAS = [
     { t: "Estoque atual", vs: ["estoque"] }, { t: "Contagem", vs: ["estDia", "conferencia", "estCli"], sub: { estDia: "Estoque diário", conferencia: "Conferência", estCli: "Enviar estoque para cliente" } }, { t: "Movimentos", vs: ["historico"] }] },
   { k: "ana", t: "Análise", e: "📊", d: "Visão geral · tempos", tabs: [
     { t: "Visão geral", vs: ["visao"] }, { t: "Tempos", vs: ["expPatio", "expFat", "expCarga"], sub: { expPatio: "Pátio", expFat: "Nota", expCarga: "Carga" } }] },
-  { k: "cli", t: "Clientes", e: "🤝", d: "Portal · pedidos · materiais e preços", tabs: [
-    { t: "Clientes", vs: ["portal", "pedidos"], sub: { portal: "Portal do cliente", pedidos: "Pedidos" } },
+  { k: "cli", t: "Clientes", e: "🤝", d: "Portal · pedidos", tabs: [
+    { t: "Clientes", vs: ["portal", "pedidos"], sub: { portal: "Portal do cliente", pedidos: "Pedidos" } }] },
+  { k: "matp", t: "Materiais e preços", e: "🏷️", d: "Cadastro de materiais · preços por kg", tabs: [
     { t: "Materiais e preços", vs: ["expMateriais", "expPrecos"], sub: { expMateriais: "Materiais", expPrecos: "Preços" } }] },
   { k: "sis", t: "Sistema", e: "⚙️", d: "Log · bloqueios · backup", tabs: [
     { t: "Log e bloqueios", vs: ["log"] }, { t: "Backup", vs: ["backup"] }] }
