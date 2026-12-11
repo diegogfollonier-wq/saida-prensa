@@ -287,6 +287,9 @@ pinta(); enviarFila();
 (function(){
   const APP = "operador"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
   let ultSig = "", ultW = 0, vooP = false, vooT = 0;
+  /* presenca pelo Realtime Database (sem custo por leitura); se nao carregar, usa o Firestore como antes */
+  let rdbPres = null;
+  try { import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js").then(m => { const r = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); rdbPres = (id, e) => m.set(m.ref(r, "balanca/apps/" + id), e); }).catch(() => {}); } catch (e) {}
   function estado(fechado){
     const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf")) || null;
     return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
@@ -299,7 +302,8 @@ pinta(); enviarFila();
     const e = estado(fechado), agora = Date.now();
     if (vooP && agora - vooT < 20000) return;
     vooP = true; vooT = agora;
-    Promise.resolve(setDoc(doc(db, "teste_balanca", "app_" + pid), e)).catch(() => {}).finally(() => { vooP = false; });
+    const viaFs = () => setDoc(doc(db, "teste_balanca", "app_" + pid), e);
+    Promise.resolve(rdbPres ? rdbPres("app_" + pid, e).catch(viaFs) : viaFs()).catch(() => {}).finally(() => { vooP = false; });
     ultW = agora;
   }
   setInterval(() => {

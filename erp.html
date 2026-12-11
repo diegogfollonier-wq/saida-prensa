@@ -4234,7 +4234,10 @@ document.addEventListener("click", e => { if (e.target.closest("[data-exphist]")
 let liveUnsubs = [];
 function liveLigar(){
   if (liveUnsubs.length || document.visibilityState === "hidden") return;
-  liveUnsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsPres = {}; snap.forEach(dc => { appsPres[dc.id] = dc.data(); }); renderLiveBal(); renderCarApps(); }, () => {}));
+  let appsFs = {}, appsRt = {};
+  const juntaApps = () => { const r = {}; for (const k in appsFs) r[k] = appsFs[k]; for (const k in appsRt) { const d = appsRt[k]; if (!d) continue; if (!r[k] || (Number(d.ms) || 0) >= (Number(r[k].ms) || 0)) r[k] = d; } appsPres = r; renderLiveBal(); renderCarApps(); };
+  liveUnsubs.push(onSnapshot(query(collection(db, "teste_balanca"), where("app", "in", ["operador", "carregamento"])), snap => { appsFs = {}; snap.forEach(dc => { appsFs[dc.id] = dc.data(); }); juntaApps(); }, () => {}));
+  try { import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js").then(m => { const rdb = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); liveUnsubs.push(m.onValue(m.ref(rdb, "balanca/apps"), s => { appsRt = s.val() || {}; juntaApps(); }, () => {})); }).catch(() => {}); } catch (e) {}
   liveUnsubs.push(onSnapshot(doc(db, "teste_balanca", "placa"), snap => { livePlaca = snap.exists() ? snap.data() : null; renderLiveBal(); }, () => {}));
   const aplicaLive = d => { if (!d) return; if (liveBal && (Number(d.ms) || 0) < (Number(liveBal.ms) || 0)) return; liveBal = d; liveBalErro = ""; renderLiveBal(); };
   liveUnsubs.push(onSnapshot(doc(db, "teste_balanca", "atual"), snap => { if (snap.exists()) aplicaLive(snap.data()); else if (!liveBal) { liveBalErro = ""; renderLiveBal(); } }, err => { if (!liveBal || (Date.now() - (Number(liveBal.ms) || 0)) > 120000) { liveBalErro = err && err.code ? err.code : "erro"; renderLiveBal(); } }));
