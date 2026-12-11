@@ -84,7 +84,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <div id="vMat">
     <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
     <div id="kBar" style="margin:8px 0"></div>
-    <input class="carga" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
+    <input class="carga hide" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
     <div class="alertaQ hide" id="avisoPeso">⚠ HÁ PESO NA BALANÇA<small id="avisoPesoTxt"></small></div>
     <button class="op" id="bCorrigir" style="width:100%;min-height:54px;margin:4px 0 6px;font-size:18px">✏️ CORRIGIR ÚLTIMAS 2 ENTRADAS</button>
     <div class="mat">Escolha o material</div>
@@ -164,7 +164,7 @@ let ativo = null, kFotoData = "", residuo = ls.get("cgResid", 0);
 function pintaK(){
   const b = $("kBar"); if (!b) return;
   if (ativo) { b.innerHTML = '<div style="background:#0f3a2a;border:1px solid #34d27b;border-radius:12px;padding:10px;text-align:center"><b style="color:#34d27b">● CARREGAMENTO EM ANDAMENTO</b><div style="opacity:.85;font-size:14px;margin-top:4px">' + (ativo.placa ? "Placa " + ativo.placa + " · " : "") + "desde " + (ativo.hora_inicio || "") + '</div></div>'; $("carga").value = ativo.nome; $("carga").disabled = true; }
-  else { b.innerHTML = '<div style="background:#1b2c3a;border:1px solid #2a4a5e;border-radius:12px;padding:10px;text-align:center;opacity:.85;font-size:14px">Nenhum carregamento aberto · o Diego inicia e finaliza</div>'; $("carga").disabled = false; }
+  else { b.innerHTML = ''; $("carga").disabled = false; }
 }
 onSnapshot(query(collection(db, COL_K), where("status", "==", "andamento")), snap => { let a = null; snap.forEach(d => { const x = Object.assign({ id: d.id }, d.data()); if (!a || (x.inicio_ms || 0) > (a.inicio_ms || 0)) a = x; }); ativo = a; pintaK(); }, () => {});
 function abrirIni(){ kFotoData = ""; $("kPlaca").value = ""; $("kPrev").classList.add("hide"); $("kOcr").textContent = ""; $("kIni").classList.remove("hide"); }
