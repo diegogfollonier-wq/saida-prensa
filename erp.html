@@ -4393,7 +4393,8 @@ function carBalMontar(){
       <label class="muted">Até<br><input type="datetime-local" class="input" id="carBalAte" value="${carAte}"></label>
       <button class="btn sm" data-cartab="res">← Resumo</button><button class="btn sm pri" id="carBalAbrir" data-cb="abrir">Abrir carga</button><button class="btn sm danger hide" id="carBalFechar" data-cb="fechar">Finalizar carga</button>
       <button class="btn sm" data-cb="add">Adicionar peso</button>
-      <button class="btn sm" data-cb="nf">Pedidos NF + MTR (WhatsApp)</button>
+      <button class="btn sm" data-cb="total">Resumo do carregado (WhatsApp)</button>
+      <button class="btn sm" data-cb="nf">Pedido de NF (WhatsApp)</button><button class="btn sm" data-cb="mtr">Pedido de MTR (WhatsApp)</button>
       <button class="btn sm" data-cb="todos">Marcar todos do intervalo</button><button class="btn sm" data-cb="nenhum">Desmarcar todos do intervalo</button></div>
     <div id="carBalEst" class="muted" style="margin:8px 0"></div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div id="carBalApp" style="flex:1 1 520px;min-width:300px"></div><div id="carBalTot" style="flex:0 1 460px;min-width:300px"></div></div>
@@ -4404,7 +4405,7 @@ function carBalMontar(){
   $("carBalAte").addEventListener("change", e => { carAte = e.target.value; renderCarBal(); });
   box.addEventListener("change", e => { const c = e.target.closest("input[data-cbid]"); if (c) run(() => carBalMarcar([c.dataset.cbid], c.checked)); });
   box.addEventListener("click", e => { const af = e.target.closest("button[data-appfim]"); if (af){ run(() => carAppFinalizar(af.dataset.appfim, carNome.trim(), Number(af.dataset.seg))); return; } const dsc = e.target.closest("button[data-descartar]"); if (dsc){ run(() => balDescartar(dsc.dataset.descartar)); return; } const aj = e.target.closest("button[data-ajuste]"); if (aj){ run(() => balAjustarPeso(aj.dataset.ajuste)); return; } const k = e.target.closest("button[data-corte]"); if (k){ run(() => carBalCortar(k.dataset.corte)); return; } const rt = e.target.closest("button[data-reabrirt]"); if (rt){ run(() => carBalReabrirTrecho(rt.dataset.reabrirt)); return; } const re = e.target.closest("button[data-reabrir]"); if (re){ run(() => carBalReabrir(re.dataset.reabrir)); return; }
-    const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; } if (b.dataset.cb === "nf"){ run(() => carBalPedido()); return; }
+    const b = e.target.closest("button[data-cb]"); if (!b) return; if (b.dataset.cb === "abrir"){ run(() => carBalAbrir()); return; } if (b.dataset.cb === "fechar"){ run(() => carBalFechar()); return; } if (b.dataset.cb === "add"){ run(() => balAdicionarPeso(true)); return; } if (b.dataset.cb === "nf" || b.dataset.cb === "mtr" || b.dataset.cb === "total"){ run(() => carBalPedido(b.dataset.cb)); return; }
     const ids = carBalLinhas().filter(l => !l.outra).map(l => l.e.id); run(() => carBalMarcar(ids, b.dataset.cb === "todos")); });
 }
 
@@ -4561,7 +4562,8 @@ document.addEventListener("click", e => {
   else if (a.dataset.penv) run(() => carEnviarPedido(a.dataset.penv, carTopoSel.nome, carTopoSel.seg));
   else if (a.dataset.topfim) run(() => carAppFinalizar("reabrir", carTopoSel.nome, carTopoSel.seg));
 });
-async function carBalPedido(){
+async function carBalPedido(modo){
+  modo = modo || "nf";
   const nome = carNome.trim(), n = normCarga(nome), app = carRecsApp(n, carSel ? carSel.seg : undefined, carSel ? carSel.dia : undefined);
   const cam = (app.length && carDadosSeg(n, carSegApp(n, app[0].ms))) || carDadosCaminhao(nome);
   const mine = Object.values(balCarga).filter(c => n && normCarga(c.carga) === n);
@@ -4570,7 +4572,7 @@ async function carBalPedido(){
   if (app.length) app.forEach(p => { const m = p.rot || p.material || ""; por[m] = (por[m] || 0) + p.peso; fard[m] = (fard[m] || 0) + (p.fardos || 1); });
   else mine.forEach(c => { const m = c.material || ""; por[m] = (por[m] || 0) + (Number(c.kg) || 0); });
   const total = Object.values(por).reduce((t, v) => t + v, 0), semMat = por[""] || 0;
-  const r = await abrirModal({ livre: true, titulo: "Pedidos de NF e MTR", ok: "Abrir NF no WhatsApp",
+  const TIT = { nf: "Pedido de NF", mtr: "Pedido de MTR", total: "Resumo do carregado" }, r = await abrirModal({ livre: true, titulo: TIT[modo], ok: "Abrir no WhatsApp",
     html: `<div class="txt">Carga <b>${esc(nome)}</b> · <b>${fmtNum(Math.round(total))} kg</b>${semMat ? `<br><span class="warn">${fmtNum(Math.round(semMat))} kg ainda sem material (vai como "material a definir" na NF).</span>` : ""}</div>
       ${app.length ? `<br><span class="muted">Pesos do app de carregamento: ${fmtNum(app.length)} pesada(s).</span>` : ""}
       <label>Empresa / cliente</label><input class="input" type="text" data-mf="cliente" value="${esc(cam.cliente || nome)}">
@@ -4584,13 +4586,13 @@ async function carBalPedido(){
   const totTxt = fmtNum(Math.round(total)) + " kg";
   const nf = "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*";
   const mtr = "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + data + "\n*Peso total: " + totTxt + "*";
-  try { await navigator.clipboard.writeText(nf); } catch (e) {}
-  window.open("https://wa.me/?text=" + encodeURIComponent(nf), "_blank");
-  const r2 = await abrirModal({ livre: true, titulo: "Agora o MTR", ok: "Abrir MTR no WhatsApp",
-    html: `<div class="txt">Pedido de NF aberto no WhatsApp. Depois de enviar, toque abaixo para abrir o pedido de MTR.</div>` });
-  if (!r2) return;
-  try { await navigator.clipboard.writeText(mtr); } catch (e) {}
-  window.open("https://wa.me/?text=" + encodeURIComponent(mtr), "_blank");
+  const totF = Object.values(fard).reduce((t, v) => t + v, 0);
+  const linhasT = Object.keys(por).filter(m => m).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + (fard[m] ? fard[m] + (fard[m] > 1 ? " fardos" : " fardo") + " · " : "") + fmtNum(Math.round(por[m])) + " kg");
+  if (semMat) linhasT.push("• Material a definir: " + fmtNum(Math.round(semMat)) + " kg");
+  const resumo = "*Resumo do carregamento – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhasT.join("\n") + "\n\n*Total: " + (totF ? totF + (totF > 1 ? " fardos · " : " fardo · ") : "") + totTxt + "*";
+  const msg = modo === "mtr" ? mtr : modo === "total" ? resumo : nf;
+  try { await navigator.clipboard.writeText(msg); } catch (e) {}
+  window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
 }
 /* Pedido de NF e MTR direto da Base Diária (caçamba/granel ou coleta sem contagem de fardos): materiais e kg digitados */
 async function pedirNfMtr(n){
@@ -5952,7 +5954,7 @@ function montarViewInicio(){
     const c = e.target.closest("[data-car]"); if (c){ carTab = "rfid"; irPara("carregamentos"); return abrirDia("car", c.dataset.car, true); }
     const v = e.target.closest("button[data-v]"); if (v){ irPara(v.dataset.v); if (v.dataset.bd) bdAba(v.dataset.bd); }
   });
-  const ab = $("areaBar"); ab.addEventListener("click", e => { if (e.target.closest("[data-go-home]")) return irPara("inicio"); const b = e.target.closest("button[data-v]"); if (b){ irPara(b.dataset.v); if (b.dataset.bd) bdAba(b.dataset.bd); } });
+  const ab = $("areaBar"); ab.addEventListener("click", e => { if (e.target.closest("[data-go-home]")) return irPara("inicio"); const b = e.target.closest("button[data-v]"); if (b){ const bd = b.dataset.bd; irPara(b.dataset.v); if (bd){ bdAba(bd); setTimeout(() => bdAba(bd), 60); } } });
   const fecha = () => { $("sidebarEl").classList.remove("open"); $("drawerBg").classList.add("hide"); };
   $("tbMenu").addEventListener("click", () => irPara("inicio")); $("tbSair").addEventListener("click", () => $("btnSair").click());
   $("drawerBg").addEventListener("click", fecha); window.fecharDrawer = fecha;
