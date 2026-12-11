@@ -67,6 +67,7 @@ input,select{font:inherit;color:var(--txt)}
 #v-carregamentos[data-cv=lista] #carAtual,#v-carregamentos[data-cv=lista] #carApps,#v-carregamentos[data-cv=lista] #carTopoLista,#v-carregamentos[data-cv=lista] #carTopoTot{display:none}
 #v-carregamentos[data-cv=detalhe] #carAtual,#v-carregamentos[data-cv=detalhe] #carApps{display:none}#v-carregamentos[data-cv=detalhe] #carUltimos{order:-1;margin:0 0 12px!important}
 #v-carregamentos[data-cv=ativo] #carUltimos{display:none}#carIniBtn{display:none}#v-carregamentos[data-cv=lista] #carIniBtn{display:block;margin:6px 0 16px}
+#v-estoque.est-cont .toolbar,#v-estoque.est-cont .table-wrap{display:none}
 .corr-m{display:none}.car-mini{display:none}.car-topo{display:grid;grid-template-columns:minmax(340px,1.7fr) minmax(250px,1fr) minmax(250px,1fr);gap:14px;align-items:start;margin:0 0 14px}@media(max-width:1000px){.car-topo{grid-template-columns:minmax(0,1fr)}.car-topo>*,#carAtual,#carApps,#carTopoLista,#carTopoTot,#carLive,#carUltimos{min-width:0;max-width:100%;box-sizing:border-box}#carTopoLista .car-rol{overflow-x:hidden!important}#carTopoLista table{table-layout:auto;font-size:14px}#carTopoLista th,#carTopoLista td{padding:8px 5px!important}#carTopoLista th:nth-child(5),#carTopoLista td:nth-child(5){display:none}#carTopoLista td.ac{white-space:nowrap}#carTopoLista td.ac .btn{padding:6px 8px}#carTopoLista td.ac [data-pedt],#carTopoLista td.ac [data-pdel]{display:none}#carTopoLista td.ac .corr-m{display:inline-block;padding:8px 14px;font-size:14px}#carTopoTot [style*="font-size:72px"]{font-size:56px!important}#carApps{overflow-x:auto}.car-col{display:contents}#carAtual{order:1;position:relative}.car-mini{display:block;position:absolute;right:16px;bottom:16px;width:36%;text-align:center;background:rgba(94,170,236,.10);border:1px solid #2a5a78;border-radius:14px;padding:8px 6px}.car-mini small{display:block;font-size:11px;color:#9bb4c4}.car-mini b{display:block;font-size:34px;line-height:1.1}.car-mini i{display:block;font-style:normal;font-size:12.5px;font-weight:700}#carTopoTot{order:2}#carTopoLista{order:3}#carLive{order:4}#carApps{order:5}#carUltimos{order:6}}
 #v-expNotas .acc{max-width:none;width:100%}
 .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:22px}
@@ -1079,7 +1080,23 @@ function preencherSelectMat(id){
   sel.value = mats.includes(atual) ? atual : "";
 }
 
+function renderEstContagem(){
+  const sec = $("v-estoque"); if (!sec) return false;
+  const S = edSerie(); if (!S.length){ sec.classList.remove("est-cont"); return false; }
+  const AT = edAtual(), v = AT.v, ult0 = S[S.length - 1], PMX = pesoMedios();
+  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
+  let kgT = 0, kn = 0; mats.forEach(m => { const k = kgE(m, v[m]); if (k != null){ kgT += k; kn++; } });
+  const tot = edTotal(v);
+  sec.classList.add("est-cont");
+  $("teQtd").textContent = edF(tot); $("tePeso").textContent = kn ? fmtNum(Math.round(kgT)) : "—";
+  $("teFiltro").textContent = "· contagem de " + fmtDiaKey(ult0.data) + (Object.keys(AT.aj).length ? " − NFs" : ""); $("teFiltro").classList.remove("hide");
+  const p = sec.querySelector(".page-head p"); if (p) p.textContent = "Estoque do pátio pela contagem diária (peso estimado pelo peso médio dos fardos).";
+  $("teMat").innerHTML = mats.map(m => { const q = v[m], k = kgE(m, q), un = ED_FARDOS.includes(m) ? "fardo(s)" : "";
+    return `<div class="te-m ${q ? "" : "zero"}"><div class="n">${esc(rotMat(m))}</div><div class="q">${edF(q)}<small>${un}</small></div><div class="p">${k != null ? fmtNum(Math.round(k)) + " kg" : "—"}</div></div>`; }).join("");
+  return true;
+}
 function renderEstoque(){
+  try { if (renderEstContagem()) return; } catch (e) { console.warn("estContagem", e); }
   const termo = $("fEst").value.trim().toLowerCase(), mat = $("fEstMat").value;
   let lista = estoque.filter(e => (!mat || e.material === mat) && (!termo || e.epc.toLowerCase().includes(termo) || e.material.toLowerCase().includes(termo)));
   const k = sortEst.k, d = sortEst.dir;
@@ -3915,6 +3932,7 @@ function montarViewEstDia(){
   $("edJanSel").addEventListener("change", e => { edJan = e.target.value; renderEstDia(); });
 }
 function renderEstDia(){
+  try { renderEstContagem(); } catch (e) { console.warn("estContagem", e); }
   try{ renderKpisEGraficos(); }catch(e){ console.warn("visao", e); }
   const sec = $("v-estDia"); if (!sec || !$("edCards")) return;
   $("edErro").innerHTML = estErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso aos dados de estoque.</b> <span class="muted">${esc(estErro)}</span></div>` : "";
@@ -5381,7 +5399,7 @@ const AREAS = [
     { t: "Balança", vs: ["balanca", "pesTeste"], sub: { balanca: "Balança da prensa", pesTeste: "Pesagens (teste)" } },
     { t: "Prensa", vs: ["prensa", "prensaV"], sub: { prensa: "RFID", prensaV: "Veolia" } }] },
   { k: "est", t: "Estoque", e: "📦", d: "Fardos · contagens · movimentos", tabs: [
-    { t: "Contagem", vs: ["estDia", "conferencia", "estCli"], sub: { estDia: "Estoque diário", conferencia: "Conferência", estCli: "Enviar estoque para cliente" } }, { t: "Estoque atual", vs: ["estoque"] }, { t: "Movimentos", vs: ["historico"] }] },
+    { t: "Estoque atual", vs: ["estoque"] }, { t: "Contagem", vs: ["estDia", "conferencia", "estCli"], sub: { estDia: "Estoque diário", conferencia: "Conferência", estCli: "Enviar estoque para cliente" } }, { t: "Movimentos", vs: ["historico"] }] },
   { k: "ana", t: "Análise", e: "📊", d: "Visão geral · tempos", tabs: [
     { t: "Visão geral", vs: ["visao"] }, { t: "Tempos", vs: ["expPatio", "expFat", "expCarga"], sub: { expPatio: "Pátio", expFat: "Nota", expCarga: "Carga" } }] },
   { k: "cli", t: "Clientes", e: "🤝", d: "Portal · pedidos · materiais e preços", tabs: [
