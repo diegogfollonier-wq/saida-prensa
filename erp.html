@@ -1502,7 +1502,8 @@ let ehAdmin = false, emailAtual = "";
 /* Permissões por usuário (não-administradores): lista de telas liberadas. Quem não está aqui só vê o início. */
 const PERMISSOES = [
   { email: "reginaldo@ciclare.com.br", views: ["inicio", "expNotas", "estDia"] },
-  { email: "pedro@ciclare.com.br", views: ["inicio", "expNotas", "estDia", "visao"] }
+  { email: "pedro@ciclare.com.br", views: ["inicio", "expNotas", "estDia", "visao"] },
+  { email: "fabio@ciclare.com.br", views: ["inicio", "estoque", "estDia"] }
 ];
 const permDe = () => PERMISSOES.find(x => emailAtual === x.email) || { views: ["inicio"] };
 const podeVer = v => ehAdmin || permDe().views.includes(v);
@@ -3281,6 +3282,14 @@ function matsDeNF(texto, pesoNF){
     else if (/FERRO|ACO/.test(d)) nome = "Ferroso";
     else { const cand = PRECOS_SEED.map(p => p[0]).filter(p => d.includes(pvNorm(p))).sort((a, b) => b.length - a.length)[0]; if (cand) nome = cand; }
     const ex = out.find(o => o.m === nome); if (ex) ex.q = Math.round((ex.q + q) * 100) / 100; else out.push({ m: nome, q: Math.round(q * 100) / 100, u: "kg" });
+  }
+  if (!out.length){   // layout novo da DANFE: "PEBD-CR - Plástico Cristal  CST  1.270,0000  1,95 ... [KG]"
+    const re2 = /\b([A-Za-z]{2,6})-[A-Za-z0-9]{1,5}\s+-\s+(.{3,60}?)\s+(?:CST\s+)?(\d{1,3}(?:\.\d{3})*,\d{4})\s+[\d.]+,\d{2}\s+[\d.]+,\d{2}/gi;
+    let y; while ((y = re2.exec(T))){
+      const q = Number(y[3].replace(/\./g, "").replace(",", ".")), desc = y[2].trim().replace(/^Pl[aá]stico\s+/i, "").replace(/colorido/i, "Cor"), d = pvNorm(y[1] + " " + desc);
+      let nome = y[1].toUpperCase() + " " + desc; const cand = PRECOS_SEED.map(p => p[0]).filter(p => d.includes(pvNorm(p))).sort((a, b) => b.length - a.length)[0]; if (cand) nome = cand;
+      const ex = out.find(o => o.m === nome); if (ex) ex.q = Math.round((ex.q + q) * 100) / 100; else out.push({ m: nome, q: Math.round(q * 100) / 100, u: "kg" });
+    }
   }
   if (!out.length) return [];
   const soma = out.reduce((a, o) => a + o.q, 0);
@@ -6108,7 +6117,7 @@ $("selConf").addEventListener("change", () => { renderConferencia(); desenharGra
 let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(desenharGraficos, 150); });
 
 /* ---------- login ---------- */
-const USUARIOS_OK = ["diego"], EMAILS_OK = ["pedro@ciclare.com.br", "reginaldo@ciclare.com.br"];
+const USUARIOS_OK = ["diego"], EMAILS_OK = ["pedro@ciclare.com.br", "reginaldo@ciclare.com.br", "fabio@ciclare.com.br"];
 const nomeUsuario = em => { const l = String(em || "").split("@")[0]; return /@(ecotriagem\.app|ciclare\.com\.br)$/.test(em || "") ? l.charAt(0).toUpperCase() + l.slice(1) : (em || ""); };
 $("formLogin").addEventListener("submit", async ev => {
   ev.preventDefault();
