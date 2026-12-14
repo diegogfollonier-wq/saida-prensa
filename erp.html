@@ -3344,21 +3344,24 @@ async function anexarDoc(n, tipo){
     const f = lerTicketTexto(L.texto), hT = horasTicket(L.texto), sug = f.peso || (n.peso ? (f.nums.find(v => Math.abs(v - n.peso) / n.peso < 0.1) || null) : null);
     r = await abrirModal({ titulo: "Ticket da Veolia · conferir antes de gravar", ok: "Gravar peso Veolia", html: nota + prev + avL
       + campo("Peso Veolia (kg)", inp("veolia", sug ? String(sug).replace(".", ",") : "", 'inputmode="decimal"'))
+      + (n.veolia > 0 ? `<label class="ck" style="margin-top:6px"><input type="checkbox" data-mf="soma" checked> 2º ticket da mesma NF: <b>somar</b> aos ${fmtNum(n.veolia)} kg já lançados</label>` : "")
       + `<div class="txt" style="margin-top:8px">Horários do pátio. A <b>saída</b> é a do ticket${hT.sai ? " (li " + hT.sai + "; corrija se precisar)" : " (não consegui ler; preencha)"}. A <b>entrada</b> no pátio${n.ent ? " já estava lançada" : " ainda está em branco; preencha se souber"}${hT.ent ? ". O ticket marca entrada na balança da Veolia às " + hT.ent + ", que não é a entrada no pátio" : ""}.</div>`
       + grid(campo("Hora de entrada", inp("ent", n.ent || "", 'type="time"')) + campo("Hora de saída", inp("sai", hT.sai || n.sai || "", 'type="time"')))
       + (f.nums.length ? `<div class="txt">Valores encontrados no ticket: ${f.nums.map(v => `<b>${fmtNum(v)}</b>`).join(" · ")}${n.peso ? `<br>Peso da NF desta carga: <b>${fmtNum(n.peso)} kg</b>` : ""}</div>` : "") + bruto,
       validar: d => !(lerBR(d.veolia) > 0) ? "Informe o peso Veolia em kg." : "",
       aoAbrir: () => {
         const el = document.createElement("div"); el.className = "txt"; el.id = "tkDif"; $("mCorpo").appendChild(el);
-        const calc = () => { const v = lerBR((($("mCorpo").querySelector("[data-mf=veolia]") || {}).value) || ""); if (!(v > 0)){ el.innerHTML = ""; return; }
+        const calc = () => { let v = lerBR((($("mCorpo").querySelector("[data-mf=veolia]") || {}).value) || ""); if (!(v > 0)){ el.innerHTML = ""; return; }
+          { const sm = $("mCorpo").querySelector("[data-mf=soma]"); if (sm && sm.checked && n.veolia > 0) v += n.veolia; }
           if (!(n.peso > 0)){ el.innerHTML = ""; if (ehCRFerroso(n)){ const dv = divideCR(v); el.innerHTML = `<b>CR Metais (ferroso):</b> o peso do ticket vale para a NF e o MTR. Será gravado ${fmtNum(dv[0].q)} kg de Ferroso (70%) e ${fmtNum(dv[1].q)} kg de Fluffy (30%).`; } return; }
           const d = v - n.peso, pc = Math.abs(d) / n.peso * 100; el.innerHTML = pc > 1.5 ? `<span style="color:var(--err)">⚠ Diferença de ${d > 0 ? "+" : ""}${fmtNum(d)} kg (${pc.toFixed(1).replace(".", ",")}%) em relação ao peso da NF.</span>` : `Diferença de ${d > 0 ? "+" : ""}${fmtNum(d)} kg em relação à NF: dentro do normal.`;
           if (ehCRFerroso(n)){ const dv = divideCR(v); el.innerHTML += `<br><b>CR Metais (ferroso):</b> o peso do ticket vale para a NF e o MTR. Será gravado ${fmtNum(dv[0].q)} kg de Ferroso (70%) e ${fmtNum(dv[1].q)} kg de Fluffy (30%).`; } };
         $("mCorpo").addEventListener("input", calc); calc(); } });
     if (!r) return;
-    upd = { peso_veolia: Math.round(lerBR(r.veolia) * 100) / 100 };
-    if (r.ent) upd.entrada_patio = r.ent;
-    if (r.sai) upd.saida_patio = r.sai;
+    const somar = Boolean(r.soma) && n.veolia > 0;
+    upd = { peso_veolia: Math.round((lerBR(r.veolia) + (somar ? n.veolia : 0)) * 100) / 100 };
+    if (r.ent) upd.entrada_patio = (somar && n.ent && n.ent < r.ent) ? n.ent : r.ent;
+    if (r.sai) upd.saida_patio = (somar && n.sai && n.sai > r.sai) ? n.sai : r.sai;
     if (ehCRFerroso(n)){ upd.materiais = divideCR(upd.peso_veolia); upd.auto_sync = false; }
   } else if (tipo === "mtr"){
     const m = mtrLerTexto(L.texto) || { mtr: ((L.texto.match(/\b2\d{9}\b/) || [""])[0]) }, sg = mtrSugestoes(n);
