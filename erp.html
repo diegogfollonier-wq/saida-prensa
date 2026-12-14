@@ -3987,7 +3987,7 @@ function renderEstDia(){
   const sw = semanaIni(ult.data), swA = addDiasIso(sw, -7), med = (ini, m) => { const v = S.filter(c => semanaIni(c.data) === ini && c.v[m] != null).map(c => c.v[m]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   $("edSemA").textContent = "Semana de " + fmtDiaKey(sw).slice(0, 5); $("edSemB").textContent = "Semana de " + fmtDiaKey(swA).slice(0, 5);
   const lim30 = addDiasIso(ult.data, -30);
-  $("edSem").innerHTML = ED_FARDOS.filter(m => ult.v[m] != null).map(m => {
+  $("edSem").innerHTML = ED_FARDOS.concat(["PP vol", "PEAD vol", "Papelão"]).filter(m => ult.v[m] != null).map(m => {
     const a = med(sw, m), b = med(swA, m), d = a != null && b != null ? a - b : null; let pk = null; S.filter(c => c.data >= lim30 && c.v[m] != null).forEach(c => { if (!pk || c.v[m] > pk.q) pk = { q: c.v[m], d: c.data }; });
     return `<tr><td>${badgeMat(m)}</td><td class="num">${edF(a)}</td><td class="num">${edF(b)}</td><td class="num" style="color:var(--${d == null ? "muted" : d > 0 ? "blue" : "warn"})">${d == null ? "—" : (d > 0 ? "+" : "") + edF(d)}</td><td class="num">${pk ? edF(pk.q) + ' <span class="muted">(' + fmtDiaKey(pk.d).slice(0, 5) + ")</span>" : "—"}</td></tr>`;
   }).join("") || vazio(5, "—");
@@ -4526,7 +4526,7 @@ async function carEncerrar(nome){
   const pm = {}; L.forEach(p => { const m = p.rot || p.material || "Material a definir"; (pm[m] ||= { f: 0, kg: 0 }); pm[m].f += p.fardos || 1; pm[m].kg += p.peso; });
   const mats = Object.keys(pm).sort((a, b) => pm[b].kg - pm[a].kg).map(m => ({ m, q: pm[m].f, u: "fardos" }));
   const obsApp = "App de carregamento: " + tf + " fardo(s), " + fmtNum(Math.round(tk)) + " kg (" + Object.keys(pm).map(m => m + " " + fmtNum(Math.round(pm[m].kg)) + " kg").join(", ") + ")";
-  let ex = expNotas.find(x => !x.nf && normPlaca(x.placa) === placaN && x.data === dia && pvNorm(x.cliente) === pvNorm(cli)), trocaPlaca = false;
+  let ex = expNotas.filter(x => x.status !== "Cancelada" && placaN && normPlaca(x.placa) === placaN && x.data === dia && pvNorm(x.cliente) === pvNorm(cli)).sort((a, b) => (b.nf ? 1 : 0) - (a.nf ? 1 : 0))[0], trocaPlaca = false;
   if (!ex){
     const cand = expNotas.filter(x => !x.nf && x.data === dia && pvNorm(x.cliente) === pvNorm(cli) && x.status !== "Cancelada");
     if (cand.length){
@@ -4539,7 +4539,7 @@ async function carEncerrar(nome){
   }
   let notaId = "";
   try {
-    if (ex){ notaId = ex.id; await updateDoc(doc(db, COL_EXP, ex.id), Object.assign(trocaPlaca ? { placa: placaN } : {}, { peso_kg: Math.round(tk), materiais: mats, hr_inicio: ex.hi || hm(ini), hr_final: ex.hf || hm(fimMs), obs: ex.obs ? ex.obs + " | " + obsApp : obsApp })); }
+    if (ex){ notaId = ex.id; await updateDoc(doc(db, COL_EXP, ex.id), Object.assign(trocaPlaca ? { placa: placaN } : {}, ex.nf ? {} : { peso_kg: Math.round(tk) }, { materiais: mats, hr_inicio: ex.hi || hm(ini), hr_final: ex.hf || hm(fimMs), obs: ex.obs ? ex.obs + " | " + obsApp : obsApp })); }
     else { notaId = "CAM" + dia.replace(/-/g, "") + "_" + (placaN || "S") + "_" + t.toString(36);
       await setDoc(doc(db, COL_EXP, notaId), { data: dia, cliente: cli, placa: placaN, mtr: "", nf: "", peso_kg: Math.round(tk), peso_veolia: null, valor: null, materiais: mats, obs: obsApp, status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: hm(ini), hr_final: hm(fimMs), origem: "app carregamento", criado_em: serverTimestamp() }); }
   } catch (e) { console.warn("base diaria:", e); aviso("Encerrou, mas não consegui lançar na Base Diária: " + (e && e.message ? e.message : e), true); notaId = ""; }
@@ -5897,12 +5897,12 @@ async function lancarCarregamentoBase(kid){
   const pm = {}; L.forEach(p => { const m = p.rot || p.material || "Material a definir"; (pm[m] ||= { f: 0, kg: 0 }); pm[m].f += p.fardos || 1; pm[m].kg += p.peso; });
   const mats = Object.keys(pm).sort((a, b) => pm[b].kg - pm[a].kg).map(m => ({ m, q: pm[m].f, u: "fardos" }));
   const obsApp = "App de carregamento: " + tf + " fardo(s), " + fmtNum(Math.round(tk)) + " kg (" + Object.keys(pm).map(m => m + " " + fmtNum(Math.round(pm[m].kg)) + " kg").join(", ") + ")";
-  const cand = expNotas.filter(x => !x.nf && x.data === dia && (!pl || normPlaca(x.placa) === pl) && (!cli || pvNorm(x.cliente) === pvNorm(cli)));
+  const cand = expNotas.filter(x => x.status !== "Cancelada" && x.data === dia && (!pl || normPlaca(x.placa) === pl) && (!cli || pvNorm(x.cliente) === pvNorm(cli))).sort((a, b) => (b.nf ? 1 : 0) - (a.nf ? 1 : 0));
   const ex = cand[0];
-  const txt = ex ? `Vai preencher a linha existente: <b>${esc(ex.cliente)}</b> · ${esc(fmtPlaca(ex.placa))} · ${fmtIso(ex.data)}.` : `Não achei linha sem NF com cliente <b>${esc(cli || "—")}</b>, placa <b>${esc(fmtPlaca(pl) || "—")}</b> em ${fmtIso(dia)}. Vai criar uma linha nova.`;
+  const txt = ex ? `Vai atualizar a linha existente: <b>${esc(ex.cliente)}</b> · ${esc(fmtPlaca(ex.placa))} · ${fmtIso(ex.data)}${ex.nf ? " (NF " + esc(ex.nf) + ": o peso da NF não muda)" : ""}.` : `Não achei linha sem NF com cliente <b>${esc(cli || "—")}</b>, placa <b>${esc(fmtPlaca(pl) || "—")}</b> em ${fmtIso(dia)}. Vai criar uma linha nova.`;
   const r = await abrirModal({ titulo: "Lançar na Base Diária", ok: "Lançar", html: `<div class="txt">${txt}<br>${fmtNum(tf)} fardo(s) · <b>${fmtNum(Math.round(tk))} kg</b> · ${hm(asc[0].ms)}–${hm(asc[asc.length - 1].ms)}.<br>Confirme com sua senha.</div>` }); if (!r) return;
   try {
-    if (ex) await updateDoc(doc(db, COL_EXP, ex.id), { peso_kg: Math.round(tk), materiais: mats, hr_inicio: ex.hi || hm(asc[0].ms), hr_final: ex.hf || hm(asc[asc.length - 1].ms), obs: ex.obs && !ex.obs.includes("App de carregamento") ? ex.obs + " | " + obsApp : (ex.obs || obsApp) });
+    if (ex) await updateDoc(doc(db, COL_EXP, ex.id), Object.assign(ex.nf ? {} : { peso_kg: Math.round(tk) }, { materiais: mats, hr_inicio: ex.hi || hm(asc[0].ms), hr_final: ex.hf || hm(asc[asc.length - 1].ms), obs: ex.obs && !ex.obs.includes("App de carregamento") ? ex.obs + " | " + obsApp : (ex.obs || obsApp) }));
     else await setDoc(doc(db, COL_EXP, "CAM" + dia.replace(/-/g, "") + "_" + (pl || "S") + "_" + Date.now().toString(36)), { data: dia, cliente: cli, placa: pl, mtr: "", nf: "", peso_kg: Math.round(tk), peso_veolia: null, valor: null, materiais: mats, obs: obsApp, status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: hm(asc[0].ms), hr_final: hm(asc[asc.length - 1].ms), origem: "app carregamento", criado_em: serverTimestamp() });
     aviso("Lançado na Base Diária.");
   } catch (x) { aviso("Não consegui lançar: " + (x.code || x.message), true); }
