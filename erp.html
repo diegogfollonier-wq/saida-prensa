@@ -1771,7 +1771,7 @@ function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
     const extra = k === "notas"
-      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="emitidas" title="Lê a hora de emissão dos PDFs de NF já anexados e preenche a coluna NF emitida">Completar hora da NF</button><button class="btn sm" data-expbtn="anexarPasta" title="Escolha a pasta 2026: anexa cada NF e MTR (PDF) à nota correspondente, uma única vez">Anexar PDFs da pasta 2026</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
+      ? `<button class="btn pri btn-novo" data-expbtn="novo">🚚 Novo caminhão</button><button class="btn sm" data-expbtn="importar" title="Histórico da Base Diária (14/08 a 29/10) já embutido no ERP; não precisa de arquivo">Importar histórico 14/08–29/10 (sem arquivo)</button><button class="btn sm" data-expbtn="vendas" title="Lê a aba Base Diária do DADOS_COLETAS_GERAL.xlsx e lança as vendas com materiais">Importar vendas: DADOS_COLETAS_GERAL.xlsx</button><button class="btn sm" data-expbtn="vincmtr" title="Liga MTRs já cadastrados às cargas sem MTR (mesma placa, peso e data próximos)">Vincular MTRs sugeridos</button><button class="btn sm" data-expbtn="emitidas" title="Lê a hora de emissão dos PDFs de NF já anexados e preenche a coluna NF emitida">Completar hora da NF</button><button class="btn sm" data-expbtn="matnf" title="Lê os itens das NFs já anexadas e preenche a coluna Materiais das notas que ainda estão sem material">Materiais das NFs</button><button class="btn sm" data-expbtn="anexarPasta" title="Escolha a pasta 2026: anexa cada NF e MTR (PDF) à nota correspondente, uma única vez">Anexar PDFs da pasta 2026</button><button class="btn sm" data-expbtn="backupArq" title="Baixa um arquivo com todas as notas e documentos anexados">Baixar cópia dos arquivos</button><button class="btn sm danger" data-expbtn="excluir">Excluir notas exibidas</button><button class="btn sm" data-vinc="vendas" data-eadm="1" title="Escolha uma vez a planilha DADOS_COLETAS_GERAL.xlsx; o ERP passa a importar sozinho as novas vendas">Vincular DADOS_COLETAS_GERAL.xlsx (automático)</button><button class="btn xs" data-vincdel="vendas" data-eadm="1" style="display:none">Desvincular</button><span class="muted" data-vincinfo="vendas"></span>`
       : "";
     sec.innerHTML = `
       <div class="page-head"><div><h1>${t.h}</h1><p>${t.p}</p></div></div>
@@ -1844,6 +1844,7 @@ function montarViewsExp(){
       else if (op === "importar") run(importarSeed);
       else if (op === "vincmtr") run(vincularMtrs);
       else if (op === "emitidas") run(completarEmitidas);
+      else if (op === "matnf") run(materiaisDasNFs);
       else if (op === "backupArq") run(backupArquivos);
       else if (op === "anexarPasta"){ const i = document.createElement("input"); i.type = "file"; i.webkitdirectory = true; i.multiple = true; i.onchange = () => { if (i.files && i.files.length) run(() => anexarPasta(i.files)); }; i.click(); }
       else if (op === "vendas"){ const i = document.createElement("input"); i.type = "file"; i.accept = ".xlsx,.xlsm"; i.onchange = () => { const f = i.files[0]; if (f) run(() => importarVendas(f)); }; i.click(); }
@@ -3269,6 +3270,38 @@ function planoPasta(files){
   });
   return { plano, semNota, ja, outros };
 }
+/* Itens da NF (código, descrição, NCM, CFOP, UN, quantidade) -> [{m, q, u:"kg"}]; confere a soma com o peso da NF */
+function matsDeNF(texto, pesoNF){
+  const T = String(texto || "").replace(/\s+/g, " "), out = [];
+  const re = /\b([A-Za-z]{2,6}-[A-Za-z0-9]{1,5})\s+(.{3,60}?)\s+(\d{8})\s+\d\s*\/\s*\d{2,3}\s+\d{4}\s+(KG|TON)\s+((?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,4})/gi;
+  let x; while ((x = re.exec(T))){
+    let q = Number(x[5].replace(/\./g, "").replace(",", ".")); if (/^TON$/i.test(x[4])) q *= 1000;
+    const d = pvNorm(x[2]); let nome = x[2].trim();
+    if (/OLEO/.test(d) && /PET/.test(d)) nome = "PET Óleo";
+    else if (/FERRO|ACO/.test(d)) nome = "Ferroso";
+    else { const cand = PRECOS_SEED.map(p => p[0]).filter(p => d.includes(pvNorm(p))).sort((a, b) => b.length - a.length)[0]; if (cand) nome = cand; }
+    const ex = out.find(o => o.m === nome); if (ex) ex.q = Math.round((ex.q + q) * 100) / 100; else out.push({ m: nome, q: Math.round(q * 100) / 100, u: "kg" });
+  }
+  if (!out.length) return [];
+  const soma = out.reduce((a, o) => a + o.q, 0);
+  if (pesoNF > 0 && Math.abs(soma - pesoNF) / pesoNF > 0.03) return [];
+  return out;
+}
+async function materiaisDasNFs(){
+  if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
+  const alvo = ativas(expNotas).filter(n => n.nf && !(n.mats || []).length && ((n.arq || {}).nf || 0) > 0);
+  if (!alvo.length){ aviso("Todas as notas com NF anexada já têm material."); return; }
+  const ok = await abrirModal({ livre: true, titulo: "Materiais das NFs", ok: "Ler " + alvo.length + " NF(s)", html: `<div class="txt"><b>${fmtNum(alvo.length)}</b> nota(s) têm NF anexada e estão sem material. Vou ler os itens de cada NF e preencher nome e quantidade (kg). Notas que já têm material não são alteradas.</div>` });
+  if (!ok) return;
+  let feitos = 0, falhas = [];
+  for (let i = 0; i < alvo.length; i++){
+    const n = alvo[i]; aviso("Lendo NF " + (i + 1) + " de " + alvo.length + "…");
+    const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
+    const ms = snap.docs.map(d => d.data()).filter(x => x.tipo === "nf" && x.texto).map(a => matsDeNF(a.texto, n.peso)).find(l => l.length);
+    if (ms){ await updateDoc(doc(db, COL_EXP, n.id), { materiais: ms, auto_sync: false }); feitos++; } else falhas.push(n.cliente + " · NF " + n.nf);
+  }
+  aviso("Materiais preenchidos em " + feitos + " de " + alvo.length + " nota(s) ✔" + (falhas.length ? " — sem leitura: " + falhas.slice(0, 6).join("; ") + (falhas.length > 6 ? "…" : "") : ""), falhas.length > 0 && !feitos);
+}
 async function completarEmitidas(){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const alvo = ativas(expNotas).filter(n => n.nf && !n.emi && ((n.arq || {}).nf || 0) > 0); let feitos = 0;
@@ -3338,6 +3371,7 @@ async function anexarDoc(n, tipo){
     upd = { nf };
     { const hr = horaNF(L.texto); if (hr && !n.emi) upd.nf_emitida = hr; }
     if (!n.mtr && /^\d{10}$/.test(String(r.mtr || "").trim())) upd.mtr = String(r.mtr).trim();
+    if (!(n.mats || []).length){ const ms = matsDeNF(L.texto, String(r.peso).trim() ? lerBR(r.peso) : n.peso); if (ms.length){ upd.materiais = ms; upd.auto_sync = false; } }
     if (String(r.peso).trim()) upd.peso_kg = Math.round(lerBR(r.peso) * 100) / 100;
     if (String(r.valor).trim()){ upd.valor = Math.round(lerBR(r.valor) * 100) / 100; upd.valor_auto = false; }
   } else if (tipo === "ticket"){
