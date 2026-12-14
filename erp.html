@@ -3273,10 +3273,10 @@ function planoPasta(files){
 /* Itens da NF (código, descrição, NCM, CFOP, UN, quantidade) -> [{m, q, u:"kg"}]; confere a soma com o peso da NF */
 function matsDeNF(texto, pesoNF){
   const T = String(texto || "").replace(/\s+/g, " "), out = [];
-  const re = /\b([A-Za-z]{2,6}-[A-Za-z0-9]{1,5})\s+(.{3,60}?)\s+(\d{8})\s+\d\s*\/\s*\d{2,3}\s+\d{4}\s+(KG|TON)\s+((?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,4})/gi;
+  const re = /(?:\b[A-Za-z]{2,6}-[A-Za-z0-9]{1,5}\s+)?([A-Za-zÀ-ÿ][^\d]{2,60}?)\s+(\d{8})\s+(?:\d\s*\/\s*\d{2,3}\s+)?\d{4}\s+(KG|TON|UN|UNID)\s+((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,4})?)/gi;
   let x; while ((x = re.exec(T))){
-    let q = Number(x[5].replace(/\./g, "").replace(",", ".")); if (/^TON$/i.test(x[4])) q *= 1000;
-    const d = pvNorm(x[2]); let nome = x[2].trim();
+    let q = Number(x[4].replace(/\./g, "").replace(",", ".")); if (/^TON$/i.test(x[3])) q *= 1000;
+    const d = pvNorm(x[1]); let nome = x[1].trim();
     if (/OLEO/.test(d) && /PET/.test(d)) nome = "PET Óleo";
     else if (/FERRO|ACO/.test(d)) nome = "Ferroso";
     else { const cand = PRECOS_SEED.map(p => p[0]).filter(p => d.includes(pvNorm(p))).sort((a, b) => b.length - a.length)[0]; if (cand) nome = cand; }
@@ -3284,7 +3284,7 @@ function matsDeNF(texto, pesoNF){
   }
   if (!out.length) return [];
   const soma = out.reduce((a, o) => a + o.q, 0);
-  if (pesoNF > 0 && Math.abs(soma - pesoNF) / pesoNF > 0.03) return [];
+  if (pesoNF > 0 && Math.abs(soma - pesoNF) / pesoNF > 0.03){ out.soma = soma; out.dif = true; return []; }
   return out;
 }
 async function materiaisDasNFs(){
@@ -3297,10 +3297,13 @@ async function materiaisDasNFs(){
   for (let i = 0; i < alvo.length; i++){
     const n = alvo[i]; aviso("Lendo NF " + (i + 1) + " de " + alvo.length + "…");
     const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
-    const ms = snap.docs.map(d => d.data()).filter(x => x.tipo === "nf" && x.texto).map(a => matsDeNF(a.texto, n.peso)).find(l => l.length);
-    if (ms){ await updateDoc(doc(db, COL_EXP, n.id), { materiais: ms, auto_sync: false }); feitos++; } else falhas.push(n.cliente + " · NF " + n.nf);
+    const as = snap.docs.map(d => d.data()).filter(x => x.tipo === "nf"), com = as.filter(x => x.texto);
+    const ms = com.map(a => matsDeNF(a.texto, n.peso)).find(l => l.length);
+    if (ms){ await updateDoc(doc(db, COL_EXP, n.id), { materiais: ms, auto_sync: false }); feitos++; }
+    else { const t = (com[0] || {}).texto || ""; const k = t.replace(/\s+/g, " ").search(/DESCRI/i); falhas.push({ n, motivo: !as.length ? "NF não encontrada nos arquivos" : !com.length ? "NF sem texto (foto/imagem)" : "itens não reconhecidos ou soma diferente do peso da NF", trecho: com.length ? t.replace(/\s+/g, " ").slice(Math.max(0, k), Math.max(0, k) + 420) : "" }); }
   }
-  aviso("Materiais preenchidos em " + feitos + " de " + alvo.length + " nota(s) ✔" + (falhas.length ? " — sem leitura: " + falhas.slice(0, 6).join("; ") + (falhas.length > 6 ? "…" : "") : ""), falhas.length > 0 && !feitos);
+  aviso("Materiais preenchidos em " + feitos + " de " + alvo.length + " nota(s)" + (falhas.length ? " · " + falhas.length + " sem leitura" : " ✔"), falhas.length > 0 && !feitos);
+  if (falhas.length) await abrirModal({ livre: true, titulo: "Notas sem leitura (" + falhas.length + ")", ok: "Fechar", html: falhas.slice(0, 8).map(f => `<div class="txt"><b>${esc(f.n.cliente)}</b> · NF ${esc(f.n.nf)} · peso ${fmtNum(f.n.peso)} kg<br><span class="muted">${esc(f.motivo)}</span>${f.trecho ? `<pre style="white-space:pre-wrap;font-size:11px;max-height:90px;overflow:auto">${esc(f.trecho)}</pre>` : ""}</div>`).join("") });
 }
 async function completarEmitidas(){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
