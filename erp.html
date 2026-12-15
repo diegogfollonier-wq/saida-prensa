@@ -4439,6 +4439,7 @@ function liveDesligar(){ liveUnsubs.forEach(u => { try { u(); } catch (e) {} });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") liveDesligar(); else if (auth.currentUser) liveLigar(); });
 function renderCarApps(){ const b = $("carApps"); if (b) b.innerHTML = appsHtml("carregamento"); renderCarTopo(); }
 let carTopoSig = "";
+const carAntesMin = {}; /* minutos a mais para tras na lista de pesos sem pesagem (so na tela, nao grava) */
 function carConferenciaHtml(nome, tf, L){
   const n = normCarga(nome), ct = audCont.filter(c => normCarga(c.carga) === n), al = audAlt.filter(a => normCarga(a.carga) === n), el = pesElim.filter(x => normCarga(x.carga) === n);
   const semN = L.filter(p => p.semNome).length, semQ = L.filter(p => p.qtdPend).length;
@@ -5958,7 +5959,7 @@ document.addEventListener("click", e => {
   const k = e.target.closest("[data-ksel]"); if (k){ carVSel = k.dataset.ksel || ""; carTopoSig = ""; renderCarAtual(); renderCarTopo(); }
 });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel],[data-pedt],[data-klanc],[data-kadd],[data-kpuxar],[data-kign]"); if (!b) return; if (b.dataset.kign !== undefined) e.preventDefault();
+  const b = e.target.closest("[data-kini],[data-kfim],[data-kplaca],[data-kfoto],[data-kjuntar],[data-kler],[data-pdel],[data-pedt],[data-klanc],[data-kadd],[data-kpuxar],[data-kign],[data-kantes]"); if (!b) return; if (b.dataset.kign !== undefined || b.dataset.kantes !== undefined) e.preventDefault();
   try {
     if (b.dataset.kler){ const k = carregs.find(x => x.id === b.dataset.kler); if (k && k.foto){ ocrTent.clear(); delete ocrPlaca[k.id]; ocrDaFoto(k.id, k.foto); } return; }
     if (b.dataset.kfoto){ const k = carregs.find(x => x.id === b.dataset.kfoto); if (k && k.foto) abrirImagemNova(k.foto); return; }
@@ -5986,6 +5987,7 @@ document.addEventListener("click", async e => {
     if (b.dataset.kign){ const k = carregs.find(x => x.id === b.dataset.kign); if (!k) return;
       const ids = b.dataset.kres ? [] : [...new Set((k.ign || []).concat(b.dataset.ev ? [b.dataset.ev] : carSemPesagem(k).map(e => e.id)))];
       await setDoc(doc(db, COL_K, k.id), { ign: ids }, { merge: true }); carTopoSig = ""; aviso(b.dataset.kres ? "Pesos restaurados." : "Pesos ignorados neste carregamento."); return; }
+    if (b.dataset.kantes){ carAntesMin[b.dataset.kantes] = Number(b.dataset.kmin) || 0; carTopoSig = ""; renderCarTopo(); return; }
     if (b.dataset.kadd) return addPesagemCarregamento(b.dataset.kadd, b.dataset.kms, b.dataset.kkg);
     if (b.dataset.klanc) return lancarCarregamentoBase(b.dataset.klanc);
     if (b.dataset.kjuntar) return juntarCarregamentos();
@@ -6082,7 +6084,7 @@ async function lancarCarregamentoBase(kid){
 
 /* Confere a balança (pesos estáveis) com as pesagens gravadas do carregamento e aponta o que ficou sem gravar */
 function carSemPesagem(k){
-  const fimMs = k.fim_ms || Date.now(), ini = (k.inicio_ms || 0) - 120000, fimJ = fimMs + 120000;
+  const fimMs = k.fim_ms || Date.now(), ini = (k.inicio_ms || 0) - (carAntesMin[k.id] || 2) * 60000, fimJ = fimMs + 120000;
   const R = balEv.filter(e => !e.desc && e.kg >= 100 && e.ms >= ini && e.ms <= fimJ).sort((a, b) => a.ms - b.ms);
   const P = pesDocsT.filter(p => p.leitura === "carregamento" && (p.kid === k.id || (!p.kid && p.carga && p.carga === k.nome))).sort((a, b) => a.ms - b.ms);
   const n = P.length, m = R.length, INF = 1e12, CR = 100, CP = 400;
@@ -6122,7 +6124,7 @@ function carSemPesagem(k){
 function semAviso(k){
   let L = []; try { L = carSemPesagem(k); } catch (e) {}
   const nIgn = (k.ign || []).length;
-  if (!L.length && !nIgn) return "";
+  if (!L.length && !nIgn && !(ehAdmin && k.inicio_ms)) return "";
   const hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   let h = `<div class="panel" style="margin:0 0 12px;padding:10px 12px">`;
   if (L.length){
@@ -6130,6 +6132,7 @@ function semAviso(k){
       + L.map(e => `<div style="display:flex;gap:10px;align-items:center;margin-top:5px;border-top:1px solid var(--line);padding-top:5px"><span style="flex:1">${hm(e.ms)} · <b>${fmtNum(Math.round(e.kg))} kg</b></span>${ehAdmin ? `<button class="btn xs" data-kign="${esc(k.id)}" data-ev="${esc(e.id)}">Ignorar</button><button class="btn xs pri" data-kadd="${esc(k.id)}" data-kms="${e.ms}" data-kkg="${Math.round(e.kg)}">Adicionar pesagem</button>` : ""}</div>`).join("");
   }
   if (nIgn) h += `<div class="muted" style="margin-top:${L.length ? 8 : 0}px;font-size:12.5px">${nIgn} peso(s) da balança ignorado(s) neste carregamento${ehAdmin ? ` · <a href="#" data-kign="${esc(k.id)}" data-kres="1" style="color:var(--blue)">Restaurar</a>` : ""}</div>`;
+  if (ehAdmin && k.inicio_ms) h += `<div style="margin-top:8px;font-size:12.5px">${carAntesMin[k.id] ? `<span class="muted">Mostrando pesos de até ${carAntesMin[k.id] / 60} h antes do início · </span><a href="#" data-kantes="${esc(k.id)}" data-kmin="0" style="color:var(--blue)">Voltar</a>` : `<a href="#" data-kantes="${esc(k.id)}" data-kmin="120" style="color:var(--blue)">Ver pesos de antes do início</a>`}</div>`;
   return h + `</div>`;
 }
 const MAT_APP = [["PET cristal","PET Cristal"],["PET azul","PET Azul"],["PET verde","PET Verde"],["PET misto","PET Misto/Cor"],["PET óleo","PET Óleo"],["PP natural","PP Natural"],["PP colorido","PP Cor"],["PEAD natural","PEAD Branco"],["PEAD colorido","PEAD Cor"],["Latas","Latas"]];
