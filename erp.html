@@ -3638,7 +3638,7 @@ function pmParse(n){
   mats.forEach(x => { const c = chaveMat(x.m); ch.add(c); if (x.u === "fardos") fd[c] = (fd[c] || 0) + x.q; else if (x.u === "kg") kg[c] = (kg[c] || 0) + x.q; });
   const obsFd = {}; let semMat = 0;
   String(n.obs || "").split(/[-–\/+,;·|=]/).forEach(seg => {
-    const m = /(?<![\d.,])(\d{1,3})(?![\d.,]\d)\s*(fd|fds|fardos?|bags?|bigbags?|big bags?)?(?![a-z])\s*(?:de\s+)?(.*)$/i.exec(seg.trim()); if (!m) return;
+    const m = /(?:^|[^\d.,])(\d{1,3})(?![\d.,]\d)\s*(fd|fds|fardos?|bags?|bigbags?|big bags?)?(?![a-z])\s*(?:de\s+)?(.*)$/i.exec(seg.trim()); if (!m) return;
     const q = Number(m[1]), un = m[2], resto = m[3] || "", c = pmMatTexto(resto || seg);
     if (c){ if (obsFd[c] == null) obsFd[c] = q; ch.add(c); }
     else if (un && !/[a-z]/i.test(resto.replace(/^\W+/, "")) && semMat === 0) semMat = q;
