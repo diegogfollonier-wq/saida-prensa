@@ -5986,7 +5986,13 @@ function carSemPesagem(k){
   const parcial = new Set();
   P.forEach((p, ix) => {
     let falta = p.peso + (p.desc || 0) - (mk[ix] || 0); const tol = Math.max(12, (p.peso + (p.desc || 0)) * 0.02); if (falta <= tol) return;
-    sobra.filter(e => e.ms >= p.ms - 30000 && e.ms <= p.ms + 600000 && !parcial.has(e.id)).forEach(e => { if (e.kg <= falta + tol){ parcial.add(e.id); falta -= e.kg; } });
+    /* janela de 30 min; se a balanca esvaziou (ficou abaixo de 100 kg), a retirada acabou e o que vier depois e outra pesagem */
+    let fechou = false;
+    sobra.filter(e => e.ms >= p.ms - 30000 && e.ms <= p.ms + 1800000 && !parcial.has(e.id)).sort((a, b) => a.ms - b.ms).forEach(e => {
+      if (fechou) return;
+      if (e.kg <= falta + tol){ parcial.add(e.id); falta -= e.kg; }
+      if (e.para != null && e.para < 100) fechou = true;
+    });
   });
   return sobra.filter(e => !parcial.has(e.id));
 }
@@ -6254,7 +6260,7 @@ function iniciarListeners(){
   unsubs.push(() => liveDesligar()); liveLigar();
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1000)), snap => {
     balEv = []; balErro = "";
-    snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null, desc: d.descartado === true }); });
+    snap.forEach(dc => { const d = dc.data(); balEv.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.ms || 0, kg: Number(d.kg) || 0, kgOrig: d.kg_original != null ? Number(d.kg_original) : null, para: d.para_kg != null ? Number(d.para_kg) : null, desc: d.descartado === true }); });
     ligaOperador(); renderBalanca(); carAuto();
   }, err => { console.error("Erro " + COL_BEV + ":", err); balErro = err && err.message ? err.message : String(err); renderBalanca(); }));
   unsubs.push(onSnapshot(collection(db, COL_BCG), snap => {
