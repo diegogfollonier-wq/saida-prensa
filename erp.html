@@ -3985,6 +3985,7 @@ const ED_ORDEM_XLS = ["PET cristal", "PET misto", "PET óleo", "PET azul", "PET 
 let edLim = {}, edMat = "PET cristal", edJan = "30", edBaixaModo = "auto";
 Object.assign(EC_COLS, { "PET NATURAL": "PET natural", "FLEXIVEIS": "Flexíveis", "FERROSO": "Ferroso", "METALICOS": "Ferroso", "ALUM. BAG": "Alum. bag", "AERO. BAG": "Aero. bag", "AEROSOL": "Aero. bag", "ELETR. BAG": "Eletr. bag", "PAPELAO": "Papelão", "PEBD CRIS": "PEBD cristal", "PEBD COR": "PEBD cor", "PP VOL": "PP vol", "PEAD VOL": "PEAD vol" });
 const edF = n => n == null ? "—" : fmt1.format(Math.round(n * 10) / 10);
+const edComZeros = v => { const r = Object.assign({}, v); ED_TODOS.forEach(m => { if (r[m] == null) r[m] = 0; }); return r; };   /* material sem contagem aparece com 0 */
 function edSerie(){
   return estContagens.slice().sort((a, b) => a.data < b.data ? -1 : 1).map(c => { const v = {}; c.v.forEach(x => { v[x.m] = x.q; }); return { data: c.data, v }; });
 }
@@ -4043,6 +4044,7 @@ function montarViewEstDia(){
     <h3 style="margin:22px 0 6px">Comparação semanal <span class="muted" style="font-size:13px;font-weight:500">média das contagens, semana de sexta a quinta</span></h3>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num" id="edSemA">Esta semana</th><th class="num" id="edSemB">Semana anterior</th><th class="num">Variação</th><th class="num">Pico (30 dias)</th></tr></thead><tbody id="edSem"></tbody></table></div>`;
   sec.addEventListener("click", e => {
+    const ee = e.target.closest("[data-ededitmat]"); if (ee){ run(() => lancarContagem(ee.dataset.ededitmat)); return; }
     const c = e.target.closest("[data-edmat]"); if (c){ edMat = c.dataset.edmat; renderEstDia(); $("edGraf").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const b = e.target.closest("button[data-ebtn]"); if (!b) return; const op = b.dataset.ebtn;
     if (op === "importar") $("edFile").click(); else if (op === "exportar") run(exportarEstDia); else if (op === "lancar") run(lancarContagem); else if (op === "limites") run(definirLimites); else if (op === "baixa") run(definirBaixa);
@@ -4058,12 +4060,12 @@ function renderEstDia(){
   $("edErro").innerHTML = estErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso aos dados de estoque.</b> <span class="muted">${esc(estErro)}</span></div>` : "";
   const S = edSerie(), nb = $("navEd");
   if (!S.length){ ["edCards", "edAlertas", "edKpis", "edGraf"].forEach(i => { $(i).innerHTML = ""; }); $("edInfo").textContent = "Nenhuma contagem ainda. Use Importar do Excel ou Lançar contagem."; ["edEs", "edDias", "edSem"].forEach(i => { $(i).innerHTML = vazio(8, "—"); }); if (nb) nb.classList.add("hide"); return; }
-  const D = xcDados(), ult0 = S[S.length - 1], AT = edAtual(), ult = { data: ult0.data, v: AT.v }, AJ = AT.aj, ant = S[S.length - 2] || null, DE = edDiasEst(D, S.slice(0, -1).concat([ult])), PMX = pesoMedios();
+  const D = xcDados(), ult0 = S[S.length - 1], AT = edAtual(), ult = { data: ult0.data, v: edComZeros(AT.v) }, AJ = AT.aj, ant = S[S.length - 2] || null, DE = edDiasEst(D, S.slice(0, -1).concat([ult])), PMX = pesoMedios();
   const mudou = Object.keys(AJ).length > 0;
   const kgEst = (m, q) => { const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
   $("edInfo").textContent = "Última contagem: " + fmtDiaKey(ult.data) + " · " + fmtNum(S.length) + " contagens" + (mudou ? " · estoque atual = contagem − NFs (baixa: " + ({ auto: "automática", inicio: "contagem no início do dia", fim: "contagem no fim do dia" }[edBaixaModo] || "automática") + ")" : "");
   const tot = edTotal(ult.v), totA = ant ? edTotal(ant.v) : null;
-  const dadosCards = ED_TODOS.filter(m => ult.v[m] != null);
+  const dadosCards = ED_TODOS.slice();
   const alertas = []; dadosCards.forEach(m => edStatus(m, ult.v[m], DE[m]).forEach(s => alertas.push({ m, ...s })));
   let mv = null; if (ant) dadosCards.forEach(m => { if (ant.v[m] != null){ const d = ult.v[m] - ant.v[m]; if (!mv || Math.abs(d) > Math.abs(mv.d)) mv = { m, d }; } });
   if (nb){ nb.textContent = alertas.length; nb.classList.toggle("hide", !alertas.length); }
@@ -4081,7 +4083,7 @@ function renderEstDia(){
     const q = ult.v[m], d = ant && ant.v[m] != null ? q - ant.v[m] : null, l = edLim[m] || {}, st = edStatus(m, q, DE[m]), cor = st.some(s => s.c === "err") ? "err" : st.length ? "warn" : null;
     const pct = l.max ? Math.min(100, Math.round(q / l.max * 100)) : null, un = ED_FARDOS.includes(m) ? "fardos" : "";
     return `<div class="matcard" data-edmat="${esc(m)}" style="cursor:pointer;${cor ? "border-color:var(--" + cor + ")" : ""}${edMat === m ? ";box-shadow:0 0 0 2px var(--blue)" : ""}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="badge b-mat">${esc(rotMat(m))}</span>${d != null ? `<span style="font-size:12.5px;font-weight:700;color:${d > 0 ? "var(--blue)" : d < 0 ? "var(--warn)" : "var(--muted)"}">${d > 0 ? "▲ +" : d < 0 ? "▼ " : "= "}${edF(d)}</span>` : ""}</div>
-      <div class="q"><b>${edF(q)}</b>${un}</div>${AJ[m] ? `<div class="muted" style="font-size:11.5px" title="${esc(AJ[m].det.map(x => "NF " + x.nf + " · " + fmtDiaKey(x.data) + " · " + x.cli + ": " + edF(x.q)).join("\n"))}">contagem ${edF(AJ[m].base)} − NF ${edF(AJ[m].baixa)}${AJ[m].falta > 0 ? " · <span style=\"color:var(--warn)\">NF excede em " + edF(AJ[m].falta) + "</span>" : ""}</div>` : ""}${kgEst(m, q) != null ? `<div data-pmreal="${esc(m)}" title="Clique para informar o peso real" style="cursor:pointer;font-size:13px;color:var(--blue);font-weight:700">≈ ${fmtNum(Math.round(kgEst(m, q)))} kg <span class="muted" style="font-weight:500;font-size:11.5px">(${nf2.format(pmDe(m, PMX).med)} kg/fardo${pmDe(m, PMX).real ? " · pesado" : ""})</span></div>` : ""}${spark(m)}${pct != null ? `<div style="height:6px;border-radius:6px;background:#1c3a4a"><div style="height:6px;border-radius:6px;width:${pct}%;background:var(--${pct >= 100 ? "err" : pct >= 80 ? "warn" : "blue"})"></div></div><div class="muted" style="font-size:11.5px">${pct}% do máximo (${l.max})</div>` : ""}${st.length ? `<div style="font-size:12px;color:var(--${st[0].c});font-weight:700">${esc(st[0].x)}</div>` : ""}${DE[m] && DE[m].dias != null ? `<div class="muted" style="font-size:12px">≈ ${edF(DE[m].dias)} dia(s) de estoque</div>` : ""}</div>`;
+      <div class="q"><b>${edF(q)}</b>${un} <button class="btn xs" data-ededitmat="${esc(m)}" data-eadm="1" title="Alterar a contagem deste material" style="margin-left:6px">✎</button></div>${AJ[m] ? `<div class="muted" style="font-size:11.5px" title="${esc(AJ[m].det.map(x => "NF " + x.nf + " · " + fmtDiaKey(x.data) + " · " + x.cli + ": " + edF(x.q)).join("\n"))}">contagem ${edF(AJ[m].base)} − NF ${edF(AJ[m].baixa)}${AJ[m].falta > 0 ? " · <span style=\"color:var(--warn)\">NF excede em " + edF(AJ[m].falta) + "</span>" : ""}</div>` : ""}${kgEst(m, q) != null ? `<div data-pmreal="${esc(m)}" title="Clique para informar o peso real" style="cursor:pointer;font-size:13px;color:var(--blue);font-weight:700">≈ ${fmtNum(Math.round(kgEst(m, q)))} kg <span class="muted" style="font-weight:500;font-size:11.5px">(${nf2.format(pmDe(m, PMX).med)} kg/fardo${pmDe(m, PMX).real ? " · pesado" : ""})</span></div>` : ""}${spark(m)}${pct != null ? `<div style="height:6px;border-radius:6px;background:#1c3a4a"><div style="height:6px;border-radius:6px;width:${pct}%;background:var(--${pct >= 100 ? "err" : pct >= 80 ? "warn" : "blue"})"></div></div><div class="muted" style="font-size:11.5px">${pct}% do máximo (${l.max})</div>` : ""}${st.length ? `<div style="font-size:12px;color:var(--${st[0].c});font-weight:700">${esc(st[0].x)}</div>` : ""}${DE[m] && DE[m].dias != null ? `<div class="muted" style="font-size:12px">≈ ${edF(DE[m].dias)} dia(s) de estoque</div>` : ""}</div>`;
   });
   const sel = $("edMatSel"), opcs = ["__total"].concat(dadosCards);
   sel.innerHTML = opcs.map(m => `<option value="${esc(m)}" ${m === edMat ? "selected" : ""}>${m === "__total" ? "Total de fardos" : esc(rotMat(m))}</option>`).join(""); if (!opcs.includes(edMat)){ edMat = "__total"; sel.value = edMat; }
@@ -4111,15 +4113,22 @@ function renderEstDia(){
     return `<tr><td>${badgeMat(m)}</td><td class="num">${edF(a)}</td><td class="num">${edF(b)}</td><td class="num" style="color:var(--${d == null ? "muted" : d > 0 ? "blue" : "warn"})">${d == null ? "—" : (d > 0 ? "+" : "") + edF(d)}</td><td class="num">${pk ? edF(pk.q) + ' <span class="muted">(' + fmtDiaKey(pk.d).slice(0, 5) + ")</span>" : "—"}</td></tr>`;
   }).join("") || vazio(5, "—");
 }
-async function lancarContagem(){
-  const S = edSerie(), ult = S[S.length - 1], hoje = diaKey(new Date());
-  const campo1 = (m, i) => `<div><label>${esc(rotMat(m))}</label><input class="input" type="text" inputmode="decimal" data-mf="c${i}" value="${ult && ult.v[m] != null ? String(ult.v[m]).replace(".", ",") : ""}"></div>`;
+async function lancarContagem(matFoco){
+  const S = edSerie(), hoje = diaKey(new Date());
+  /* valores de uma data: a contagem daquele dia; se não houver, a última anterior; sem nada, vazio */
+  const valoresDe = d => { const c = S.find(x => x.data === d) || S.filter(x => x.data < d).pop() || S[S.length - 1]; return c ? c.v : {}; };
+  const v0 = valoresDe(hoje), txt = (v, m) => v[m] != null ? String(v[m]).replace(".", ",") : "0";
+  const campo1 = (m, i) => `<div><label>${esc(rotMat(m))}</label><input class="input" type="text" inputmode="decimal" data-mf="c${i}" value="${txt(v0, m)}"></div>`;
   const r = await abrirModal({ titulo: "Lançar contagem do estoque", ok: "Gravar",
-    html: `<label>Data da contagem</label><input class="input" type="date" data-mf="data" value="${hoje}"><div class="txt" style="margin-top:8px">Os campos vêm com a última contagem. Altere o que mudou; se a data já existir, ela será substituída.</div>${grid(ED_ORDEM_XLS.map((m, i) => campo1(m, i)).join(""))}`,
+    html: `<label>Data da contagem</label><input class="input" type="date" data-mf="data" value="${hoje}"><div class="txt" style="margin-top:8px">Ao trocar a data, os campos mostram a contagem daquele dia (ou a última anterior). Altere o que mudou; se a data já existir, ela será substituída. Material sem contagem fica com 0.</div>${grid(ED_ORDEM_XLS.map((m, i) => campo1(m, i)).join(""))}`,
+    aoAbrir: () => {
+      const dt = document.querySelector("#mCorpo [data-mf=data]");
+      if (dt) dt.addEventListener("change", () => { const v = valoresDe(dt.value); ED_ORDEM_XLS.forEach((m, i) => { const el = document.querySelector("#mCorpo [data-mf=c" + i + "]"); if (el) el.value = txt(v, m); }); });
+      if (matFoco){ const i = ED_ORDEM_XLS.indexOf(matFoco), el = document.querySelector("#mCorpo [data-mf=c" + i + "]"); if (el){ el.readOnly = false; setTimeout(() => { el.focus(); el.select(); }, 80); } }
+    },
     validar: d => !d.data ? "Informe a data." : ED_ORDEM_XLS.some((m, i) => String(d["c" + i]).trim() !== "" && isNaN(lerNum(d["c" + i]))) ? "Há um valor inválido. Use números (vírgula para decimais)." : "" });
   if (!r) return;
-  const v = []; ED_ORDEM_XLS.forEach((m, i) => { const t = String(r["c" + i]).trim(); if (t !== "") v.push({ m, q: lerNum(t) }); });
-  if (!v.length) throw new Error("Preencha ao menos um material.");
+  const v = []; ED_ORDEM_XLS.forEach((m, i) => { const t = String(r["c" + i]).trim(); v.push({ m, q: t === "" ? 0 : lerNum(t) }); });
   await setDoc(doc(db, COL_EC, r.data), { data: r.data, v, origem: "lançado no ERP", atualizado_em: serverTimestamp(), atualizado_por: (auth.currentUser || {}).email || "" });
   aviso("Contagem de " + fmtDiaKey(r.data) + " gravada ✔");
   if (portalCli.some(c => c.ativo !== false)) setTimeout(() => { portalPublicar().catch(e => console.warn("portal", e)); }, 1500);   // dá tempo da série do estoque atualizar
