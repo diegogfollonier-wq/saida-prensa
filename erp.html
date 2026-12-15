@@ -3265,7 +3265,7 @@ async function completarSaturnoCR(){
     if (/SATURNO/.test(c)){
       const peso = Number(n.peso) || 0; if (!ms.length && peso > 0) lista.push({ n, novo: [{ m: "Papelão", q: Math.round(peso), u: "kg" }], peso });
     } else if (/CR METAIS/.test(c)){
-      const peso = Number(n.veolia) > 0 ? Number(n.veolia) : Number(n.peso) || 0;
+      const peso = Number(n.peso) > 0 ? Number(n.peso) : Number(n.veolia) || 0;
       const ok = ms.some(x => /FERROS/.test(pvNorm(x.m)) && Number(x.q) > 0) && ms.some(x => /FLUF/.test(pvNorm(x.m)) && Number(x.q) > 0);
       if (!ok && peso > 0 && (!ms.length || ms.every(x => /FERROS|FLUF/.test(pvNorm(x.m))))) lista.push({ n, novo: divideCR(peso), peso });
     }
