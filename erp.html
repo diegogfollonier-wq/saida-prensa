@@ -4647,7 +4647,9 @@ async function carBalPedido(modo){
 async function pedirNfMtr(n){
   if (!n) return;
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
-  const cl = listaClientesNC(), mats0 = (n.m || n.materiais || []).filter(x => x && x.m).map(x => x.m + ": " + (x.u === "kg" ? x.q : "")).join("\n");
+  const cl = listaClientesNC(), ml = (n.mats || []).filter(x => x && x.m), kgDe = x => { const u = String(x.u || "").toLowerCase(), q = Number(x.q) || 0; return !q ? "" : u === "kg" ? q : /^t(on)?/.test(u) ? q * 1000 : ""; }, pesoNota = n.peso || n.pesoRfid || 0;
+  /* preenche com o que a nota ja tem: materiais com kg; se so ha 1 material sem kg, usa o peso da nota; sem materiais, deixa so o peso total para digitar o material */
+  const mats0 = ml.length ? ml.map(x => x.m + ": " + (kgDe(x) || (ml.length === 1 && pesoNota ? Math.round(pesoNota) : ""))).join("\n") : (pesoNota ? ": " + Math.round(pesoNota) : "");
   const r = await abrirModal({ livre: true, titulo: "Pedir NF e MTR", ok: "Abrir NF no WhatsApp",
     html: `<div class="txt">Para coletas sem contagem de fardos (caçamba, granel). Informe os materiais com o peso em kg, um por linha.</div>
       <label>Empresa / cliente</label><select class="input" data-mf="cliente">${(cl.includes(n.cliente) ? cl : [n.cliente].concat(cl)).filter(Boolean).map(c => `<option value="${esc(c)}"${c === n.cliente ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
