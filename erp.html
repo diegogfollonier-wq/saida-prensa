@@ -353,7 +353,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 
 /* ---------- LAYOUT NOVO: topo + áreas ---------- */
 .topbar{display:none}
-.tb-ico{width:40px;height:40px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:20px;display:grid;place-items:center}
+.tb-ico{min-width:52px;height:52px;padding:0 16px;border-radius:12px;background:var(--blue);color:#06202e;border:2px solid #fff3;font-size:26px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 2px 10px #0006}.tb-ico:hover{filter:brightness(1.12)}.tb-ico .tb-t{font-size:15px}
 .tb-logo{font-size:17px;cursor:pointer;white-space:nowrap}.tb-logo span{color:var(--blue)}
 .tb-search{position:relative;flex:1;max-width:560px}.tb-search input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;color:var(--txt)}
 .tb-res{position:absolute;top:100%;left:0;right:0;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);max-height:360px;overflow:auto;z-index:70}
@@ -470,7 +470,7 @@ td.err{color:var(--err);font-weight:700}
 
 <!-- ================= ERP ================= -->
 <div id="telaErp">
-<header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Voltar ao início">🏠</button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
+<header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Voltar ao início">🏠<span class="tb-t">Início</span></button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
 <div class="tb-search"><input id="tbBusca" placeholder="Buscar placa, NF, MTR, cliente…" autocomplete="off"><div id="tbRes" class="tb-res hide"></div></div>
 <span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbSair">Sair</button></span></header>
 <div class="drawer-bg hide" id="drawerBg"></div>
