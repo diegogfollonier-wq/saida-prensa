@@ -5350,12 +5350,13 @@ function ecCliLinhas(cli, VE){
   const ordem = ED_TODOS; L.sort((a, b) => ordem.indexOf(a.m) - ordem.indexOf(b.m));
   return L;
 }
+const ecQtd = n => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 });   /* quantidade com 1 casa (1,8), sem arredondar para inteiro */
 function ecCliTexto(cli, VE, L){
   const f = n => fmtNum(Math.round(n));
-  const itens = L.filter(l => l.q > 0).map(l => `• ${l.m}: ${f(l.q)}${ecUn(l) ? " " + ecUn(l) : ""}${l.kg ? " (≈ " + f(l.kg) + " kg)" : ""}`);
+  const itens = L.filter(l => l.q > 0).map(l => `• ${l.m}: ${ecQtd(l.q)}${ecUn(l) ? " " + ecUn(l) : ""}${l.kg ? " (≈ " + f(l.kg) + " kg)" : ""}`);
   const totF = L.filter(l => l.fardo && l.q > 0).reduce((t, l) => t + l.q, 0), totK = L.reduce((t, l) => t + (l.kg || 0), 0);
   return `*Estoque disponível · Ecotriagem*\nCliente: ${cli}\nPosição: ${fmtDiaKey(VE.data)}\n\n` + (itens.length ? itens.join("\n") : "Sem estoque dos seus materiais no momento.")
-    + (itens.length && totF > 0 ? `\n\n*Total: ${f(totF)} fardos (≈ ${f(totK)} kg)*` : "") + `\n\nQuantidades sujeitas a variação até o carregamento.`;
+    + (itens.length && totF > 0 ? `\n\n*Total: ${ecQtd(totF)} fardos (≈ ${f(totK)} kg)*` : "") + `\n\nQuantidades sujeitas a variação até o carregamento.`;
 }
 function renderEstCli(){
   const sec = $("v-estCli"); if (!sec) return;
@@ -5389,7 +5390,7 @@ function renderEstCli(){
   const L = ecCliLinhas(ecCliSel, VE), txt = ecCliTexto(ecCliSel, VE, L);
   sec.innerHTML = `<div class="page-head"><div><h1>${esc(ecCliSel)}</h1><p>Estoque dos materiais deste cliente · contagem de ${fmtDiaKey(VE.data)}${VE.ajust ? " (já descontadas as NFs)" : ""}.</p></div></div>
     <div class="ecli-act" style="margin:0 0 10px"><button class="btn sm" data-ecvolta="1">← Voltar aos clientes</button></div>
-    <div class="ecli-det"><div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Peso estimado (kg)</th></tr></thead><tbody>${L.map(l => `<tr><td>${badgeMat(l.m)}</td><td class="num"><b>${fmtNum(Math.round(l.q))}</b> <span class="muted">${ecUn(l)}</span></td><td class="num">${l.kg ? fmtNum(Math.round(l.kg)) : "—"}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Sem materiais desse cliente na contagem.</td></tr>'}</tbody></table></div>
+    <div class="ecli-det"><div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Quantidade</th><th class="num">Peso estimado (kg)</th></tr></thead><tbody>${L.map(l => `<tr><td>${badgeMat(l.m)}</td><td class="num"><b>${ecQtd(l.q)}</b> <span class="muted">${ecUn(l)}</span></td><td class="num">${l.kg ? fmtNum(Math.round(l.kg)) : "—"}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Sem materiais desse cliente na contagem.</td></tr>'}</tbody></table></div>
       <h3 style="margin:18px 0 6px">Mensagem para o WhatsApp</h3><div class="muted" style="margin-bottom:6px">Você pode ajustar o texto antes de enviar.</div>
       <textarea class="input" id="ecTxt">${esc(txt)}</textarea>
       <div class="ecli-act"><input class="input" id="ecTel" inputmode="tel" value="${esc(EC_TEL[ecCliSel] || "")}" placeholder="WhatsApp do cliente (opcional, com DDD)" style="width:330px;max-width:100%" autocomplete="off"><button class="btn btn-wa" data-ecwa="biz">Enviar pelo WhatsApp Business</button><button class="btn" data-ecwa="app">Abrir no WhatsApp (app comum)</button><button class="btn" data-eccopia="1">Copiar mensagem</button><a href="#" class="muted" data-ecwa="web" style="font-size:12px">abrir no navegador (web)</a></div>
