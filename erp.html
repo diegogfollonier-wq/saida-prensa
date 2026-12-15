@@ -5978,10 +5978,17 @@ function carSemPesagem(k){
       }
     }
   }
-  const un = []; let i = n, j = m;
-  while (i > 0 || j > 0){ const w = from[i][j]; if (!w) break; if (w.t === "skip"){ un.push(R[j - 1]); j--; } else if (w.t === "pnone"){ i--; } else { i--; j -= w.q; } }
+  const un = [], mk = {}; let i = n, j = m;
+  while (i > 0 || j > 0){ const w = from[i][j]; if (!w) break; if (w.t === "skip"){ un.push(R[j - 1]); j--; } else if (w.t === "pnone"){ i--; } else { for (let t = j - w.q; t < j; t++) mk[i - 1] = (mk[i - 1] || 0) + R[t].kg; i--; j -= w.q; } }
   const ign = new Set(k.ign || []);
-  return un.reverse().filter(e => !ign.has(e.id));
+  const sobra = un.slice().reverse().filter(e => !ign.has(e.id));
+  /* retirada parcial: fardos ja pesados saindo aos poucos da balanca (ex.: pesou 3, tirou 2 e depois o ultimo) nao e pesagem esquecida */
+  const parcial = new Set();
+  P.forEach((p, ix) => {
+    let falta = p.peso + (p.desc || 0) - (mk[ix] || 0); const tol = Math.max(12, (p.peso + (p.desc || 0)) * 0.02); if (falta <= tol) return;
+    sobra.filter(e => e.ms >= p.ms - 30000 && e.ms <= p.ms + 600000 && !parcial.has(e.id)).forEach(e => { if (e.kg <= falta + tol){ parcial.add(e.id); falta -= e.kg; } });
+  });
+  return sobra.filter(e => !parcial.has(e.id));
 }
 function semAviso(k){
   let L = []; try { L = carSemPesagem(k); } catch (e) {}
