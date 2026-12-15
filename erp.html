@@ -4354,7 +4354,7 @@ function renderCarTopo(){
     <div class="muted" style="margin-top:8px;text-align:left">${Object.keys(gm).map(m => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,#2a3f4f);padding:4px 0"><span>${esc(m)}</span><b>${gm[m].f} fardo(s) · ${fmtNum(Math.round(gm[m].kg))} kg</b></div>`).join("")}</div></div>`
     + (!fim ? "" : `<div class="panel" style="margin:12px 0 0;text-align:center">` + (fim
       ? `<span class="badge b-ok">Carregamento encerrado</span><div class="muted" style="margin:8px 0">${esc(fim.cliente || "")} · placa ${esc(fim.placa || "")}${fim.motorista ? " · " + esc(fim.motorista) : ""}</div>
-         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button></div>
+         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button><button class="btn pri" data-penv="veolia">Enviar para Veolia</button></div>
          ${ehAdmin ? `<div style="margin-top:8px"><button class="btn sm" data-topfim="1">Reabrir</button></div>` : ""}`
       : "") + `</div>`);
 }
@@ -4543,16 +4543,17 @@ function carMontarPedidos(L, r){
   let totTxt = fmtNum(Math.round(total)) + " kg", mtrTxt = totTxt; const rf = regraFluffy(por);
   if (rf){ const ls = Object.keys(por).filter(m => m && m !== rf.kf && m !== rf.kl).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)"));
     ls.push("• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"); linhas.length = 0; ls.forEach(x => linhas.push(x)); mtrTxt = fmtNum(rf.fer) + " kg"; }
-  return { nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
+  const veolia = "Carregamento - " + data + "\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + "\nMateriais:\n" + linhas.join("\n") + "\n\nPeso total: " + totTxt;
+  return { veolia, nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
     mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + data + "\n*Peso total: " + mtrTxt + "*" };
 }
 async function carEnviarPedido(tipo, nome, seg){
   const n = normCarga(nome), L = carRecsApp(n, seg), h = carDadosSeg(n, seg);
   if (!L.length || !h){ aviso("Encerre o carregamento primeiro.", true); return; }
-  const t = carMontarPedidos(L, h), txt = tipo === "mtr" ? t.mtr : t.nf;
+  const t = carMontarPedidos(L, h), txt = tipo === "mtr" ? t.mtr : tipo === "veolia" ? t.veolia : t.nf;
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   try { await navigator.clipboard.writeText(txt); } catch (e) {}
-  aviso((tipo === "mtr" ? "Pedido de MTR" : "Pedido de NF") + " aberto no WhatsApp (e copiado)");
+  aviso((tipo === "mtr" ? "Pedido de MTR" : tipo === "veolia" ? "Aviso para a Veolia" : "Pedido de NF") + " aberto no WhatsApp (e copiado)");
   if (tipo === "nf" && h.nota_id && ehAdmin){ const nt = expNotas.find(x => x.id === h.nota_id); if (nt && !nt.ped){ try { await updateDoc(doc(db, COL_EXP, nt.id), { pedido_nf: new Date().toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) }); } catch (e) { console.warn(e); } } }
 }
 async function carEncerrar(nome){
