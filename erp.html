@@ -4543,7 +4543,7 @@ function carMontarPedidos(L, r){
   let totTxt = fmtNum(Math.round(total)) + " kg", mtrTxt = totTxt; const rf = regraFluffy(por);
   if (rf){ const ls = Object.keys(por).filter(m => m && m !== rf.kf && m !== rf.kl).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg (" + fard[m] + (fard[m] > 1 ? " fardos)" : " fardo)"));
     ls.push("• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"); linhas.length = 0; ls.forEach(x => linhas.push(x)); mtrTxt = fmtNum(rf.fer) + " kg"; }
-  const veolia = "Carregamento - " + data + "\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + "\nMateriais:\n" + linhas.join("\n") + "\n\nPeso total: " + totTxt;
+  const veolia = "Carregamento - " + data + "\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + "\nMateriais:\n" + linhas.join("\n") + "\n\nPeso total: " + totTxt;
   return { veolia, nf: "*Pedido de NF – Ecotriagem*\n" + campo("Empresa", r.cliente) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + campo("Motorista", r.motorista) + data + "\n*Materiais:*\n" + linhas.join("\n") + "\n\n*Peso total: " + totTxt + "*",
     mtr: "*Pedido de MTR – Ecotriagem*\n" + campo("Cliente", r.cliente) + campo("Motorista", r.motorista) + campo("Placa", String(r.placa || "").replace(/[\s-]/g, "")) + data + "\n*Peso total: " + mtrTxt + "*" };
 }
