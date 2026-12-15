@@ -415,6 +415,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .topbar-m .btn{padding:6px 12px;font-size:12.5px}
 body.leitura [data-act],body.leitura [data-salvar],body.leitura [data-prbtn],body.leitura [data-vbtn],body.leitura [data-cadm],body.leitura [data-vincdel],body.leitura [data-eadm],body.leitura [data-mbtn],body.leitura [data-expbtn="novo"],body.leitura [data-expbtn="importar"],body.leitura [data-expbtn="vendas"],body.leitura [data-expbtn="excluir"],body.leitura #btnEstExcluir,body.leitura #btnHistExcluir,body.leitura #btnLogExcluir,body.leitura #btnConfExcluir{display:none!important}
 body.leitura .carga-info .input{pointer-events:none;opacity:.7}
+body.edita-mp #v-expPrecos [data-act="preco-edit"],body.edita-mp #v-expMateriais [data-act="mat-edit"],body.edita-mp #v-expMateriais [data-act="mat-cad"],body.edita-mp #v-expMateriais [data-mbtn]{display:inline-block!important}
 
 /* programar carregamento */
 .car-tabs{margin-top:4px}.car-tabs button{padding:8px 16px;font-size:13.5px}
@@ -722,7 +723,7 @@ td.err{color:var(--err);font-weight:700}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, collectionGroup, query, where, increment, orderBy, limit, onSnapshot, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, collectionGroup, query, where, increment, orderBy, limit, onSnapshot, addDoc, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
@@ -1503,19 +1504,21 @@ let ehAdmin = false, emailAtual = "";
 const PERMISSOES = [
   { email: "reginaldo@ciclare.com.br", views: ["inicio", "expNotas", "estDia"] },
   { email: "pedro@ciclare.com.br", views: ["inicio", "expNotas", "estDia", "visao"] },
-  { email: "fabio@ciclare.com.br", views: ["inicio", "estoque", "estDia"] }
+  { email: "fabio@ciclare.com.br", views: "todas", editaMatPreco: true }   /* vê tudo; só edita Materiais e Preços (com registro de auditoria) */
 ];
 const permDe = () => PERMISSOES.find(x => emailAtual === x.email) || { views: ["inicio"] };
-const podeVer = v => ehAdmin || permDe().views.includes(v);
+const podeVer = v => ehAdmin || permDe().views === "todas" || permDe().views.includes(v);
+const podeMatPreco = () => ehAdmin || !!permDe().editaMatPreco;
 function aplicarPerm(){
   document.querySelectorAll("#nav button[data-v], #mbar button[data-v], #msBody .ms-btn[data-v]").forEach(b => { b.style.display = podeVer(b.dataset.v) ? "" : "none"; });
 }
 const ADMINS = ["diego@ecotriagem.app", "diego.follonier@ciclare.com.br", "diegogfollonier@gmail.com"];
 function abrirModal(cfg){
-  if (!ehAdmin && !cfg.livre){ aviso("Seu usuário é somente consulta.", true); return Promise.resolve(null); }
+  const semSenha = !ehAdmin && cfg.matpreco && podeMatPreco();
+  if (!ehAdmin && !cfg.livre && !semSenha){ aviso("Seu usuário é somente consulta.", true); return Promise.resolve(null); }
   return new Promise(resolve => {
     document.querySelector("#modalBg .modal").classList.toggle("grande", !!cfg.grande);
-    modalCfg = cfg; modalRes = resolve; document.querySelector(".m-senha").classList.toggle("hide", !!cfg.livre);
+    modalCfg = cfg; modalRes = resolve; document.querySelector(".m-senha").classList.toggle("hide", !!cfg.livre || semSenha);
     $("mTitulo").textContent = cfg.titulo; $("mCorpo").innerHTML = cfg.html || "";
     $("mSenha").value = ""; $("mErro").textContent = "";
     $("mOk").textContent = cfg.ok || "Confirmar"; $("mOk").className = "btn " + (cfg.perigo ? "danger" : "pri");
@@ -1535,7 +1538,7 @@ $("mOk").addEventListener("click", () => {
   const dados = {}; $("mCorpo").querySelectorAll("[data-mf]").forEach(el => { dados[el.dataset.mf] = el.type === "checkbox" ? el.checked : el.value; });
   const erro = modalCfg && modalCfg.validar ? modalCfg.validar(dados) : "";
   if (erro){ $("mErro").textContent = erro; return; }
-  if (!(modalCfg && modalCfg.livre) && $("mSenha").value !== SENHA_ACAO){ $("mErro").textContent = "Senha incorreta."; $("mSenha").value = ""; $("mSenha").focus(); return; }
+  if (!(modalCfg && modalCfg.livre) && !(modalCfg && modalCfg.matpreco && !ehAdmin && podeMatPreco()) && $("mSenha").value !== SENHA_ACAO){ $("mErro").textContent = "Senha incorreta."; $("mSenha").value = ""; $("mSenha").focus(); return; }
   fecharModal(dados);
 });
 $("modalBg").addEventListener("click", e => {
@@ -2353,15 +2356,29 @@ function renderPend(){
     + `</div>`;
 }
 
+/* ----- Auditoria de alterações em Materiais e Preços: quem, quando, o quê (antes e depois) ----- */
+const COL_AUD = "auditoria_alteracoes";
+async function auditar(tela, acao, material, antes, depois){
+  const u = auth.currentUser || {};
+  await addDoc(collection(db, COL_AUD), { tela, acao, material: material || "", antes: antes || null, depois: depois || null, usuario: u.email || "", nome: nomeUsuario(u.email || ""), ms: Date.now(), em: serverTimestamp() });
+}
+async function verAuditoria(){
+  if (!ehAdmin){ aviso("Só o administrador vê o registro de alterações.", true); return; }
+  const snap = await getDocs(query(collection(db, COL_AUD), orderBy("ms", "desc"), limit(200)));
+  const L = snap.docs.map(d => d.data());
+  const fm = o => o ? Object.keys(o).filter(k => o[k] !== "" && o[k] != null).map(k => esc(k) + ": " + esc(String(o[k]))).join(" · ") : "—";
+  await abrirModal({ livre: true, grande: true, titulo: "Registro de alterações (Materiais e Preços)", ok: "Fechar",
+    html: L.length ? `<div class="table-wrap" style="max-height:60vh;overflow:auto"><table><thead><tr><th>Data e hora</th><th>Usuário</th><th>Ação</th><th>Material</th><th>Antes</th><th>Depois</th></tr></thead><tbody>${L.map(x => `<tr><td>${esc(new Date(x.ms).toLocaleString("pt-BR", { timeZone: TZ }))}</td><td>${esc(x.usuario)}</td><td>${esc(x.acao)}</td><td>${esc(x.material)}</td><td>${fm(x.antes)}</td><td>${fm(x.depois)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="txt">Nenhuma alteração registrada ainda.</div>` });
+}
 /* ----- aba Preços ----- */
 function montarViewPrecos(){
   const sec = $("v-expPrecos");
   sec.innerHTML = `<div class="page-head"><div><h1>Preços por material</h1><p>Valor em R$ por kg. Usado para calcular o valor da nota automaticamente quando o carregamento é sincronizado (só quando todos os materiais têm preço). Aqui só é possível editar o preço. Para incluir ou excluir um material, use a aba Materiais.</p></div></div>
     <div id="expPrecosErro"></div>
-    <div class="toolbar"><button class="btn sm" data-prbtn="importar" data-eadm="1">Atualizar preços pela planilha</button></div>
+    <div class="toolbar"><button class="btn sm" data-prbtn="importar" data-eadm="1">Atualizar preços pela planilha</button><button class="btn sm" data-prbtn="audit" data-eadm="1">Ver registro de alterações</button></div>
     <div class="muted" style="margin:-4px 0 10px;font-size:12px">Sem arquivo: usa a tabela de preços embutida no ERP (planilha de preços de novembro).</div>
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">R$ por kg</th><th class="num">R$ por tonelada</th><th></th></tr></thead><tbody id="tbPrecos"></tbody></table></div>`;
-  sec.addEventListener("click", e => { const b = e.target.closest("button[data-prbtn]"); if (b) run(importarPrecos); });
+  sec.addEventListener("click", e => { const b = e.target.closest("button[data-prbtn]"); if (b) run(b.dataset.prbtn === "audit" ? verAuditoria : importarPrecos); });
 }
 function renderPrecos(){
   const tb = $("tbPrecos"); if (!tb) return;
@@ -2372,10 +2389,11 @@ function renderPrecos(){
 }
 async function editarPreco(p){
   if (!p) return;
-  const r = await abrirModal({ titulo: "Editar preço · " + p.material, ok: "Confirmar alteração",
+  const r = await abrirModal({ matpreco: true, titulo: "Editar preço · " + p.material, ok: "Confirmar alteração",
     html: `<label>Preço (R$ por kg)</label>${inp("preco", String(p.preco).replace(".", ","), 'inputmode="decimal"')}`,
     validar: d => !(lerNum(d.preco) >= 0) ? "Informe um preço válido." : "" });
   if (!r) return;
+  try { await auditar("Preços", "alterar preço", p.material, { preco: p.preco }, { preco: lerNum(r.preco) }); } catch (e) { console.warn(e); aviso("Não consegui registrar a alteração; nada foi gravado. Avise o administrador.", true); return; }
   await updateDoc(doc(db, COL_PRECOS, p.id), { preco: lerNum(r.preco) });
   aviso("Preço gravado ✔");
 }
@@ -2409,7 +2427,7 @@ function renderMateriais(){
 async function editarMaterial(p, nomeInicial){
   const novo = !p;
   const unid = p ? (p.unidade || "kg") : "kg";
-  const r = await abrirModal({ titulo: novo ? "Incluir material" : "Editar material", ok: novo ? "Confirmar cadastro" : "Confirmar alteração",
+  const r = await abrirModal({ matpreco: true, titulo: novo ? "Incluir material" : "Editar material", ok: novo ? "Confirmar cadastro" : "Confirmar alteração",
     html: `<label>Material (descrição na NF)</label>${inp("material", p ? p.material : (nomeInicial || ""))}
       <label>Código / NCM</label>${inp("codigo", p ? p.codigo : "")}
       <label>Unidade</label><select class="input" data-mf="unidade">${["kg", "fardos", "un"].map(u => `<option ${u === unid ? "selected" : ""}>${u}</option>`).join("")}</select>
@@ -2423,6 +2441,7 @@ async function editarMaterial(p, nomeInicial){
     } });
   if (!r) return;
   const v = { material: r.material.trim(), codigo: r.codigo.trim(), unidade: r.unidade, preco: lerBR(r.preco), obs: r.obs.trim() };
+  try { await auditar("Materiais", novo ? "incluir material" : "alterar material", v.material, novo ? null : { material: p.material, codigo: p.codigo, unidade: p.unidade, preco: p.preco, obs: p.obs }, v); } catch (e) { console.warn(e); aviso("Não consegui registrar a alteração; nada foi gravado. Avise o administrador.", true); return; }
   if (novo) await setDoc(doc(db, COL_PRECOS, chaveMat(v.material) || String(Date.now())), { ...v, criado_em: serverTimestamp() });
   else await updateDoc(doc(db, COL_PRECOS, p.id), v);
   aviso(novo ? "Material cadastrado ✔" : "Material alterado ✔");
@@ -2433,6 +2452,7 @@ async function excluirMaterial(p){
   const r = await abrirModal({ titulo: "Excluir material", perigo: true, ok: "Excluir",
     html: `<div class="txt">Excluir <b>${esc(p.material)}</b> do cadastro e da tabela de preços?${usado ? `<br>Ele aparece em <b>${fmtNum(usado)}</b> nota(s). As notas não mudam, mas o valor automático deixa de ser calculado para elas.` : ""}<br><span class="warn">Esta ação não pode ser desfeita.</span></div>` });
   if (!r) return;
+  try { await auditar("Materiais", "excluir material", p.material, { material: p.material, preco: p.preco }, null); } catch (e) { console.warn(e); }
   await deleteDoc(doc(db, COL_PRECOS, p.id)); aviso("Exclusão concluída ✔");
 }
 async function importarPrecos(){
@@ -6408,6 +6428,7 @@ onAuthStateChanged(auth, user => {
   emailAtual = user ? String(user.email || "").toLowerCase() : "";
   ehAdmin = Boolean(user && ADMINS.includes(emailAtual));
   document.body.classList.toggle("leitura", Boolean(user) && !ehAdmin);
+  document.body.classList.toggle("edita-mp", Boolean(user) && !ehAdmin && podeMatPreco());
   if (user){
     $("telaLogin").style.display = "none"; $("telaErp").style.display = "block";
     $("usuarioLogado").textContent = nomeUsuario(user.email);
