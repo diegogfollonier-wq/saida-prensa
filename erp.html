@@ -3296,6 +3296,34 @@ async function completarSaturnoCR(){
   for (const x of lista){ try { await updateDoc(doc(db, COL_EXP, x.n.id), { materiais: x.novo, auto_sync: false }); ok++; } catch (e) { console.warn(e); } }
   aviso("Materiais preenchidos em " + fmtNum(ok) + " de " + fmtNum(lista.length) + " nota(s) ✔");
 }
+/* AUTOMÁTICO: toda nota ativa sem material recebe o material sozinha (administrador logado).
+   Saturno = Papelão (peso da nota); CR Metais = Ferroso/Fluffy da NF, ou 70/30 do peso da nota; demais clientes = itens lidos da NF anexada.
+   Não sobrescreve nota que já tem material (para corrigir, use o botão "Completar Saturno e CR Metais"). */
+const autoMatTent = new Set(); let autoMatRod = false, autoMatTm = 0;
+function autoMateriaisAgendar(){ clearTimeout(autoMatTm); autoMatTm = setTimeout(() => { autoMateriais().catch(e => console.warn("auto materiais:", e)); }, 3000); }
+async function autoMateriais(){
+  if (autoMatRod || !ehAdmin) return; autoMatRod = true;
+  try {
+    const alvo = expNotas.filter(n => n.status !== "Cancelada" && !(n.mats || []).some(x => x && x.m) && !autoMatTent.has(n.id + "|" + ((n.arq || {}).nf || 0) + "|" + (n.peso || 0)));
+    for (const n of alvo){
+      autoMatTent.add(n.id + "|" + ((n.arq || {}).nf || 0) + "|" + (n.peso || 0));
+      const c = pvNorm(n.cliente), peso = Number(n.peso) > 0 ? Number(n.peso) : Number(n.veolia) || 0, temNf = !!n.nf && ((n.arq || {}).nf || 0) > 0;
+      let novo = null;
+      if (/SATURNO/.test(c)){ if (peso > 0) novo = [{ m: "Papelão", q: Math.round(peso), u: "kg" }]; }
+      else {
+        if (temNf){
+          try {
+            const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
+            const l = snap.docs.map(d => d.data()).filter(x => x.tipo === "nf" && x.texto).map(a => matsDeNF(a.texto, n.peso)).find(x => x.length);
+            if (l) novo = /CR METAIS/.test(c) ? l.map(x => /FLUF/.test(pvNorm(x.m)) ? { m: "Fluffy", q: x.q, u: "kg" } : x) : l;
+          } catch (e) { console.warn(e); }
+        }
+        if (!novo && /CR METAIS/.test(c) && peso > 0) novo = divideCR(peso);
+      }
+      if (novo && novo.length){ try { await updateDoc(doc(db, COL_EXP, n.id), { materiais: novo, auto_sync: false }); } catch (e) { console.warn(e); } }
+    }
+  } finally { autoMatRod = false; }
+}
 function divideCR(p){ const fer = Math.round(p * 0.7), flu = Math.round((p - fer) * 100) / 100; return [{ m: "Ferroso", q: fer, u: "kg" }, { m: "Fluffy", q: flu, u: "kg" }]; }
 /* Carga única: anexa as NFs e MTRs (PDF) da pasta 2026 a cada nota, pelo nome do arquivo (AAAA-MM-DD_NF_cliente_numero_peso.pdf) */
 function planoPasta(files){
@@ -6264,7 +6292,7 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(collection(db, COL_EXP), snap => {
     expNotas = []; expErro = "";
     snap.forEach(dc => expNotas.push(paraLocal(dc.id, dc.data())));
-    syncFlags.exp = true; renderExpTodas(); agendarSync();
+    syncFlags.exp = true; renderExpTodas(); agendarSync(); autoMateriaisAgendar();
   }, err => { console.error("Erro " + COL_EXP + ":", err); expErro = err && err.message ? err.message : String(err); renderExpTodas(); }));
 
   unsubs.push(onSnapshot(collection(db, COL_PRECOS), snap => {
