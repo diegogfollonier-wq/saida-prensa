@@ -1979,7 +1979,7 @@ function expLinhasNotas(l){
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
       return `<tr class="${n.status === "Cancelada" ? "dim" : ""}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${(() => { const pr = principalDe(n), gi = grupoInfo(n); return pr ? `<span class="muted" title="Mesma NF de outra viagem">↳</span> ${nfLink(pr.nf)}<div class="muted" style="font-size:11px">viagem da NF</div>` : nfLink(n.nf) + (gi && gi.f.length ? `<div class="muted" style="font-size:11px">${gi.f.length + 1} viagens</div>` : "") + (n.compl || []).map((c, i) => `<div class="muted" style="font-size:11px" title="NF complementar">+ <button class="lnk mono" data-nf="${esc(c.nf)}">${esc(c.nf)}</button> ${fmtNum(c.peso)} kg <button class="lnk" data-act="compl-del" data-id="${esc(n.id)}" data-idx="${i}" title="Remover esta NF complementar" style="color:var(--err)">✕</button></div>`).join(""); })()}</td>
-        <td class="num"><b>${principalDe(n) ? "—" : fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}${(() => { const gi = grupoInfo(n); return gi && gi.f.length && gi.temV ? `<div class="muted" style="font-size:11px" title="Soma das viagens ligadas">soma ${fmtNum(gi.soma)}</div>` : ""; })()}</td><td class="num" style="${difG(n).pct > 1.5 ? "color:var(--err)" : ""}">${difG(n).d != null ? (difG(n).d > 0 ? "+" : "") + fmtNum(difG(n).d) : "—"}</td><td class="num">${brl(n.valor)}</td>
+        <td class="num"><b>${principalDe(n) ? "—" : fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}${(() => { const gi = grupoInfo(n); return gi && gi.f.length && gi.temV ? `<div class="muted" style="font-size:11px" title="Soma das viagens ligadas">soma ${fmtNum(gi.soma)}</div>` : ""; })()}</td><td class="num" style="${difG(n).pct > 1.5 ? "color:var(--err)" : ""}">${difG(n).d != null ? (difG(n).d > 0 ? "+" : "") + fmtNum(difG(n).d) : "—"}${(() => { const c = confPesos(n); return c.alerta ? `<div style="font-size:11px;color:var(--err);font-weight:700" title="NF, ticket, app e RFID diferem em mais de ${CONF_PESO_KG} kg. Abra a nota para ver.">⚠ ${fmtNum(Math.round(c.spread))} kg</div>` : ""; })()}</td><td class="num">${brl(n.valor)}</td>
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
         <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td><td>${arqCell(n)}</td>${exAc("notas", n)}</tr>`;
     }).join("");
@@ -2531,13 +2531,32 @@ function docCards(n){
     return `<div><span>${rot}</span><b>${c > 0 ? "✔ " + c + (t === "foto" ? " foto(s)" : " arquivo(s)") : "não carregado"}</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${c > 0 ? `<button class="btn xs" data-arq="${id}" data-tipo="${t}">Ver</button>` : ""}<button class="btn xs ${c > 0 ? "" : "pri"}" ${t === "foto" ? `data-fotos="${id}"` : `data-pend="${t}" data-id="${id}"`}>${c > 0 ? "＋ Outro" : "Carregar"}</button></div></div>`; };
   return card("pedido", "Pedido de NF") + card("nf", "Nota fiscal") + card("mtr", "MTR") + card("ticket", "Ticket da Veolia") + card("foto", "Fotos da carga");
 }
+/* Conferência de pesos da carga: NF x ticket da Veolia x pesagens do app de carregamento x RFID. Alerta se qualquer par diferir mais de CONF_PESO_KG. */
+const CONF_PESO_KG = 30;
+function confPesos(n){
+  let hist = []; try { hist = carHist; } catch (e) { /* ainda não carregado */ }
+  const h = hist.find(x => x.nota_id === n.id);
+  const f = [];
+  if (Number(n.peso) > 0) f.push({ r: "Nota fiscal", kg: Number(n.peso) });
+  if (Number(n.veolia) > 0) f.push({ r: "Ticket da Veolia", kg: Number(n.veolia) });
+  if (h && Number(h.total_kg) > 0) f.push({ r: "Pesagens do app (fardos)", kg: Number(h.total_kg) });
+  if (Number(n.pesoRfid) > 0) f.push({ r: "RFID (coletor)", kg: Number(n.pesoRfid) });
+  const kgs = f.map(x => x.kg), spread = kgs.length > 1 ? Math.max(...kgs) - Math.min(...kgs) : 0;
+  return { f, spread, alerta: f.length > 1 && spread > CONF_PESO_KG };
+}
+function confPesosHtml(n){
+  const c = confPesos(n); if (c.f.length < 2) return "";
+  const base = c.f[0].kg;
+  return `<div style="margin-top:12px"><b style="font-size:13px">Conferência de pesos</b> ${c.alerta ? `<span class="badge b-err">diferença de ${fmtNum(Math.round(c.spread))} kg — acima de ${CONF_PESO_KG} kg</span>` : `<span class="badge b-ok">dentro de ${CONF_PESO_KG} kg</span>`}
+    <div class="table-wrap" style="margin-top:6px"><table><thead><tr><th>Origem</th><th class="num">Peso (kg)</th><th class="num">Diferença p/ a NF</th></tr></thead><tbody>${c.f.map((x, i) => { const d = x.kg - base; return `<tr><td>${esc(x.r)}</td><td class="num"><b>${fmtNum(Math.round(x.kg))}</b></td><td class="num" style="${i && Math.abs(d) > CONF_PESO_KG ? "color:var(--err);font-weight:700" : ""}">${i ? (d > 0 ? "+" : "") + fmtNum(Math.round(d)) : "—"}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
 function fichaNota(n){
   const d = dwellMin(n), lt = leadMin(n), cm = cargaMin(n), sf = porFardoSeg(n);
   const it = (r, v) => `<div><span>${r}</span><b>${v}</b></div>`;
   return `<div class="panel ficha ${n.status === "Cancelada" ? "dim" : ""}"><div class="carga-h" style="cursor:default"><div><div class="carga-t">NF ${esc(n.nf)} ${stBadge(n)}</div><div class="carga-s">${esc(n.cliente)} · ${fmtIso(n.data)}${n.placa ? " · " + esc(fmtPlaca(n.placa)) : ""}</div></div>
     <div class="carga-m"><div><b>${fmtNum(n.peso)}</b><span>kg</span></div><div><b>${brl(n.valor)}</b><span>valor</span></div></div></div>
     <div class="tempos">${it("MTR", esc(n.mtr) || "—")}${it("Materiais", esc((n.mats || []).map(m => `${m.m} ${nf0.format(m.q)} ${m.u}`).join(" · ")) || "—")}${it("Entrada / saída do pátio", `${esc(n.ent) || "—"} → ${esc(n.sai) || "—"}`)}${it("Dwell time", fmtHM(d))}${it("Pedido / emissão da NF", `${esc(n.ped) || "—"} → ${esc(n.emi) || "—"}`)}${it("Tempo para sair a NF", fmtHM(lt))}${it("Início / fim da carga", `${esc(n.hi) || "—"} → ${esc(n.hf) || "—"}`)}${it("Tempo de carga", fmtHM(cm))}${it("Tempo por fardo", fmtSeg(sf))}${n.pesoRfid != null ? it("Peso lido no RFID", `${fmtNum(n.pesoRfid)} kg · ${fmtNum(n.fardosRfid)} fardos`) : ""}${n.obs ? it("Observação", esc(n.obs)) : ""}</div>
-    <div style="margin-top:12px"><b style="font-size:13px">Documentos desta carga</b><div class="tempos" style="margin-top:6px">${docCards(n)}</div></div>
+    ${confPesosHtml(n)}<div style="margin-top:12px"><b style="font-size:13px">Documentos desta carga</b><div class="tempos" style="margin-top:6px">${docCards(n)}</div></div>
     <div style="margin-top:10px"><b style="font-size:13px">Observações adicionais</b>${(n.obsx || []).map((o, i) => `<div class="obsx" style="display:flex;gap:8px;align-items:center">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i><span style="margin-left:auto"><button class="btn xs" data-act="obs-edit" data-id="${esc(n.id)}" data-idx="${i}">Editar</button> <button class="btn xs danger" data-act="obs-del" data-id="${esc(n.id)}" data-idx="${i}">Excluir</button></span></div>`).join("") || `<div class="muted" style="font-size:12.5px">Nenhuma.</div>`}</div>
     <div class="carga-info" style="border:0;padding-top:10px">${n.carga_id ? `<button class="btn sm" data-qfardos="${esc(n.nf)}">Listar fardos desta NF</button>` : ""}<button class="btn sm" data-act="obs-add" data-id="${esc(n.id)}">Adicionar observação</button><button class="btn sm" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="notas">Editar</button><button class="btn sm danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></div></div>`;
 }
