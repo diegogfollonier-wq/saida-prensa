@@ -3255,26 +3255,42 @@ async function buscarNFsNovas(){
 }
 /* CR Metais, coleta de ferroso: o peso do ticket manda; 70% Ferroso e 30% Fluffy */
 function ehCRFerroso(n){ return /CR METAIS/.test(pvNorm(n.cliente)) && (!(n.mats || []).length || n.mats.every(m => /FERROS|FLUF|FLUFF/.test(pvNorm(m.m)))); }
-/* Base Diária: Saturno = Papelão; CR Metais = Ferroso 70% + Fluffy 30%. Mostra a lista e só grava com a senha. */
+/* Base Diária: Saturno = Papelão (peso da nota); CR Metais = Ferroso e Fluffy lidos da NF anexada, ou 70%/30% do peso da nota quando não há NF para ler. Mostra a lista e só grava com a senha. */
 async function completarSaturnoCR(){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const fmtM = l => (l || []).length ? l.map(x => esc(x.m) + " " + fmtNum(Math.round(Number(x.q) || 0)) + " " + esc(x.u)).join(" · ") : "—";
-  const lista = [];
-  expNotas.filter(n => n.status !== "Cancelada").forEach(n => {
-    const c = pvNorm(n.cliente), ms = (n.mats || []).filter(x => x && x.m);
-    if (/SATURNO/.test(c)){
-      const peso = Number(n.peso) || 0; if (!ms.length && peso > 0) lista.push({ n, novo: [{ m: "Papelão", q: Math.round(peso), u: "kg" }], peso });
-    } else if (/CR METAIS/.test(c)){
-      const peso = Number(n.peso) > 0 ? Number(n.peso) : Number(n.veolia) || 0;
-      const ok = ms.some(x => /FERROS/.test(pvNorm(x.m)) && Number(x.q) > 0) && ms.some(x => /FLUF/.test(pvNorm(x.m)) && Number(x.q) > 0);
-      if (!ok && peso > 0 && (!ms.length || ms.every(x => /FERROS|FLUF/.test(pvNorm(x.m))))) lista.push({ n, novo: divideCR(peso), peso });
-    }
+  const lista = [], semNf = [];
+  const tem = (ms, re) => ms.some(x => re.test(pvNorm(x.m)) && Number(x.q) > 0);
+  const notas = expNotas.filter(n => n.status !== "Cancelada");
+  const cr = notas.filter(n => /CR METAIS/.test(pvNorm(n.cliente)));
+  notas.forEach(n => {
+    if (!/SATURNO/.test(pvNorm(n.cliente))) return;
+    const ms = (n.mats || []).filter(x => x && x.m), peso = Number(n.peso) || 0;
+    if (!ms.length && peso > 0) lista.push({ n, novo: [{ m: "Papelão", q: Math.round(peso), u: "kg" }], peso, fonte: "peso da nota" });
   });
-  if (!lista.length){ aviso("Nenhuma nota de Saturno ou CR Metais com material faltando."); return; }
+  for (let i = 0; i < cr.length; i++){
+    const n = cr[i], ms = (n.mats || []).filter(x => x && x.m), peso = Number(n.peso) > 0 ? Number(n.peso) : Number(n.veolia) || 0;
+    if (ms.length && !ms.every(x => /FERROS|FLUF/.test(pvNorm(x.m)))) continue;
+    const ok = tem(ms, /FERROS/) && tem(ms, /FLUF/);
+    let novo = null, fonte = "";
+    if (n.nf && ((n.arq || {}).nf || 0) > 0){
+      if (i % 5 === 0) aviso("Lendo NFs do CR Metais… " + (i + 1) + " de " + cr.length);
+      try {
+        const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
+        const l = snap.docs.map(d => d.data()).filter(x => x.tipo === "nf" && x.texto).map(a => matsDeNF(a.texto, n.peso)).find(x => x.length);
+        if (l){ const m2 = l.map(x => /FLUF/.test(pvNorm(x.m)) ? { m: "Fluffy", q: x.q, u: "kg" } : x); if (tem(m2, /FERROS/) && tem(m2, /FLUF/)){ novo = m2; fonte = "NF"; } }
+      } catch (e) { console.warn(e); }
+    }
+    if (!novo && !ok && peso > 0){ novo = divideCR(peso); fonte = "70/30 do peso da nota"; if (!(n.nf && ((n.arq || {}).nf || 0) > 0)) semNf.push(n); }
+    if (!novo) continue;
+    const igual = ok && novo.length === ms.length && novo.every(x => ms.some(y => pvNorm(y.m) === pvNorm(x.m) && Math.abs(Number(y.q) - x.q) < 1));
+    if (!igual) lista.push({ n, novo, peso, fonte });
+  }
+  if (!lista.length){ aviso("Nenhuma nota de Saturno ou CR Metais para completar ou corrigir."); return; }
   lista.sort((a, b) => (a.n.data || "").localeCompare(b.n.data || ""));
   const r = await abrirModal({ titulo: "Completar Saturno e CR Metais", ok: "Gravar materiais", grande: true,
-    html: `<div class="txt"><b>${fmtNum(lista.length)}</b> nota(s) vão receber material. Saturno = Papelão; CR Metais = Ferroso (70%) e Fluffy (30%). Nada mais é alterado.</div>
-      <div class="table-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th>Data</th><th>Cliente</th><th>NF</th><th>Peso (kg)</th><th>Materiais hoje</th><th>Passa a ser</th></tr></thead><tbody>${lista.map(x => `<tr><td>${esc(x.n.data ? fmtDiaKey(x.n.data) : "—")}</td><td>${esc(x.n.cliente)}</td><td>${esc(x.n.nf || "—")}</td><td>${fmtNum(Math.round(x.peso))}</td><td>${fmtM(x.n.mats)}</td><td>${fmtM(x.novo)}</td></tr>`).join("")}</tbody></table></div>` });
+    html: `<div class="txt"><b>${fmtNum(lista.length)}</b> nota(s) vão receber material. Saturno = Papelão (peso da nota). CR Metais = Ferroso e Fluffy lidos da NF; sem NF para ler, uso 70% / 30% do peso da nota. Nada mais é alterado.</div>
+      <div class="table-wrap" style="max-height:50vh;overflow:auto"><table><thead><tr><th>Data</th><th>Cliente</th><th>NF</th><th>Peso nota (kg)</th><th>Materiais hoje</th><th>Passa a ser</th><th>Fonte</th></tr></thead><tbody>${lista.map(x => `<tr><td>${esc(x.n.data ? fmtDiaKey(x.n.data) : "—")}</td><td>${esc(x.n.cliente)}</td><td>${esc(x.n.nf || "—")}</td><td>${fmtNum(Math.round(x.peso))}</td><td>${fmtM(x.n.mats)}</td><td>${fmtM(x.novo)}</td><td>${esc(x.fonte)}</td></tr>`).join("")}</tbody></table></div>` });
   if (!r) return;
   let ok = 0;
   for (const x of lista){ try { await updateDoc(doc(db, COL_EXP, x.n.id), { materiais: x.novo, auto_sync: false }); ok++; } catch (e) { console.warn(e); } }
