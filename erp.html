@@ -1757,7 +1757,7 @@ const ativas = l => l.filter(n => n.status !== "Cancelada");
 const matTxt = n => (n.mats || []).map(m => `${esc(m.m)} ${nf0.format(m.q)} ${m.u}`).join(" · ");
 
 function paraLocal(id, d){
-  return { id, data: d.data || "", cliente: d.cliente || "", placa: d.placa || "", mtr: d.mtr || "", nf: d.nf || "", peso: Number(d.peso_kg || 0),
+  return { id, data: d.data || "", cliente: d.cliente || "", placa: d.placa || "", motorista: d.motorista || "", mtr: d.mtr || "", nf: d.nf || "", peso: Number(d.peso_kg || 0),
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
     ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
     status: d.status || "Ativa", liga: d.liga_id || "", compl: Array.isArray(d.nf_compl) ? d.nf_compl : [], parcial: d.parcial === true, carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
@@ -4572,7 +4572,7 @@ async function carEncerrar(nome){
   /* lanca (ou completa) o caminhao na Base Diária: cliente, placa, data, hora de inicio e fim, fardos por material e peso total */
   const hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   const asc = L.slice().sort((a, b) => a.ms - b.ms), ini = asc[0].ms, fimMs = asc[asc.length - 1].ms, dia = diaKey(new Date(ini)), placaN = normPlaca(r.placa), cli = String(r.cliente).trim();
-  const pm = {}; L.forEach(p => { const m = p.rot || p.material || "Material a definir"; (pm[m] ||= { f: 0, kg: 0 }); pm[m].f += p.fardos || 1; pm[m].kg += p.peso; });
+  const mot0 = String(r.motorista || "").trim(), pm = {}; L.forEach(p => { const m = p.rot || p.material || "Material a definir"; (pm[m] ||= { f: 0, kg: 0 }); pm[m].f += p.fardos || 1; pm[m].kg += p.peso; });
   const mats = Object.keys(pm).sort((a, b) => pm[b].kg - pm[a].kg).map(m => ({ m, q: pm[m].f, u: "fardos" }));
   const obsApp = "App de carregamento: " + tf + " fardo(s), " + fmtNum(Math.round(tk)) + " kg (" + Object.keys(pm).map(m => m + " " + fmtNum(Math.round(pm[m].kg)) + " kg").join(", ") + ")";
   let ex = expNotas.filter(x => x.status !== "Cancelada" && placaN && normPlaca(x.placa) === placaN && x.data === dia && pvNorm(x.cliente) === pvNorm(cli)).sort((a, b) => (b.nf ? 1 : 0) - (a.nf ? 1 : 0))[0], trocaPlaca = false;
@@ -4588,9 +4588,9 @@ async function carEncerrar(nome){
   }
   let notaId = "";
   try {
-    if (ex){ notaId = ex.id; await updateDoc(doc(db, COL_EXP, ex.id), Object.assign(trocaPlaca ? { placa: placaN } : {}, ex.nf ? {} : { peso_kg: Math.round(tk) }, { materiais: mats, hr_inicio: ex.hi || hm(ini), hr_final: ex.hf || hm(fimMs), obs: ex.obs ? ex.obs + " | " + obsApp : obsApp })); }
+    if (ex){ notaId = ex.id; await updateDoc(doc(db, COL_EXP, ex.id), Object.assign(trocaPlaca ? { placa: placaN } : {}, ex.nf ? {} : { peso_kg: Math.round(tk) }, mot0 ? { motorista: mot0 } : {}, { materiais: mats, hr_inicio: ex.hi || hm(ini), hr_final: ex.hf || hm(fimMs), obs: ex.obs ? ex.obs + " | " + obsApp : obsApp })); }
     else { notaId = "CAM" + dia.replace(/-/g, "") + "_" + (placaN || "S") + "_" + t.toString(36);
-      await setDoc(doc(db, COL_EXP, notaId), { data: dia, cliente: cli, placa: placaN, mtr: "", nf: "", peso_kg: Math.round(tk), peso_veolia: null, valor: null, materiais: mats, obs: obsApp, status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: hm(ini), hr_final: hm(fimMs), origem: "app carregamento", criado_em: serverTimestamp() }); }
+      await setDoc(doc(db, COL_EXP, notaId), { data: dia, cliente: cli, placa: placaN, motorista: mot0, mtr: "", nf: "", peso_kg: Math.round(tk), peso_veolia: null, valor: null, materiais: mats, obs: obsApp, status: "Ativa", entrada_patio: "", saida_patio: "", pedido_nf: "", nf_emitida: "", hr_inicio: hm(ini), hr_final: hm(fimMs), origem: "app carregamento", criado_em: serverTimestamp() }); }
   } catch (e) { console.warn("base diaria:", e); aviso("Encerrou, mas não consegui lançar na Base Diária: " + (e && e.message ? e.message : e), true); notaId = ""; }
   await setDoc(doc(db, COL_BCG, fid), { nome, app: true, finalizada: true, fid, nota_id: notaId, dia, fechada_ms: t, cliente: cli, placa: String(r.placa).trim().toUpperCase(), motorista: String(r.motorista || "").trim(), total_kg: Math.round(tk * 10) / 10, fardos: tf });
   try { await setDoc(doc(db, "teste_balanca", "encerrado"), { nome, ms: t, total_kg: Math.round(tk * 10) / 10, fardos: tf }); } catch (x) { console.warn(x); }
@@ -4654,7 +4654,7 @@ async function pedirNfMtr(n){
     html: `<div class="txt">Para coletas sem contagem de fardos (caçamba, granel). Informe os materiais com o peso em kg, um por linha.</div>
       <label>Empresa / cliente</label><select class="input" data-mf="cliente">${(cl.includes(n.cliente) ? cl : [n.cliente].concat(cl)).filter(Boolean).map(c => `<option value="${esc(c)}"${c === n.cliente ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
       <label>Placa</label><input class="input" type="text" data-mf="placa" value="${esc(n.placa || "")}" placeholder="Ex.: ABC1D23">
-      <label>Motorista (opcional)</label><input class="input" type="text" data-mf="motorista" value="${esc(n.motorista || "")}">
+      <label>Motorista (opcional)</label><input class="input" type="text" data-mf="motorista" value="${esc(n.motorista || (carHist.find(h => h.nota_id === n.id && h.motorista) || {}).motorista || "")}">
       <label>Materiais e peso (kg) — um por linha, ex.: Papelão: 8500</label><textarea class="input" data-mf="mats" rows="4" placeholder="Papelão: 8500" style="width:100%;box-sizing:border-box">${esc(mats0)}</textarea>`,
     validar: d => !String(d.placa || "").trim() ? "Informe a placa." : !String(d.mats || "").split("\n").some(l => /\d/.test(l)) ? "Informe ao menos um material com o peso em kg." : "" });
   if (!r) return;
