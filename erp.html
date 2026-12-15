@@ -4563,8 +4563,7 @@ async function carEncerrar(nome){
   const r = await abrirModal({ titulo: "Encerrar carregamento", ok: "Encerrar", perigo: true,
     html: `<div class="txt"><b>${esc(nome)}</b> · ${fmtNum(tf)} fardo(s) · <b>${fmtNum(Math.round(tk))} kg</b> em ${fmtNum(L.length)} pesada(s).<br>Informe o cliente e a placa e confirme com a senha. Depois você envia os pedidos de NF e MTR.</div>
       <label>Cliente</label><select class="input" data-mf="cliente"><option value="">Selecione o cliente…</option>${cl.map(c => `<option value="${esc(c)}"${ant.cliente === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
-      <label>Placa</label><input class="input" type="text" data-mf="placa" list="dlPlacaEnc" value="${esc(ant.placa || "")}" placeholder="Ex.: ABC1D23"><datalist id="dlPlacaEnc"></datalist>
-      <label>Motorista (opcional)</label><input class="input" type="text" data-mf="motorista" value="">`,
+      <label>Placa</label><input class="input" type="text" data-mf="placa" list="dlPlacaEnc" value="${esc(ant.placa || "")}" placeholder="Ex.: ABC1D23"><datalist id="dlPlacaEnc"></datalist>`,
     aoAbrir: () => { const sel = document.querySelector("#mCorpo select[data-mf=cliente]"), dl = $("dlPlacaEnc"); if (!sel || !dl) return; const f = () => { try { dl.innerHTML = placasDoCliente(sel.value).map(x => `<option value="${esc(x.p)}">`).join(""); } catch (e) {} }; sel.addEventListener("change", f); f(); },
     validar: d => !d.cliente ? "Selecione o cliente." : !String(d.placa || "").trim() ? "Informe a placa." : "" });
   if (!r) return;
