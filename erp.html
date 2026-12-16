@@ -2605,7 +2605,12 @@ function confPesos(n){
   const f = [];
   if (Number(n.peso) > 0) f.push({ r: "Nota fiscal", kg: Number(n.peso) });
   if (Number(n.veolia) > 0) f.push({ r: "Ticket da Veolia", kg: Number(n.veolia) });
-  if (h && Number(h.total_kg) > 0) f.push({ r: "Pesagens do app (fardos)", kg: Number(h.total_kg) });
+  let appKg = h && Number(h.total_kg) > 0 ? Number(h.total_kg) : 0;
+  try {   // pesagens atuais do app de carregamento desta carga (inclui as acrescentadas depois do encerramento)
+    const pl = normPlaca(n.placa || ""), k = pl ? carregs.filter(x => normPlaca(x.placa || "") === pl && x.inicio_ms && diaKey(new Date(x.inicio_ms)) === n.data).sort((x, y) => y.inicio_ms - x.inicio_ms)[0] : null;
+    if (k){ const t = pesDocsT.filter(q => q.leitura === "carregamento" && (q.kid === k.id || (!q.kid && q.carga && q.carga === k.nome))).reduce((z, q) => z + (q.peso || 0), 0); if (t > 0) appKg = Math.round(t * 10) / 10; }
+  } catch (e) { /* ainda não carregado */ }
+  if (appKg > 0) f.push({ r: "Pesagens do app (fardos)", kg: appKg });
   if (Number(n.pesoRfid) > 0) f.push({ r: "RFID (coletor)", kg: Number(n.pesoRfid) });
   const kgs = f.map(x => x.kg), spread = kgs.length > 1 ? Math.max(...kgs) - Math.min(...kgs) : 0;
   return { f, spread, alerta: f.length > 1 && spread > CONF_PESO_KG };
