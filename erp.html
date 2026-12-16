@@ -412,6 +412,13 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .hj-att i{width:10px;height:10px;border-radius:50%;background:var(--err);flex:none}.hj-att i.w{background:var(--warn)}
 @media (max-width:700px){.areas-big{grid-template-columns:repeat(2,1fr)}.area-c{padding:18px 14px;min-height:120px}.area-c .e{font-size:32px}}
 /* visual colorido (liga/desliga pelo botão 🎨 no topo) */
+.bd-topo{display:none}
+body.vis-cor .bd-topo{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+body.vis-cor .bd-c{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--kc);border-radius:14px;padding:12px 14px}
+body.vis-cor .bd-c .ic{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;background:color-mix(in srgb,var(--kc) 22%,transparent);border:2px solid var(--kc);flex:none}
+body.vis-cor .bd-c .l{font-size:11.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}body.vis-cor .bd-c .v{font-size:26px;font-weight:800;line-height:1.15}body.vis-cor .bd-c .s{font-size:12px;color:var(--muted)}
+body.vis-cor .btn-novo{background:#1fb35a;border-color:#1fb35a;color:#fff}
+
 body.vis-cor .area-c{--ac:#5EAAEC;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;min-height:190px;border:2px solid var(--ac);border-radius:22px;background:linear-gradient(170deg,color-mix(in srgb,var(--ac) 20%,var(--card)),var(--card));box-shadow:0 4px 14px rgba(0,0,0,.25)}
 body.vis-cor .area-c:hover{border-color:var(--ac);transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
 body.vis-cor .area-c .e{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;background:color-mix(in srgb,var(--ac) 24%,transparent);border:2px solid var(--ac);margin-bottom:6px}
@@ -1848,6 +1855,7 @@ function montarViewsExp(){
       <div id="expNotasErro"></div>
       <div class="bdtabs" id="bdTabs"><button data-bdtab="sem" class="on">Semanas</button><button data-bdtab="pend">Pendências <span class="count hide" id="bdPendN"></span></button><button data-bdtab="cons" style="display:none">Consultas</button><button data-bdtab="tot">Totais por cliente</button><button data-bdtab="fer">Importar e ferramentas</button><button data-bdnf="1" class="bdnf" title="Importa as NFs novas lidas do Outlook (arquivo gerado pela rotina)">🔎 Buscar NFs novas</button><button data-bdexp="1" class="bdnf" title="Grava os arquivos CSV da Base Diária na pasta compartilhada">📤 Exportar para o agente</button><button data-bdmat="1" class="bdnf" title="Histórico agrupado por material: data, cliente, NF e MTR">📋 Histórico por material</button><button data-bdres="1" class="bdnf" title="Resumo de um período: faturado, kg, clientes, materiais e NFs">💰 Resumo do período</button></div>
       <div id="bdSem">
+        <div class="bd-topo" id="bdTopo"></div>
         <div class="toolbar">
           <input class="input grow" id="expNotasQ" name="busca_expNotas" autocomplete="off" readonly data-ro placeholder="Buscar por NF, cliente, placa, MTR ou observação…">
           <select class="input" id="expNotasCli"><option value="">Todos os clientes</option></select>
@@ -2072,6 +2080,11 @@ function renderExp(k){
   if (k === "notas"){ renderPend(); if (consulta !== "todas") renderConsulta(); }
   const lista = expFiltrado(k);
   $(t.id + "Kpis").innerHTML = expKpis(k, lista);
+  if (k === "notas" && $("bdTopo")){
+    const at = ativas(lista), kg = at.reduce((a, n) => a + n.peso, 0), vl = at.reduce((a, n) => a + (n.valor || 0), 0), pt = (window.PEND_RESUMO || {}).total || 0;
+    const cd = (c, ic, l, v, sb) => `<div class="bd-c" style="--kc:${c}"><span class="ic">${ic}</span><div><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sb}</div></div></div>`;
+    $("bdTopo").innerHTML = cd("#34d27b", "🚚", "Caminhões / notas", fmtNum(at.length), "no período mostrado") + cd("#5EAAEC", "⚖️", "Peso total", fmtNum(Math.round(kg)) + " kg", compacto(kg)) + cd("#c084fc", "💰", "Valor total", brl(vl), fmtNum(new Set(at.map(n => n.cliente)).size) + " cliente(s)") + cd(pt ? "#ef5350" : "#34d27b", pt ? "⚠️" : "✅", "Pendências", fmtNum(pt), pt ? "precisam de atenção" : "tudo em dia");
+  }
   $(t.id + "Resumo").innerHTML = expResumoCliente(k, lista);
   const grupos = new Map();
   lista.forEach(n => { const s = n.data ? semanaSeg(n.data) : "0000-00-00"; if (!grupos.has(s)) grupos.set(s, []); grupos.get(s).push(n); });
