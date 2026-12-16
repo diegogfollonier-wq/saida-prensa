@@ -424,6 +424,8 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 th{background:#1a5f9a;color:#fff}
 tbody tr:nth-child(even) td{background:rgba(94,170,236,.05)}
 @media (max-width:700px){.area-c{min-height:150px}.area-c .e{width:58px;height:58px;font-size:28px}.area-c b{font-size:18px}}
+/* Início: "Precisa de atenção" na coluna da direita */
+@media (min-width:1150px){#v-inicio.on{display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:18px;align-items:start}#v-inicio>*{grid-column:1}#v-inicio>.hj-aten{grid-column:2;grid-row:1 / span 10;position:sticky;top:8px}#v-inicio>.hj-aten .hj-sec{margin-top:0}}
 /* Início: título pequeno para os blocos caberem na tela */
 #v-inicio .hero{padding:2px 4px;margin:0 0 4px;border:0;background:none;text-align:left}#v-inicio .hero-s,#v-inicio .hero-l{display:none}#v-inicio .hero-t{font-size:18px;margin:0}
 #v-inicio .hj-sec{margin:6px 0 6px}
@@ -5744,8 +5746,8 @@ function renderHoje2(){
   <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Caminhões do dia</div>
   ${cs.length ? `<div class="hj-t">${cs.map(c => { const dc = dadosCarga(c.id).salvo || {}, tn = !!nf6((infoCargas[c.id] || {}).nf); return `<button class="hj-truck ${tn ? "o" : "e"}" data-car="${esc(c.dia)}"><b>${esc(dc.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(Math.round(c.peso))} kg</small><small>${tn ? "NF " + esc(nf6(infoCargas[c.id].nf)) : "sem NF"} · início ${fmtHora(c.ini).slice(0, 5)}</small></button>`; }).join("")}</div>` : `<div class="muted">Nenhum carregamento hoje ainda.</div>`}
-  <div class="hj-sec">Precisa de atenção</div>
-  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}`;
+  <div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
+  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div>`;
 }
 const ORG = (() => {
 const sp = t => String(t || "").replace(/\s+/g, " ").trim();
