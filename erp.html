@@ -411,6 +411,19 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .hj-att button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--txt)}.hj-att button:last-child{border:0}
 .hj-att i{width:10px;height:10px;border-radius:50%;background:var(--err);flex:none}.hj-att i.w{background:var(--warn)}
 @media (max-width:700px){.areas-big{grid-template-columns:repeat(2,1fr)}.area-c{padding:18px 14px;min-height:120px}.area-c .e{font-size:32px}}
+/* visual em blocos grandes e coloridos (Início, cartões e tabelas) */
+.area-c{--ac:#5EAAEC;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;min-height:190px;border:2px solid var(--ac);border-radius:22px;background:linear-gradient(170deg,color-mix(in srgb,var(--ac) 20%,var(--card)),var(--card));box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.area-c:hover{border-color:var(--ac);transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.area-c .e{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;background:color-mix(in srgb,var(--ac) 24%,transparent);border:2px solid var(--ac);margin-bottom:6px}
+.area-c b{font-size:23px;margin-top:4px}.area-c small{font-size:14px}
+.area-c[data-area="exp"]{--ac:#34d27b}.area-c[data-area="cert"]{--ac:#c084fc}.area-c[data-area="prod"]{--ac:#5EAAEC}.area-c[data-area="est"]{--ac:#f5b84a}.area-c[data-area="ana"]{--ac:#fb7185}.area-c[data-area="cli"]{--ac:#2dd4bf}.area-c[data-org]{--ac:#94a3b8}
+.area-c .bd{right:14px;top:12px;bottom:auto;font-size:13px;padding:3px 10px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.hj-kb{border-left:6px solid var(--kc,#5EAAEC)}.hj-k>.hj-kb:nth-child(1){--kc:#34d27b}.hj-k>.hj-kb:nth-child(2){--kc:#5EAAEC}.hj-k>.hj-kb:nth-child(3){--kc:#f5b84a}.hj-k>.hj-kb:nth-child(4){--kc:#ef5350}
+.hj-kb b{font-size:28px;display:block;margin:2px 0}
+.hero{padding:16px 10px 14px;margin-bottom:14px}
+th{background:#1a5f9a;color:#fff}
+tbody tr:nth-child(even) td{background:rgba(94,170,236,.05)}
+@media (max-width:700px){.area-c{min-height:150px}.area-c .e{width:58px;height:58px;font-size:28px}.area-c b{font-size:18px}}
 .topbar-m{display:none;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;font-size:12.5px;color:var(--muted)}
 .topbar-m .btn{padding:6px 12px;font-size:12.5px}
 body.leitura [data-act],body.leitura [data-salvar],body.leitura [data-prbtn],body.leitura [data-vbtn],body.leitura [data-cadm],body.leitura [data-vincdel],body.leitura [data-eadm],body.leitura [data-mbtn],body.leitura [data-expbtn="novo"],body.leitura [data-expbtn="importar"],body.leitura [data-expbtn="vendas"],body.leitura [data-expbtn="excluir"],body.leitura #btnEstExcluir,body.leitura #btnHistExcluir,body.leitura #btnLogExcluir,body.leitura #btnConfExcluir{display:none!important}
@@ -5718,12 +5731,13 @@ function renderHoje2(){
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
-  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></button>
    <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
+  <div class="hj-sec">Áreas</div>
+  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Caminhões do dia</div>
   ${cs.length ? `<div class="hj-t">${cs.map(c => { const dc = dadosCarga(c.id).salvo || {}, tn = !!nf6((infoCargas[c.id] || {}).nf); return `<button class="hj-truck ${tn ? "o" : "e"}" data-car="${esc(c.dia)}"><b>${esc(dc.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(Math.round(c.peso))} kg</small><small>${tn ? "NF " + esc(nf6(infoCargas[c.id].nf)) : "sem NF"} · início ${fmtHora(c.ini).slice(0, 5)}</small></button>`; }).join("")}</div>` : `<div class="muted">Nenhum carregamento hoje ainda.</div>`}
   <div class="hj-sec">Precisa de atenção</div>
