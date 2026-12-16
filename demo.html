@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demonstração – Pesagem da prensa e carregamento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#4A4A4A;background:#fff}
+h1,h2,h3{color:#0F4C6A;margin:0}.muted{color:#7E9AA6}
+.demo{background:#0F4C6A;color:#fff;text-align:center;padding:8px 10px;font-size:13px}
+.demo b{color:#5EAAEC}
+.tabs{display:flex;gap:6px;padding:10px;position:sticky;top:0;background:#fff;z-index:5}
+.tabs button{flex:1;padding:10px;border:1px solid #0F4C6A;background:#fff;color:#0F4C6A;border-radius:8px;font-weight:700;font-size:15px}
+.tabs button.on{background:#0F4C6A;color:#fff}
+.wrap{display:grid;gap:16px;padding:0 10px 30px;max-width:1300px;margin:auto}
+@media(min-width:950px){.tabs{display:none}.wrap{grid-template-columns:400px 1fr;align-items:start;padding-top:16px}#pEr,#pOp{display:block!important}}
+#pOp{display:none}#pEr{display:none}
+.phone{border:2px solid #0F4C6A;border-radius:22px;overflow:hidden;background:#fff;max-width:420px;margin:auto;width:100%}
+.ph-top{background:#0F4C6A;color:#fff;padding:12px 14px;font-weight:700}
+.ph-body{padding:12px}
+.seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;padding:12px;border-radius:8px;border:1px solid #0F4C6A;background:#fff;color:#0F4C6A;font-weight:700;font-size:15px}
+.seg button.on{background:#0F4C6A;color:#fff}
+.scale{background:#F4F0E6;border-radius:12px;padding:12px;text-align:center;margin-bottom:12px}
+.scale .kg{font-size:46px;font-weight:700;color:#0F4C6A;line-height:1.1}
+.scale .st{font-size:12px;color:#7E9AA6}
+.btn{display:block;width:100%;padding:13px;border-radius:10px;border:0;background:#5EAAEC;color:#fff;font-weight:700;font-size:16px;margin-top:8px}
+.btn.sec{background:#fff;color:#0F4C6A;border:1px solid #0F4C6A}.btn.sm{padding:8px;font-size:13px;width:auto;display:inline-block;margin:0}
+.btn[disabled]{opacity:.4}
+.mats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.mats button{padding:10px 6px;border-radius:8px;border:1px solid #7E9AA6;background:#fff;font-size:13px;color:#4A4A4A}
+.mats button.on{background:#0F4C6A;color:#fff;border-color:#0F4C6A}
+.mats button i{display:block;font-style:normal;font-weight:700;font-size:15px}
+input,select{width:100%;padding:11px;border:1px solid #7E9AA6;border-radius:8px;font-size:15px;margin-top:6px}
+.card{background:#F4F0E6;border-radius:12px;padding:12px;margin-bottom:12px}
+.card h3{font-size:15px;margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{color:#0F4C6A;text-align:left;border-bottom:2px solid #0F4C6A;padding:6px 4px;font-size:12px}
+td{padding:6px 4px;border-bottom:1px solid #e3ddd0;vertical-align:top}.n{text-align:right;white-space:nowrap}
+.warn{color:#b3261e;font-weight:700}.ok{color:#2e7d32;font-weight:700}
+.alert{background:#fdecea;border:1px solid #b3261e;color:#7a1a14;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px}
+.good{background:#eaf5ea;border:1px solid #2e7d32;color:#1f5a22;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px}
+.src{font-size:11px;font-style:italic;color:#7E9AA6;margin-top:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:#5EAAEC;color:#fff;font-size:11px}
+.erp{border:1px solid #e3ddd0;border-radius:14px;padding:14px}
+</style></head><body>
+<div class="demo"><b>DEMONSTRAÇÃO</b> · dados fictícios · sem ligação com o ERP, a balança ou o banco de dados reais</div>
+<div class="tabs"><button id="tOp" class="on">Celular do operador</button><button id="tEr">ERP (gerência)</button></div>
+<div class="wrap">
+<div id="pOp"><div class="phone">
+ <div class="ph-top">Saída da Prensa · Carregamento</div>
+ <div class="ph-body">
+  <div class="seg"><button id="mPr" class="on">Prensa</button><button id="mCa">Carregamento</button></div>
+  <div class="scale"><div class="st">Balança (simulada)</div><div class="kg" id="kg">0 kg</div><div class="st" id="kgst">vazia</div></div>
+  <div id="vPr">
+   <div class="muted" style="font-size:13px;margin-bottom:6px">1. Escolha o material que está saindo da prensa</div>
+   <div class="mats" id="matsPr"></div>
+  </div>
+  <div id="vCa" style="display:none">
+   <div id="caNovo">
+    <div class="muted" style="font-size:13px">Iniciar carregamento</div>
+    <select id="cCli"><option>Cliente A (fictício)</option><option>Cliente B (fictício)</option><option>Veolia (fictício)</option></select>
+    <input id="cPla" placeholder="Placa" value="ABC1D23"><input id="cMot" placeholder="Motorista" value="Motorista Exemplo">
+    <button class="btn" id="bIni">Iniciar carregamento</button>
+   </div>
+   <div id="caAtivo" style="display:none">
+    <div class="card"><b id="caTit"></b><div class="muted" id="caSub"></div></div>
+    <div class="muted" style="font-size:13px;margin-bottom:6px">Material do próximo fardo</div>
+    <div class="mats" id="matsCa"></div>
+    <button class="btn sec" id="bFim">Encerrar carregamento</button>
+   </div>
+  </div>
+  <div class="muted" style="font-size:13px;margin:12px 0 4px">2. Simular a balança</div>
+  <button class="btn" id="bPor">Colocar fardo na balança</button>
+  <button class="btn sec" id="bTir">Retirar fardo (grava a pesagem)</button>
+  <button class="btn sec" id="bEsq">Retirar sem gravar (simula esquecimento)</button>
+  <div class="card" style="margin-top:12px"><h3>Últimas gravações</h3><div id="ult" style="font-size:13px"></div></div>
+ </div></div></div>
+<div id="pEr"><div class="erp">
+ <h2>ERP · acompanhamento</h2><div class="muted" style="font-size:13px;margin-bottom:12px">Atualiza na hora quando você usa o celular ao lado.</div>
+ <div id="eAl"></div>
+ <div class="card"><h3>Carregamento em andamento</h3><div id="eAt" style="font-size:14px"></div></div>
+ <div class="card"><h3>Prensa hoje: nossa pesagem × Veolia × estoque</h3>
+  <table><thead><tr><th>Material</th><th class="n">Estoque 8h</th><th class="n">Nossa pesagem</th><th class="n">Veolia anotou</th><th class="n">Diferença</th><th class="n">Estoque agora</th></tr></thead><tbody id="eTb"></tbody></table>
+  <div class="src">Fonte: dados fictícios de demonstração. Tolerância de 2 fardos.</div></div>
+ <div class="card"><h3>Carregamentos × nota fiscal × ticket da Veolia</h3>
+  <table><thead><tr><th>Carga</th><th class="n">Pesado</th><th class="n">NF</th><th class="n">Ticket</th><th>Situação</th></tr></thead><tbody id="eCg"></tbody></table>
+  <div class="src">Digite NF e ticket (kg) em cada carga encerrada para ver a conferência.</div></div>
+</div></div>
+</div>
+<script>
+const MATS=["PET cristal","PET azul","PET verde","PET misto","PET óleo","PEAD natural","PEAD colorido","PP natural","PP colorido","Latas"];
+const MED={"PET cristal":290,"PET azul":270,"PET verde":275,"PET misto":280,"PET óleo":300,"PEAD natural":260,"PEAD colorido":285,"PP natural":240,"PP colorido":283,"Latas":180};
+const fmt=n=>Math.round(n).toLocaleString("pt-BR"),hm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const S={modo:"pr",mat:MATS[0],matCa:MATS[0],kg:0,ev:[],prensa:[],cargas:[],ativa:null,
+ est0:{"PET cristal":40,"PET azul":12,"PET verde":15,"PET misto":10,"PET óleo":4,"PEAD natural":18,"PEAD colorido":14,"PP natural":9,"PP colorido":30,"Latas":22},
+ ver:{"PET cristal":3,"PET azul":2,"PET verde":2,"PET misto":3,"PET óleo":1,"PEAD natural":2,"PEAD colorido":2,"PP natural":1,"PP colorido":4,"Latas":2}};
+// dados de exemplo
+const t0=new Date();t0.setHours(5,30,0,0);
+MATS.forEach(m=>{for(let i=0;i<(S.ver[m]);i++)S.prensa.push({t:t0.getTime()+i*36e5,m,kg:MED[m]+Math.round((Math.random()-.5)*40)})});
+S.ver["PET cristal"]=2; // Veolia anotou um a menos: gera alerta
+S.cargas.push({id:1,cli:"Cliente A (fictício)",pla:"XYZ9K88",mot:"Motorista Exemplo",fim:true,pes:[{m:"PP colorido",kg:22197}],nf:22197,tk:23160});
+S.cargas.push({id:2,cli:"Cliente B (fictício)",pla:"DEF4G56",mot:"Motorista Exemplo",fim:true,pes:[{m:"PET cristal",kg:15120}],nf:15120,tk:15150});
+let cid=3;
+const $=i=>document.getElementById(i);
+function est(m){const ent=S.prensa.filter(p=>p.m===m).length;let sai=0;S.cargas.forEach(c=>c.pes.forEach(p=>{if(p.m===m&&p.q)sai+=p.q}));return S.est0[m]+ent-sai}
+function matsBtn(id,key,fn){$(id).innerHTML=MATS.map(m=>`<button class="${S[key]===m?"on":""}" data-m="${m}">${m}</button>`).join("");$(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{S[key]=b.dataset.m;fn()})}
+function render(){
+ $("mPr").className=S.modo==="pr"?"on":"";$("mCa").className=S.modo==="ca"?"on":"";
+ $("vPr").style.display=S.modo==="pr"?"block":"none";$("vCa").style.display=S.modo==="ca"?"block":"none";
+ matsBtn("matsPr","mat",render);matsBtn("matsCa","matCa",render);
+ $("kg").textContent=fmt(S.kg)+" kg";$("kgst").textContent=S.kg>0?"fardo na balança":"vazia";
+ const pode=S.modo==="pr"||S.ativa;$("bPor").disabled=S.kg>0||!pode;$("bTir").disabled=S.kg===0;$("bEsq").disabled=S.kg===0;
+ $("caNovo").style.display=S.ativa?"none":"block";$("caAtivo").style.display=S.ativa?"block":"none";
+ if(S.ativa){const a=S.ativa,tk=a.pes.reduce((s,p)=>s+p.kg,0);$("caTit").textContent=a.cli+" · "+a.pla;$("caSub").textContent=a.pes.length+" fardo(s) · "+fmt(tk)+" kg"}
+ const lista=S.modo==="pr"?S.prensa.slice(-5).reverse():(S.ativa?S.ativa.pes.slice(-5).reverse():[]);
+ $("ult").innerHTML=lista.map(p=>`${p.t?hm(p.t):""} · ${p.m} · <b>${fmt(p.kg)} kg</b>`).join("<br>")||'<span class="muted">nada gravado ainda</span>';
+ erp()}
+function erp(){
+ const sem=S.ev.filter(e=>!e.rec).length,al=[];
+ if(sem)al.push(`<div class="alert"><b>${sem} peso(s) da balança sem pesagem gravada.</b> O operador retirou o fardo sem gravar. Corrija antes de encerrar o carregamento.</div>`);
+ let dif=0;MATS.forEach(m=>{const n=S.prensa.filter(p=>p.m===m).length;if(Math.abs(n-S.ver[m])>2)dif++});
+ $("eTb").innerHTML=MATS.map(m=>{const n=S.prensa.filter(p=>p.m===m).length,d=n-S.ver[m],f=Math.abs(d)>2;
+  return `<tr><td>${m}</td><td class="n">${S.est0[m]}</td><td class="n">${n}</td><td class="n">${S.ver[m]}</td><td class="n ${f?"warn":""}">${d>0?"+":""}${d}${f?" ⚠":""}</td><td class="n">${est(m)}</td></tr>`}).join("");
+ const x=S.ver["PET cristal"],n=S.prensa.filter(p=>p.m==="PET cristal").length;
+ if(Math.abs(n-x)>2)al.push(`<div class="alert"><b>PET cristal:</b> nossa pesagem (${n}) diferente da Veolia (${x}). Conferir anotação da Veolia ou pesagem faltando.</div>`);
+ $("eAl").innerHTML=al.join("")||'<div class="good">Sem alertas no momento.</div>';
+ const a=S.ativa;$("eAt").innerHTML=a?`<b>${a.cli}</b> · ${a.pla} · ${a.mot}<br>${a.pes.length} fardo(s) · <b>${fmt(a.pes.reduce((s,p)=>s+p.kg,0))} kg</b> <span class="pill">carregando</span>`:'<span class="muted">nenhum carregamento aberto</span>';
+ const todas=S.cargas.concat(a?[a]:[]);
+ $("eCg").innerHTML=todas.slice().reverse().map(c=>{const p=c.pes.reduce((s,q)=>s+q.kg,0);let sit;
+  if(!c.fim)sit='<span class="pill">carregando</span>';
+  else if(!c.nf||!c.tk)sit=`<span class="muted">informar NF e ticket</span>`;
+  else{const d=c.tk-c.nf;sit=Math.abs(d)>100?`<span class="warn">⚠ ticket ${d>0?"+":""}${fmt(d)} kg vs NF.${p-c.nf>100?" Há peso pesado sem NF: pedir NF complementar.":" Conferir."}</span>`:`<span class="ok">bateu (${d>0?"+":""}${fmt(d)} kg)</span>`}
+  const inp=c.fim?`<input style="width:78px;padding:4px" value="${c.nf||""}" data-c="${c.id}" data-k="nf" placeholder="NF kg"> `:"";
+  const inp2=c.fim?`<input style="width:78px;padding:4px" value="${c.tk||""}" data-c="${c.id}" data-k="tk" placeholder="kg">`:"";
+  return `<tr><td>${c.cli.split(" (")[0]}<br><span class="muted">${c.pla}</span></td><td class="n">${fmt(p)}</td><td class="n">${inp}</td><td class="n">${inp2}</td><td>${sit}</td></tr>`}).join("");
+ $("eCg").querySelectorAll("input").forEach(i=>i.onchange=()=>{const c=S.cargas.find(x=>x.id==i.dataset.c);c[i.dataset.k]=Number(i.value)||0;erp()})}
+$("mPr").onclick=()=>{S.modo="pr";render()};$("mCa").onclick=()=>{S.modo="ca";render()};
+$("bPor").onclick=()=>{const m=S.modo==="pr"?S.mat:S.matCa;S.kg=Math.max(120,MED[m]+Math.round((Math.random()-.5)*60));render()};
+function retirar(grava){const m=S.modo==="pr"?S.mat:S.matCa,kg=S.kg;S.ev.push({kg,rec:grava});
+ if(grava){const r={t:Date.now(),m,kg};if(S.modo==="pr")S.prensa.push(r);else if(S.ativa)S.ativa.pes.push({t:Date.now(),m,kg,q:1})}
+ S.kg=0;render()}
+$("bTir").onclick=()=>retirar(true);$("bEsq").onclick=()=>retirar(false);
+$("bIni").onclick=()=>{S.ativa={id:cid++,cli:$("cCli").value,pla:$("cPla").value.toUpperCase(),mot:$("cMot").value,pes:[],fim:false};render()};
+$("bFim").onclick=()=>{const a=S.ativa;a.fim=true;S.cargas.push(a);S.ativa=null;render()};
+$("tOp").onclick=()=>{$("pOp").style.display="block";$("pEr").style.display="none";$("tOp").className="on";$("tEr").className=""};
+$("tEr").onclick=()=>{$("pOp").style.display="none";$("pEr").style.display="block";$("tEr").className="on";$("tOp").className=""};
+$("pOp").style.display="block";render();
+</script></body></html>
