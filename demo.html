@@ -68,7 +68,7 @@ td{padding:6px 4px;border-bottom:1px solid #e3ddd0;vertical-align:top}.n{text-al
    </div>
   </div>
   <div class="muted" style="font-size:13px;margin:12px 0 4px">2. Simular a balança</div>
-  <button class="btn" id="bAuto" style="background:#0F4C6A">▶ Rodar demonstração automática (6 fardos)</button>
+  <button class="btn" id="bAuto" style="background:#0F4C6A">▶ Rodar demonstração (pesa 1 fardo do material escolhido)</button>
   <button class="btn" id="bPor">Colocar fardo na balança</button>
   <button class="btn sec" id="bTir">Retirar fardo (grava a pesagem)</button>
   <button class="btn sec" id="bEsq">Retirar sem gravar (simula esquecimento)</button>
@@ -135,14 +135,14 @@ function erp(){
  $("eCg").querySelectorAll("input").forEach(i=>i.onchange=()=>{const c=S.cargas.find(x=>x.id==i.dataset.c);c[i.dataset.k]=Number(i.value)||0;erp()})}
 $("mPr").onclick=()=>{S.modo="pr";render()};$("mCa").onclick=()=>{S.modo="ca";render()};
 let anim=null;
-function colocar(cb){const m=S.modo==="pr"?S.mat:S.matCa,alvo=Math.max(120,MED[m]+Math.round((Math.random()-.5)*60));let i=0;S.kg=1;S.anim=true;
+function colocar(cb){const m=S.modo==="pr"?S.mat:S.matCa,alvo=200+Math.round(Math.random()*200);let i=0;S.kg=1;S.anim=true;
  clearInterval(anim);anim=setInterval(()=>{i++;if(i<10){S.kg=Math.round(alvo*(i/10)+(Math.random()-.5)*30)}else{S.kg=alvo;S.anim=false;clearInterval(anim);render();if(cb)cb();return}
   $("kg").textContent=fmt(S.kg)+" kg";$("kgst").textContent="estabilizando…"},120);render();$("kgst").textContent="estabilizando…"}
 $("bPor").onclick=()=>colocar();
 let auto=false;
 $("bAuto").onclick=async()=>{if(auto)return;if(S.modo==="ca"&&!S.ativa)return alert("Inicie um carregamento primeiro.");auto=true;$("bAuto").disabled=true;
  const w=ms=>new Promise(r=>setTimeout(r,ms));
- for(let i=0;i<6;i++){if(S.kg>0)break;await new Promise(r=>colocar(r));await w(700);retirar(true);await w(500)}
+ if(S.kg===0){await new Promise(r=>colocar(r));await w(700);retirar(true)}
  auto=false;$("bAuto").disabled=false};
 function retirar(grava){const m=S.modo==="pr"?S.mat:S.matCa,kg=S.kg;S.ev.push({kg,rec:grava});
  if(grava){const r={t:Date.now(),m,kg};if(S.modo==="pr")S.prensa.push(r);else if(S.ativa)S.ativa.pes.push({t:Date.now(),m,kg,q:1})}
