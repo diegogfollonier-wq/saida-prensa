@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1f2c">
+
+<meta name="apple-mobile-web-app-title" content="Carregamento">
+<title>DEMO · Carregamento</title>
+<style>
+:root{--bg:#0a1f2c;--card:#10303f;--card2:#16425a;--line:#245b78;--txt:#f2f8fb;--txt2:#9bbccb;--blue:#5EAAEC;--ok:#34d27b;--warn:#f5b84a;--err:#ef5350}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+input{font:inherit;user-select:text;-webkit-user-select:text}
+.hide{display:none!important}
+#sMain.okOn #ult{display:none}
+.volta{width:100%;min-height:62px;margin-top:14px;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
+.tela{padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px);max-width:560px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.op{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px}
+.sinal{font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.sinal.ok{color:var(--ok)}.sinal.er{color:var(--err)}.sinal.w{color:var(--warn)}
+.peso{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;text-align:center}
+.peso.cap{border-color:var(--ok);background:rgba(52,210,123,.12)}
+#kg{font-size:76px;font-weight:900;line-height:1}
+#kg small{font-size:26px;color:var(--txt2);font-weight:700;margin-left:6px}
+#hint{font-size:19px;font-weight:700;margin-top:6px;min-height:26px}
+.bar{height:10px;background:var(--card2);border-radius:99px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+.mat{margin:12px 0 8px;font-size:15px;color:var(--txt2);font-weight:700;text-align:center}
+.mat b{color:var(--txt);font-size:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tl{min-height:74px;border-radius:16px;font-size:21px;font-weight:800;background:var(--card2);border:3px solid transparent;color:#fff;position:relative}
+.tl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:13px 0 0 13px;background:var(--c)}
+.tl.on{border-color:var(--ok);background:#1d5a45}
+.ult{margin-top:12px;background:rgba(52,210,123,.14);border:2px solid var(--ok);border-radius:16px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ult b{font-size:22px}.ult span{display:block;color:var(--txt2);font-size:14px}
+.desf{background:var(--err);color:#fff;font-weight:800;font-size:20px;border-radius:14px;padding:14px 18px}
+.hoje{margin-top:14px}
+.hoje h3{margin:0 0 6px;font-size:15px;color:var(--txt2)}
+.lin{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.lin.d{opacity:.45;text-decoration:line-through}.lin .st{font-size:13px;color:var(--warn)}
+.tot{font-size:14px;color:var(--txt2);margin:2px 0 8px}
+.nome{margin-top:30px}.nome h1{font-size:28px;text-align:center}
+.nome .b{display:block;width:100%;min-height:60px;margin:8px 0;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
+.nome input{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:22px;padding:0 14px;margin-top:10px}
+.matG{text-align:center;margin:6px 0 12px}.matG b{font-size:34px;font-weight:900}
+.okBox{margin-top:40px;background:rgba(52,210,123,.16);border:3px solid var(--ok);border-radius:24px;padding:34px 12px;text-align:center}
+.okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:56px;font-weight:900;color:var(--ok);letter-spacing:1px}.okProx{font-size:34px;font-weight:800;margin-top:10px}
+#manual{margin-top:14px;background:var(--card);border:2px solid var(--warn);border-radius:18px;padding:14px;text-align:center}
+.mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
+#kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
+#bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
+
+.qtd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+.qtd button{min-height:84px;border-radius:18px;background:var(--card2);border:3px solid transparent;font-size:40px;font-weight:900;color:#fff}
+.qtd button small{display:block;font-size:13px;font-weight:700;color:var(--txt2)}
+.qtd button.on{border-color:var(--ok);background:#1d5a45}
+.qtd.pisca button{border-color:var(--warn)}
+.alertaQ{margin:10px 0;background:#d62d2d;color:#fff;border-radius:16px;padding:16px 10px;text-align:center;font-size:30px;font-weight:900;animation:pulsaQ .7s infinite alternate}.alertaQ small{display:block;font-size:15px;font-weight:600;margin-top:4px}@keyframes pulsaQ{from{opacity:1}to{opacity:.55}}
+.res{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--txt2)}
+.res b{color:var(--txt)}
+.carga{width:100%;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:18px;padding:0 12px;margin:6px 0 10px}
+.okQ{font-size:30px;font-weight:800;margin:4px 0}
+#demoBar{position:fixed;top:0;left:0;right:0;z-index:99;background:#f5b84a;color:#2a1c00;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;font-size:12px;font-weight:800}#demoBar button{background:#0a1f2c;color:#fff;border-radius:8px;padding:7px 10px;font-weight:800;font-size:13px}body{padding-top:38px}</style>
+</head>
+<body>
+<div id="encBox" class="hide" style="position:fixed;inset:0;z-index:50;background:#0b3d2e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px"><div style="font-size:44px;font-weight:900">CARREGAMENTO ENCERRADO</div><div id="encTxt" style="font-size:26px;margin:16px 0"></div><div style="font-size:30px;font-weight:800">Próximo caminhão</div></div>
+<div id="sMenu" class="tela nome">
+  <h1>O que vai fazer?</h1>
+  <button class="b" id="mCarga" style="min-height:150px;font-size:32px;border-color:var(--blue)">🚚<br>CARREGAMENTO</button>
+  <button class="b" id="mPrensa" style="min-height:150px;font-size:32px;border-color:var(--ok);margin-top:20px">📦<br>SAÍDA DA PRENSA</button>
+</div>
+<div id="sNome" class="tela nome hide">
+  <div class="top"><button class="op" id="bNomeVolta">← Voltar</button></div>
+  <h1>Quem está carregando?</h1>
+  <div id="nomes"></div>
+  <input id="nomeNovo" placeholder="Digite seu nome (pode deixar em branco)" maxlength="30" autocomplete="off">
+  <button class="b" id="bNome" style="background:var(--ok);color:#042a14;border-color:var(--ok)">ENTRAR</button>
+</div>
+<div id="sMain" class="tela hide">
+  <div id="vMat">
+    <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button><div class="sinal w">TESTE</div></div>
+    <div id="kBar" style="margin:8px 0"></div>
+    <input class="carga hide" id="carga" placeholder="Carga (placa ou cliente) - opcional" maxlength="40" autocomplete="off">
+    <div class="alertaQ hide" id="avisoPeso">⚠ HÁ PESO NA BALANÇA<small id="avisoPesoTxt"></small></div>
+    <button class="op" id="bCorrigir" style="width:100%;min-height:54px;margin:4px 0 6px;font-size:18px">✏️ CORRIGIR ÚLTIMAS 2 ENTRADAS</button>
+    <div class="mat">Escolha o material</div>
+    <div class="grid" id="tiles"></div>
+    <button class="volta" id="bTerminei" style="border-color:var(--ok);margin-top:18px">✅ TERMINEI MEU TRABALHO</button>
+  </div>
+  <div id="vPeso" class="hide">
+    <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
+    <div class="alertaQ hide" id="alertaQ">⚠ ESCOLHA 1, 2 OU 3 FARDOS<small>O peso está na balança e ainda não foi gravado</small></div>
+    <div class="matG"><b id="matNome"></b></div>
+    <div class="qtd" id="qtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div>
+    <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
+    <div class="res" id="res"></div>
+  </div>
+  <div id="vOk" class="hide">
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okTxt">GRAVADO</div><div class="okProx">Próximo fardo</div></div>
+    <div id="okQtdBox" class="hide"><div class="alertaQ" style="animation:none">QUANTOS FARDOS FORAM?</div><div class="qtd" id="okQtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div></div>
+    <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
+    <button class="volta" id="bOkVolta">← Voltar</button>
+  </div>
+    <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
+</div>
+<div id="kIni" class="hide" style="position:fixed;inset:0;z-index:60;background:#0b1e2b;color:#fff;overflow:auto;padding:18px;text-align:center">
+  <h2 style="margin:6px 0 12px">Iniciar carregamento</h2>
+  <div style="opacity:.8;margin-bottom:12px">Tire uma foto da placa do caminhão</div>
+  <label class="b" style="display:block;background:#5EAAEC;color:#04202f;border-color:#5EAAEC;padding:18px;border-radius:14px;font-weight:700;font-size:20px">📷 TIRAR FOTO DA PLACA<input id="kFoto" type="file" accept="image/*" capture="environment" style="display:none"></label>
+  <img id="kPrev" class="hide" style="max-width:100%;max-height:30vh;border-radius:10px;margin-top:12px">
+  <div id="kOcr" style="margin-top:8px;opacity:.8;min-height:20px"></div>
+  <input id="kPlaca" placeholder="Placa (confira)" maxlength="8" autocapitalize="characters" autocomplete="off" style="margin-top:10px;width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:12px;border-radius:10px;border:1px solid #2a4a5e;background:#10303f;color:#fff;letter-spacing:3px">
+  <button class="b" id="kGo" style="margin-top:16px;background:#34d27b;color:#042a14;border-color:#34d27b">▶ INICIAR</button>
+  <button class="b" id="kCancel" style="margin-top:10px;background:transparent">Cancelar</button>
+</div>
+<div id="mod" class="hide" style="position:fixed;inset:0;z-index:70;background:rgba(5,15,22,.97);overflow:auto;padding:16px"></div>
+<div id="toast" class="hide"></div>
+
+<script>window.__realLS = window["local"+"Storage"];</script>
+<script type="module">
+/* ===== DEMONSTRAÇÃO: banco de dados FALSO (só no navegador), sem Firebase ===== */
+const __mem = {}, __subs = [];
+const __persist = c => c !== "teste_balanca";
+const __db = () => { try { return JSON.parse(window.__realLS.getItem("demo_fs") || "{}"); } catch (e) { return {}; } };
+const __get = c => __persist(c) ? (__db()[c] || {}) : (__mem[c] || {});
+const __put = (c, id, d) => { if (__persist(c)) { const a = __db(); (a[c] ||= {})[id] = d; try { window.__realLS.setItem("demo_fs", JSON.stringify(a)); } catch (e) {} } else { (__mem[c] ||= {})[id] = d; } };
+const __del = (c, id) => { if (__persist(c)) { const a = __db(); if (a[c]) delete a[c][id]; try { window.__realLS.setItem("demo_fs", JSON.stringify(a)); } catch (e) {} } else if (__mem[c]) delete __mem[c][id]; };
+const __ok = (d, w) => (w || []).every(x => d[x.f] === x.v);
+const __snapQ = q => { const o = __get(q.col), L = Object.keys(o).filter(id => __ok(o[id], q.w)).map(id => ({ id, data: () => o[id] })); return { empty: !L.length, size: L.length, forEach: f => L.forEach(f), docs: L }; };
+const __snapD = r => { const d = __get(r.col)[r.id]; return { exists: () => !!d, data: () => d, id: r.id }; };
+const __fire = () => __subs.forEach(s => { try { s.t.id !== undefined ? s.cb(__snapD(s.t)) : s.cb(__snapQ(s.t)); } catch (e) {} });
+window.addEventListener("storage", e => { if (e.key === "demo_fs") __fire(); });
+const initializeApp = () => ({}), getFirestore = () => ({});
+const doc = (db, col, id) => ({ col, id }), collection = (db, col) => ({ col }), where = (f, op, v) => ({ f, op, v }), query = (c, ...w) => ({ col: c.col, w });
+const serverTimestamp = () => Date.now();
+const setDoc = async (r, d, o) => { __put(r.col, r.id, o && o.merge ? Object.assign({}, __get(r.col)[r.id] || {}, d) : d); __fire(); };
+const deleteDoc = async r => { __del(r.col, r.id); __fire(); };
+const getDocs = async q => __snapQ(q);
+const onSnapshot = (t, cb) => { const s = { t, cb }; __subs.push(s); setTimeout(() => { try { t.id !== undefined ? cb(__snapD(t)) : cb(__snapQ(t)); } catch (e) {} }, 0); return () => { const i = __subs.indexOf(s); if (i >= 0) __subs.splice(i, 1); }; };
+
+const app = initializeApp();
+const db = getFirestore(app);
+const COL_K = "teste_carregamentos";
+const COL = "teste_pesagens";            // TESTE: area aberta e separada da producao; nao entra no estoque
+const OPERADORES = [];
+
+const MATS = [
+  ["PET cristal", "PET Cristal", "#5EAAEC"], ["PET azul", "PET Azul", "#5EAAEC"],
+  ["PET verde", "PET Verde", "#5EAAEC"], ["PET misto", "PET Misto/Cor", "#5EAAEC"],
+  ["PET óleo", "PET Óleo", "#5EAAEC"], ["PP natural", "PP Natural", "#f5b84a"],
+  ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
+  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"],
+  ["Flexíveis", "Filme", "#fb7185"], ["Alum. bag", "Bag Alumínio", "#94a3b8"], ["Aero. bag", "Bag Aerossol", "#94a3b8"]
+];
+const MIN_KG = 100, VAZIA_KG = 20, TOL = 2, CONF_MS = 2500, DESFAZ_MS = 10000, VIVO_MS = 75000;
+const BAGS = ["Alum. bag", "Aero. bag"], MIN_BAG = 50;
+const minKg = () => (typeof material !== "undefined" && BAGS.indexOf(material) >= 0) ? MIN_BAG : MIN_KG;
+
+const $ = i => document.getElementById(i);
+const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
+const fmt = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const hojeBR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const horaBR = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const vibra = p => { try { navigator.vibrate && navigator.vibrate(p || 60); } catch (e) {} };
+const ls = {
+  get(k, d){ try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v){ try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
+
+let operador = ls.get("cgNome", ""), material = "", carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
+let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0);
+let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
+let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []), okId = "", okTimer = null;
+let ativo = null, kFotoData = "", residuo = ls.get("cgResid", 0);
+
+
+/* ---------- iniciar / finalizar carregamento ---------- */
+function pintaK(){
+  const b = $("kBar"); if (!b) return;
+  if (ativo) { b.innerHTML = '<div style="background:#0f3a2a;border:1px solid #34d27b;border-radius:12px;padding:10px;text-align:center"><b style="color:#34d27b">● CARREGAMENTO EM ANDAMENTO</b><div style="opacity:.85;font-size:14px;margin-top:4px">' + (ativo.placa ? "Placa " + ativo.placa + " · " : "") + "desde " + (ativo.hora_inicio || "") + '</div></div>'; $("carga").value = ativo.nome; $("carga").disabled = true; }
+  else { b.innerHTML = ''; $("carga").disabled = false; }
+}
+onSnapshot(query(collection(db, COL_K), where("status", "==", "andamento")), snap => { let a = null; snap.forEach(d => { const x = Object.assign({ id: d.id }, d.data()); if (!a || (x.inicio_ms || 0) > (a.inicio_ms || 0)) a = x; }); ativo = a; pintaK(); }, () => {});
+function abrirIni(){ kFotoData = ""; $("kPlaca").value = ""; $("kPrev").classList.add("hide"); $("kOcr").textContent = ""; $("kIni").classList.remove("hide"); }
+$("kCancel").onclick = () => $("kIni").classList.add("hide");
+function reduzir(file){ return new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.6)); }; im.onerror = no; im.src = u; }); }
+async function lerPlaca(dataUrl){
+  try {
+    $("kOcr").textContent = "Lendo a placa…";
+    if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    const r = await Tesseract.recognize(dataUrl, "eng", { tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-" });
+    const t = String(r.data.text || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), m = t.match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/);
+    if (m) { if (!$("kPlaca").value) $("kPlaca").value = m[0]; $("kOcr").textContent = "Placa lida — confira."; } else $("kOcr").textContent = "Não consegui ler. Digite a placa (ou deixe em branco).";
+  } catch (e) { $("kOcr").textContent = "Leitura automática indisponível. Digite a placa (ou deixe em branco)."; }
+}
+$("kFoto").onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; try { kFotoData = await reduzir(f); $("kPrev").src = kFotoData; $("kPrev").classList.remove("hide"); lerPlaca(kFotoData); } catch (x) { toast("Não consegui abrir a foto"); } };
+$("kGo").onclick = async () => {
+  if (ativo) { $("kIni").classList.add("hide"); return; }
+  try { const ja = await getDocs(query(collection(db, COL_K), where("status", "==", "andamento"))); if (!ja.empty) { $("kIni").classList.add("hide"); toast("Já existe um carregamento em andamento."); return; } } catch (e) {}
+  const agora = Date.now(), placaT = $("kPlaca").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), id = "K" + agora;
+  const d = { status: "andamento", inicio_ms: agora, hora_inicio: horaBR(agora), data: hojeBR(), operador: operador, origem: "app", placa: placaT, nome: placaT ? "Placa " + placaT : "Carga " + horaBR(agora), foto: kFotoData, fim_ms: 0 };
+  try { await setDoc(doc(db, COL_K, id), d); ativo = Object.assign({ id }, d); $("kIni").classList.add("hide"); pintaK(); vibra([60, 40, 60]); toast("Carregamento iniciado"); } catch (e) { toast("Não consegui iniciar: " + ((e && e.code) || "erro")); }
+};
+async function finalizarK(){
+  if (!ativo || !confirm("Finalizar este carregamento?")) return;
+  const agora = Date.now(); try { await setDoc(doc(db, COL_K, ativo.id), { status: "finalizado", fim_ms: agora, hora_fim: horaBR(agora), finalizado_por: operador + " (app)" }, { merge: true }); ativo = null; pintaK(); toast("Carregamento finalizado"); } catch (e) { toast("Não consegui finalizar: " + ((e && e.code) || "erro")); }
+}
+pintaK();
+function mostra(v){
+  tela = v;
+  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
+  pinta();
+}
+/* ---------- operador ---------- */
+function telaNome(){
+  $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
+  $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
+}
+function entrar(n){ n = (n || "").trim(); operador = n; if (n) { ls.set("cgNome", n); ls.set("opNome", n); } $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = n ? "👤 " + n : "👤 sem nome (toque)"; mostra(material ? "peso" : "mat"); }
+$("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
+$("bNome").onclick = () => entrar($("nomeNovo").value || operador);
+$("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
+$("carga").value = carga; $("carga").oninput = e => { carga = e.target.value.trim(); ls.set("cgCarga", carga); };
+
+/* ---------- material (fica ate o operador trocar) ---------- */
+$("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("cgMat", material); qtd = BAGS.indexOf(material) >= 0 ? 1 : 0; vibra(30); mostra("peso"); };
+$("bVolta").onclick = () => { material = ""; ls.set("cgMat", ""); qtd = 0; mostra("mat"); };
+$("qtd").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; qtd = Number(b.dataset.q); vibra(25); pinta(); };
+
+/* ---------- balança ao vivo ---------- */
+function aplicaBal(d){ const ms = Number(d.ms) || 0; if (bal && ms < (bal.ms || 0)) return; bal = { kg: Number(d.kg), est: d.estavel === true, ms: ms, rec: Date.now() }; }
+try {
+  onSnapshot(doc(db, "teste_balanca", "atual"), s => {
+    const d = s.data(); if (!d) return; aplicaBal(d);
+  }, err => { bal = null; erroLeitura = err && err.code ? err.code : "erro"; });
+} catch (e) {}
+/* peso ao vivo tambem pelo Realtime Database (mais rapido e sem custo por leitura); vale o dado mais novo */
+try { Promise.reject(new Error("demo")).then(m => { const rdb = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); m.onValue(m.ref(rdb, "balanca/atual"), s => { const d = s.val(); if (d) aplicaBal(d); }, () => {}); }).catch(() => {}); } catch (e) {}
+/* quando o escritorio encerra o carregamento no ERP: mostra o aviso, zera o resumo e limpa o campo Carga */
+try { onSnapshot(doc(db, "teste_balanca", "encerrado"), s => {
+  const d = s.data(); if (!d || !d.ms || d.ms <= encMs) return;
+  const nome = String(d.nome || "").trim().toUpperCase(), meu = String(carga || "Sem carga (app)").trim().toUpperCase();
+  if (nome !== meu) return;
+  encMs = d.ms; ls.set("cgEnc", encMs); carga = ""; $("carga").value = ""; ls.set("cgCarga", ""); qtd = 0; pinta();
+  if (Date.now() - d.ms < 120000){ $("encTxt").textContent = (d.fardos || 0) + " fardo(s) · " + fmt(Math.round(d.total_kg || 0)) + " kg"; $("encBox").classList.remove("hide"); vibra([200, 100, 200]); setTimeout(() => $("encBox").classList.add("hide"), 6000); }
+}, () => {}); } catch (e) {}
+try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
+const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
+
+/* ---------- captura ---------- */
+function tick(){
+  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"]; semQtd = false;
+  if (!vivo()){
+    sin = ["Sem sinal da balança", "er"]; estIni = 0; $("kg").innerHTML = "—<small>kg</small>";
+    const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
+    hint = erroLeitura ? "Celular sem acesso aos dados (" + erroLeitura + ")" : (pi != null && pi < 90 ? "Placa ligada, mas a balança não manda dados" : "Placa desligada ou sem Wi-Fi");
+  } else {
+    sin = ["Balança conectada", "ok"]; const kg = bal.kg;
+    $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
+    if (kg < VAZIA_KG){
+      const rz = kg > 0 ? Math.round(kg * 10) / 10 : 0; if (rz !== residuo) { residuo = rz; ls.set("cgResid", rz); }
+      if (!vazioDesde) vazioDesde = agora;
+      if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("cgTrava", false); }
+      estIni = 0; hint = tela === "mat" ? "Balança vazia · escolha o material" : (qtd ? "Balança vazia · pode pesar " + qtd + (qtd > 1 ? " fardos" : " fardo") : "Balança vazia · pode pesar (1, 2 ou 3 fardos)");
+    }
+    else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire os fardos para pesar de novo"; }
+    else if (!bal.est){ vazioDesde = 0; estIni = 0; hint = "Aguarde estabilizar…"; }
+    else if (kg < minKg()){ vazioDesde = 0; estIni = 0; hint = "Peso baixo (mínimo " + minKg() + " kg)"; }
+    else {
+      vazioDesde = 0;
+      if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
+      pct = Math.min(1, (agora - estIni) / CONF_MS);
+      if (pct < 1){ hint = tela === "peso" ? "Estabilizando…" + (qtd ? "" : " (toque 1, 2 ou 3 fardos)") : "ESCOLHA O MATERIAL"; }
+      else if (tela === "peso"){ capturar(kg); hint = ""; pct = 1; }
+      else { hint = "ESCOLHA O MATERIAL"; }
+    }
+  }
+  $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
+  $("alertaQ").classList.add("hide");
+  const avisa = tela === "mat" && vivo() && bal.kg >= MIN_KG && bal.est && !trava;
+  $("avisoPeso").classList.toggle("hide", !avisa);
+  if (avisa){ $("avisoPesoTxt").textContent = fmt(bal.kg) + " kg · escolha o material abaixo"; if (agora - ultVibQ > 2500){ ultVibQ = agora; vibra([300, 120, 300]); } }
+  $("qtd").classList.toggle("pisca", !qtd && vivo() && !!bal && bal.kg >= MIN_KG && !trava);
+  const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
+  if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
+  else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
+}
+function capturar(kg){
+  const desc = residuo > 0 ? residuo : 0, n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  trava = true; ls.set("cgTrava", true); estIni = 0; vazioDesde = 0; qtd = 0;
+  const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round((kg - desc) * 10) / 10,
+    peso_lido_kg: kg, desconto_kg: desc, fardos: n, fardos_pendente: n === 0, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+  fila.push({ id: id, d: d }); ls.set("cgFila", fila);
+  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, cid: d.carregamento_id, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
+  ult = { id: id }; ultT = agora; okId = id;
+  $("ult").classList.remove("hide"); $("uTxt").textContent = (n ? n + (n > 1 ? " fardos · " : " fardo · ") : "") + fmt(d.peso_kg) + " kg";
+  $("okMat").textContent = rotulo(material); $("okQ").textContent = n ? n + (n > 1 ? " fardos" : " fardo") : ""; $("okKg").textContent = fmt(d.peso_kg) + " kg";
+  $("okQtdBox").classList.toggle("hide", n > 0);
+  material = ""; ls.set("cgMat", "");   // depois de gravar volta para escolher o material
+  vibra([80, 40, 80]); mostra("ok"); clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, n ? 3500 : 20000); enviarFila();
+}
+const voando = {}, cancelados = {};
+function enviarFila(){
+  for (const it of fila.slice()) {
+    if (voando[it.id]) continue;
+    voando[it.id] = true;
+    setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }))
+      .then(() => {
+        erroEnvio = "";
+        if (cancelados[it.id]) { delete cancelados[it.id]; deleteDoc(doc(db, COL, it.id)).catch(() => {}); }
+        fila = fila.filter(x => x.id !== it.id); ls.set("cgFila", fila);
+        const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("cgHist", hist); pinta();
+      })
+      .catch(e => { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; })
+      .finally(() => { delete voando[it.id]; });
+  }
+}
+async function desfazer(){
+  if (!ult) return; const id = ult.id; $("ult").classList.add("hide"); ult = null; trava = false; ls.set("cgTrava", false);
+  eliminarEntrada(id, "Desfeito pelo operador logo após gravar (botão DESFAZER)", true); toast("Desfeito (fica registrado, não conta no carregamento)");
+}
+$("bDesf").onclick = desfazer;
+$("bDesf2").onclick = () => { desfazer(); mostra("mat"); };
+
+
+/* ---------- correcoes com motivo, quantidade depois, terminei ---------- */
+const COL_AUD = "teste_pesagens_alteracoes", COL_FIM = "teste_carregamentos_contagens";
+let audFila = ls.get("cgAud", []); const voandoA = {};
+function enviarAud(){
+  for (const it of audFila.slice()) {
+    if (voandoA[it.qid]) continue; voandoA[it.qid] = true;
+    (it.merge ? setDoc(doc(db, it.col, it.id), it.d, { merge: true }) : setDoc(doc(db, it.col, it.id), it.d))
+      .then(() => { audFila = audFila.filter(x => x.qid !== it.qid); ls.set("cgAud", audFila); })
+      .catch(() => {}).finally(() => { delete voandoA[it.qid]; });
+  }
+}
+function guardaAud(col, id, d, merge){ audFila.push({ qid: "q" + Date.now() + Math.floor(Math.random() * 1e6), col: col, id: id, d: d, merge: !!merge }); ls.set("cgAud", audFila); enviarAud(); }
+setInterval(enviarAud, 8000); window.addEventListener("online", enviarAud);
+const rid = () => Math.floor(Math.random() * 1296).toString(36);
+function atualizarEntrada(id, patch, hpatch){
+  const h = hist.find(x => x.id === id); if (h && hpatch) Object.assign(h, hpatch); ls.set("cgHist", hist);
+  const q = fila.find(x => x.id === id);
+  if (q) { Object.assign(q.d, patch); ls.set("cgFila", fila); } else guardaAud(COL, id, patch, true);
+  pinta();
+}
+function auditoria(tipo, h, antes, depois, motivo, auto){
+  const agora = Date.now();
+  guardaAud(COL_AUD, "A" + agora + "_" + rid(), { pesagem_id: h.id, tipo: tipo, antes: antes, depois: depois || null, motivo: motivo, auto: !!auto, operador: operador, ms: agora, data: hojeBR(), hora: horaBR(agora), carga: h.carga || "", carregamento_id: h.cid || "" });
+}
+function eliminarEntrada(id, motivo, auto){
+  const h = hist.find(x => x.id === id); if (!h) return;
+  const antes = { material: h.material, fardos: h.fardos || 0, kg: h.kg }, agora = Date.now();
+  atualizarEntrada(id, { eliminada: true, eliminada_motivo: motivo, eliminada_ms: agora, eliminada_por: operador || "" }, { st: "elim" });
+  auditoria("eliminar", h, antes, null, motivo, auto);
+}
+function modal(html){ const m = $("mod"); m.innerHTML = html; m.classList.remove("hide"); m.scrollTop = 0; }
+function fechaModal(){ $("mod").classList.add("hide"); $("mod").innerHTML = ""; }
+const ultimasDuas = () => hist.filter(h => h.st !== "desf" && h.st !== "elim").slice(0, 2);
+function abreCorr(){
+  const L = ultimasDuas();
+  modal('<h2 style="margin:4px 0 12px">Corrigir últimas entradas</h2>' + (L.length ? L.map(h => '<div class="res" style="margin-bottom:10px;color:var(--txt)"><b>' + horaBR(h.ms) + " · " + rotulo(h.material) + "</b><br>" + (h.fardos ? h.fardos + " fardo(s)" : "fardos: não informado") + " · " + fmt(h.kg) + ' kg<div style="display:flex;gap:8px;margin-top:8px"><button class="op" style="flex:1;min-height:52px" data-alt="' + h.id + '">ALTERAR</button><button class="desf" style="flex:1" data-eli="' + h.id + '">ELIMINAR</button></div></div>').join("") : '<div class="res">Nenhuma entrada para corrigir.</div>') + '<button class="volta" data-fecha="1">Fechar</button>');
+}
+let fAlt = null;
+function formAlt(id){
+  const h = hist.find(x => x.id === id); if (!h) return; fAlt = { id: id, mat: h.material, q: h.fardos || 0 };
+  modal('<h2 style="margin:4px 0 8px">Alterar entrada</h2><div class="mat">Material</div><div class="grid" id="fMats">' + MATS.map(m => '<button class="tl' + (m[0] === h.material ? " on" : "") + '" data-fm="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("") +
+    '</div><div class="mat">Fardos</div><div class="qtd" id="fQtd">' + [1, 2, 3].map(q => '<button data-fq="' + q + '"' + (q === fAlt.q ? ' class="on"' : "") + ">" + q + "<small>" + (q > 1 ? "fardos" : "fardo") + "</small></button>").join("") +
+    '</div><div class="mat">Peso (kg)</div><input class="carga" id="fKg" inputmode="decimal" value="' + h.kg + '"><div class="mat" style="color:var(--warn)">Motivo da alteração (obrigatório)</div><input class="carga" id="fMot" maxlength="120" placeholder="Ex.: escolhi o material errado" autocomplete="off">' +
+    '<button class="volta" id="fOk" style="background:var(--ok);color:#042a14">SALVAR ALTERAÇÃO</button><button class="volta" data-fecha="1">Cancelar</button>');
+}
+function formEli(id){
+  const h = hist.find(x => x.id === id); if (!h) return; fAlt = { id: id };
+  modal('<h2 style="margin:4px 0 8px">Eliminar entrada</h2><div class="res" style="color:var(--txt)"><b>' + horaBR(h.ms) + " · " + rotulo(h.material) + "</b><br>" + (h.fardos ? h.fardos + " fardo(s)" : "fardos: não informado") + " · " + fmt(h.kg) + ' kg</div><div class="res">A entrada fica guardada só para conferência e <b>não conta</b> no peso nem no material carregado.</div><div class="mat" style="color:var(--warn)">Motivo (obrigatório)</div><input class="carga" id="fMot" maxlength="120" placeholder="Ex.: pesei duas vezes o mesmo fardo" autocomplete="off">' +
+    '<button class="volta" id="fEli" style="background:var(--err)">ELIMINAR</button><button class="volta" data-fecha="1">Cancelar</button>');
+}
+$("mod").onclick = e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.fecha) return fechaModal();
+  if (t.dataset.alt) return formAlt(t.dataset.alt);
+  if (t.dataset.eli) return formEli(t.dataset.eli);
+  if (t.dataset.fm){ fAlt.mat = t.dataset.fm; document.querySelectorAll("#fMats .tl").forEach(b => b.classList.toggle("on", b.dataset.fm === fAlt.mat)); return; }
+  if (t.dataset.fq){ fAlt.q = Number(t.dataset.fq); document.querySelectorAll("#fQtd button").forEach(b => b.classList.toggle("on", Number(b.dataset.fq) === fAlt.q)); return; }
+  if (t.id === "fOk"){
+    const mot = ($("fMot").value || "").trim(), kg = parseFloat(String($("fKg").value).replace(",", "."));
+    if (mot.length < 3){ toast("Escreva o motivo da alteração"); $("fMot").focus(); return; }
+    if (!(kg > 0)){ toast("Digite o peso em kg"); return; }
+    const h = hist.find(x => x.id === fAlt.id); if (!h) return fechaModal();
+    const antes = { material: h.material, fardos: h.fardos || 0, kg: h.kg }, depois = { material: fAlt.mat, fardos: fAlt.q, kg: Math.round(kg * 10) / 10 };
+    atualizarEntrada(h.id, { material: depois.material, material_rotulo: rotulo(depois.material), fardos: depois.fardos, fardos_pendente: !depois.fardos, peso_kg: depois.kg, alterada: true, alterada_motivo: mot, alterada_ms: Date.now(), alterada_por: operador || "" }, { material: depois.material, fardos: depois.fardos, kg: depois.kg });
+    auditoria("alterar", h, antes, depois, mot, false); fechaModal(); toast("Alteração registrada"); return;
+  }
+  if (t.id === "fEli"){
+    const mot = ($("fMot").value || "").trim(); if (mot.length < 3){ toast("Escreva o motivo"); $("fMot").focus(); return; }
+    eliminarEntrada(fAlt.id, mot, false); fechaModal(); toast("Entrada eliminada (fica registrada, não conta)"); return;
+  }
+  if (t.id === "tOk"){
+    const n = parseInt($("tCont").value, 10); if (!(n >= 0)){ toast("Digite quantos fardos há no caminhão"); return; }
+    const L = hist.filter(h => h.st !== "desf" && h.st !== "elim" && h.dia === hojeBR() && h.ms > encMs && (ativo ? h.cid === ativo.id : (!carga || h.carga === carga)));
+    const lanc = L.reduce((t2, h) => t2 + (h.fardos || 0), 0), agora = Date.now();
+    guardaAud(COL_FIM, "F" + agora + "_" + rid(), { contagem_fardos: n, lancados_fardos: lanc, lancados_kg: Math.round(L.reduce((t2, h) => t2 + h.kg, 0) * 10) / 10, lancamentos: L.length, sem_quantidade: L.filter(h => !h.fardos).length, diferenca: n - lanc, operador: operador, carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", ms: agora, data: hojeBR(), hora: horaBR(agora) });
+    modal('<h2 style="margin:30px 0 10px;text-align:center">Contagem enviada</h2><div class="res" style="text-align:center;font-size:20px;color:var(--txt)">' + n + ' fardo(s) no caminhão.<br>Obrigado!</div><button class="volta" data-fecha="1">Fechar</button>'); return;
+  }
+};
+$("bCorrigir").onclick = abreCorr;
+$("bTerminei").onclick = () => modal('<h2 style="margin:4px 0 12px">Terminei meu trabalho</h2><div class="res" style="color:var(--txt);font-size:18px">Conte os fardos que estão no caminhão e digite o número.</div><input class="carga" id="tCont" inputmode="numeric" placeholder="Fardos no caminhão" style="font-size:32px;text-align:center;min-height:70px"><button class="volta" id="tOk" style="background:var(--ok);color:#042a14">ENVIAR CONTAGEM</button><button class="volta" data-fecha="1">Cancelar</button>');
+$("okQtd").onclick = e => {
+  const b = e.target.closest("[data-q]"); if (!b || !okId) return; const q = Number(b.dataset.q);
+  atualizarEntrada(okId, { fardos: q, fardos_pendente: false }, { fardos: q });
+  $("okQ").textContent = q + (q > 1 ? " fardos" : " fardo"); $("okQtdBox").classList.add("hide"); vibra(25);
+  clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, 1500);
+};
+
+/* ---------- tela ---------- */
+function pinta(){
+  $("matNome").textContent = material ? rotulo(material) : "";
+  $("qtd").classList.toggle("hide", BAGS.indexOf(material) >= 0);
+  document.querySelectorAll("#qtd [data-q]").forEach(b => b.classList.toggle("on", Number(b.dataset.q) === qtd));
+  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.st !== "elim" && h.ms > encMs && (!carga || h.carga === carga));
+  const dest = hj.filter(h => h.material === material), soma = a => a.reduce((t, h) => t + h.kg, 0), fd = a => a.reduce((t, h) => t + (h.fardos || 1), 0);
+  $("res").innerHTML = "<b>" + (material ? rotulo(material) : "") + ":</b> " + dest.length + " pesada(s) · " + fd(dest) + " fardo(s) · <b>" + fmt(soma(dest)) + " kg</b><br>Carga toda: " + hj.length + " pesada(s) · " + fd(hj) + " fardo(s) · <b>" + fmt(soma(hj)) + " kg</b>" + (carga ? " (" + carga + ")" : "");
+}
+setInterval(tick, 300);
+setInterval(enviarFila, 8000);
+setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
+window.addEventListener("online", enviarFila);
+try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
+function abrirCarga(){ $("sMenu").classList.add("hide"); entrar(operador); }
+$("mCarga").onclick = abrirCarga;
+$("bNomeVolta").onclick = () => entrar(operador);
+$("bOkVolta").onclick = () => mostra("mat");
+$("mPrensa").onclick = () => { location.href = "demo_operador.html"; };
+$("bMenu").onclick = () => { location.reload(); };
+operador = operador || ls.get("opNome", "");
+try { if (sessionStorage.getItem("cgDireto")) { sessionStorage.removeItem("cgDireto"); abrirCarga(); } } catch (e) {}
+try { if ("serviceWorker" in navigator) Promise.resolve().catch(() => {}); } catch (e) {}
+/* atualizacao automatica: se a pagina publicada mudar, recarrega quando o app estiver parado */
+(function(){
+  let base = null;
+  async function ver(){
+    try {
+      const r = await fetch(location.pathname, { cache: "no-store" }); if (!r.ok) return; const t = await r.text();
+      if (base === null) base = t; else if (t !== base && !fila.length && (!$("sMenu").classList.contains("hide") || tela === "mat")) { try { if ($("sMenu").classList.contains("hide")) sessionStorage.setItem("cgDireto", "1"); } catch (e) {} location.reload(); }
+    } catch (e) {}
+  }
+  
+})();
+pinta(); enviarFila();
+
+/* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */
+(function(){
+  const APP = "carregamento"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
+  let ultSig = "", ultW = 0, vooP = false, vooT = 0;
+  /* presenca pelo Realtime Database (sem custo por leitura); se nao carregar, usa o Firestore como antes */
+  let rdbPres = null;
+  try { Promise.reject(new Error("demo")).then(m => { const r = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); rdbPres = (id, e) => m.set(m.ref(r, "balanca/apps/" + id), e); }).catch(() => {}); } catch (e) {}
+  function estado(fechado){
+    const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf" && x.st !== "elim")) || null;
+    return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
+      qtd: (typeof qtd !== "undefined" ? qtd : 0) || 0, carga: (typeof carga !== "undefined" ? carga : "") || "",
+      semqtd: !!semQtd, sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
+      fila: (typeof fila !== "undefined" ? fila.length : 0), net: (typeof semNet !== "undefined" ? !semNet : navigator.onLine !== false),
+      ult_kg: h ? h.kg : 0, ult_mat: h ? rotulo(h.material) : "", ult_ms: h ? h.ms : 0, ult_fardos: h && h.fardos ? h.fardos : 0, ms: Date.now() };
+  }
+  function envia(fechado){
+    const e = estado(fechado), agora = Date.now();
+    if (vooP && agora - vooT < 20000) return;
+    vooP = true; vooT = agora;
+    const viaFs = () => setDoc(doc(db, "teste_balanca", "app_" + pid), e);
+    Promise.resolve(rdbPres ? rdbPres("app_" + pid, e).catch(viaFs) : viaFs()).catch(() => {}).finally(() => { vooP = false; });
+    ultW = agora;
+  }
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    const e = estado(false), sig = [e.operador, e.tela, e.material, e.qtd, e.carga, e.sinal, e.trava, e.fila, e.net, e.ult_ms, e.est, Math.round((e.kg || 0) / 5), e.semqtd].join("|"), agora = Date.now();
+    if ((sig !== ultSig && agora - ultW > 3000) || agora - ultW > 15000){ ultSig = sig; envia(false); }
+  }, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") envia(true); });
+  window.addEventListener("pagehide", () => envia(true));
+})();
+
+/* ===== DEMONSTRAÇÃO: balança simulada ===== */
+(function(){
+  let kg = 0, est = true, rodando = false;
+  const w = ms => new Promise(r => setTimeout(r, ms));
+  setInterval(() => aplicaBal({ kg: kg, estavel: est, ms: Date.now(), evento: "" }), 400);
+  const bar = document.createElement("div"); bar.id = "demoBar";
+  bar.innerHTML = '<span>DEMONSTRAÇÃO · dados fictícios</span><button id="demoGo">▶ Rodar demonstração</button>';
+  document.body.prepend(bar);
+  async function ir(alvo){ const n = 12; est = false; for (let i = 1; i <= n; i++){ kg = Math.round(alvo * i / n + (i < n ? (Math.random() - .5) * 40 : 0)); await w(200); } kg = alvo; est = true; }
+  async function sai(){ est = false; for (let i = 5; i >= 0; i--){ kg = Math.round(kg * i / 6); await w(200); } kg = 0; est = true; }
+  document.getElementById("demoGo").onclick = async () => {
+    if (rodando) return;
+    if (typeof tela === "undefined" || tela !== "peso" || !material){ toast("Escolha o material primeiro, depois toque em Rodar demonstração."); return; }
+    rodando = true;
+    const q = (typeof qtd !== "undefined" && qtd > 0) ? qtd : 1; let alvo = 0; for (let i = 0; i < q; i++) alvo += 200 + Math.round(Math.random() * 200);
+    await ir(alvo); await w(6500); await sai(); rodando = false;
+  };
+})();
+</script>
+</body>
+</html>

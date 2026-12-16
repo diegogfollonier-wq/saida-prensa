@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1f2c">
+
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pesagem">
+<title>DEMO · Pesagem · Operador</title>
+<style>
+:root{--bg:#0a1f2c;--card:#10303f;--card2:#16425a;--line:#245b78;--txt:#f2f8fb;--txt2:#9bbccb;--blue:#5EAAEC;--ok:#34d27b;--warn:#f5b84a;--err:#ef5350}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+input{font:inherit;user-select:text;-webkit-user-select:text}
+.hide{display:none!important}
+#sMain.okOn #ult{display:none}
+.volta{width:100%;min-height:62px;margin-top:14px;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
+.tela{padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 16px);max-width:560px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.op{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px}
+.sinal{font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.sinal.ok{color:var(--ok)}.sinal.er{color:var(--err)}.sinal.w{color:var(--warn)}
+.peso{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;text-align:center}
+.peso.cap{border-color:var(--ok);background:rgba(52,210,123,.12)}
+#kg{font-size:76px;font-weight:900;line-height:1}
+#kg small{font-size:26px;color:var(--txt2);font-weight:700;margin-left:6px}
+#hint{font-size:19px;font-weight:700;margin-top:6px;min-height:26px}
+.bar{height:10px;background:var(--card2);border-radius:99px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+.mat{margin:12px 0 8px;font-size:15px;color:var(--txt2);font-weight:700;text-align:center}
+.mat b{color:var(--txt);font-size:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tl{min-height:74px;border-radius:16px;font-size:21px;font-weight:800;background:var(--card2);border:3px solid transparent;color:#fff;position:relative}
+.tl::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:13px 0 0 13px;background:var(--c)}
+.tl.on{border-color:var(--ok);background:#1d5a45}
+.ult{margin-top:12px;background:rgba(52,210,123,.14);border:2px solid var(--ok);border-radius:16px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ult b{font-size:22px}.ult span{display:block;color:var(--txt2);font-size:14px}
+.desf{background:var(--err);color:#fff;font-weight:800;font-size:20px;border-radius:14px;padding:14px 18px}
+.hoje{margin-top:14px}
+.hoje h3{margin:0 0 6px;font-size:15px;color:var(--txt2)}
+.lin{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.lin.d{opacity:.45;text-decoration:line-through}.lin .st{font-size:13px;color:var(--warn)}
+.res-tot{font-size:20px;font-weight:800;margin:10px 4px}
+.nome{margin-top:30px}.nome h1{font-size:28px;text-align:center}
+.nome .b{display:block;width:100%;min-height:60px;margin:8px 0;border-radius:14px;background:var(--card2);border:2px solid var(--line);font-size:22px;font-weight:800}
+.nome input{width:100%;min-height:58px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:22px;padding:0 14px;margin-top:10px}
+.matG{text-align:center;margin:6px 0 12px}.matG b{font-size:34px;font-weight:900}
+.okBox{margin-top:40px;background:rgba(52,210,123,.16);border:3px solid var(--ok);border-radius:24px;padding:34px 12px;text-align:center}
+.okMat{font-size:34px;font-weight:900}.okKg{font-size:64px;font-weight:900;margin:8px 0}.okTxt{font-size:40px;font-weight:900;color:var(--ok)}
+#manual{margin-top:14px;background:var(--card);border:2px solid var(--warn);border-radius:18px;padding:14px;text-align:center}
+.mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
+#kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
+#bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
+#demoBar{position:fixed;top:0;left:0;right:0;z-index:99;background:#f5b84a;color:#2a1c00;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;font-size:12px;font-weight:800}#demoBar button{background:#0a1f2c;color:#fff;border-radius:8px;padding:7px 10px;font-weight:800;font-size:13px}body{padding-top:38px}</style>
+</head>
+<body>
+<div id="sNome" class="tela nome hide">
+  <div class="top"><button class="op" id="bNomeVolta">← Voltar</button></div>
+  <h1>Quem está pesando?</h1>
+  <div id="nomes"></div>
+  <input id="nomeNovo" placeholder="Ou digite seu nome" maxlength="30" autocomplete="off">
+  <button class="b" id="bNome" style="background:var(--ok);color:#042a14;border-color:var(--ok)">ENTRAR</button>
+</div>
+<div id="sMain" class="tela hide">
+  <div id="vMat">
+    <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button></div>
+    <div class="mat">Escolha o material</div>
+    <div class="grid" id="tiles"></div>
+    <div class="hoje"><h3>Produzido hoje · enviado ao ERP</h3><div id="lista"></div><div class="res-tot" id="tot"></div></div>
+  </div>
+  <div id="vPeso" class="hide">
+    <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
+    <div class="matG"><b id="matNome"></b></div>
+    <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
+    <div id="manual" class="hide"><div class="mTit">Sem internet. Digite o peso do fardo:</div><input id="kgMan" type="text" inputmode="decimal" placeholder="kg" autocomplete="off"><button id="bMan">GRAVAR</button><div class="mSub">Fica guardado no celular e é enviado quando a internet voltar.</div></div>
+  </div>
+  <div id="vOk" class="hide">
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
+    <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
+    <button class="volta" id="bOkVolta">← Voltar</button>
+  </div>
+    <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
+</div>
+<div id="toast" class="hide"></div>
+
+<script>window.__realLS = window["local"+"Storage"];</script>
+<script type="module">
+/* ===== DEMONSTRAÇÃO: banco de dados FALSO (só no navegador), sem Firebase ===== */
+const __mem = {}, __subs = [];
+const __persist = c => c !== "teste_balanca";
+const __db = () => { try { return JSON.parse(window.__realLS.getItem("demo_fs") || "{}"); } catch (e) { return {}; } };
+const __get = c => __persist(c) ? (__db()[c] || {}) : (__mem[c] || {});
+const __put = (c, id, d) => { if (__persist(c)) { const a = __db(); (a[c] ||= {})[id] = d; try { window.__realLS.setItem("demo_fs", JSON.stringify(a)); } catch (e) {} } else { (__mem[c] ||= {})[id] = d; } };
+const __del = (c, id) => { if (__persist(c)) { const a = __db(); if (a[c]) delete a[c][id]; try { window.__realLS.setItem("demo_fs", JSON.stringify(a)); } catch (e) {} } else if (__mem[c]) delete __mem[c][id]; };
+const __ok = (d, w) => (w || []).every(x => d[x.f] === x.v);
+const __snapQ = q => { const o = __get(q.col), L = Object.keys(o).filter(id => __ok(o[id], q.w)).map(id => ({ id, data: () => o[id] })); return { empty: !L.length, size: L.length, forEach: f => L.forEach(f), docs: L }; };
+const __snapD = r => { const d = __get(r.col)[r.id]; return { exists: () => !!d, data: () => d, id: r.id }; };
+const __fire = () => __subs.forEach(s => { try { s.t.id !== undefined ? s.cb(__snapD(s.t)) : s.cb(__snapQ(s.t)); } catch (e) {} });
+window.addEventListener("storage", e => { if (e.key === "demo_fs") __fire(); });
+const initializeApp = () => ({}), getFirestore = () => ({});
+const doc = (db, col, id) => ({ col, id }), collection = (db, col) => ({ col }), where = (f, op, v) => ({ f, op, v }), query = (c, ...w) => ({ col: c.col, w });
+const serverTimestamp = () => Date.now();
+const setDoc = async (r, d, o) => { __put(r.col, r.id, o && o.merge ? Object.assign({}, __get(r.col)[r.id] || {}, d) : d); __fire(); };
+const deleteDoc = async r => { __del(r.col, r.id); __fire(); };
+const getDocs = async q => __snapQ(q);
+const onSnapshot = (t, cb) => { const s = { t, cb }; __subs.push(s); setTimeout(() => { try { t.id !== undefined ? cb(__snapD(t)) : cb(__snapQ(t)); } catch (e) {} }, 0); return () => { const i = __subs.indexOf(s); if (i >= 0) __subs.splice(i, 1); }; };
+
+/* abre sem internet: registra o service worker; na 1a vez recarrega uma vez para guardar tudo */
+try {
+  if ("serviceWorker" in navigator) {
+    Promise.resolve().catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      try { if (!sessionStorage.getItem("opSw")) { sessionStorage.setItem("opSw", "1"); setTimeout(() => location.reload(), 800); } } catch (e) {}
+    });
+  }
+} catch (e) {}
+const app = initializeApp();
+const db = getFirestore(app);
+const COL = "pesagens_operador";          // PRODUÇÃO: o ERP lê aqui; só o admin aprova (o estoque não muda sozinho)
+const OPERADORES = [];                    // coloque aqui os nomes dos operadores, ex.: ["João", "Maria"]
+
+const MATS = [
+  ["PET cristal", "PET Cristal", "#5EAAEC"], ["PET azul", "PET Azul", "#5EAAEC"],
+  ["PET verde", "PET Verde", "#5EAAEC"], ["PET misto", "PET Misto/Cor", "#5EAAEC"],
+  ["PET óleo", "PET Óleo", "#5EAAEC"], ["PP natural", "PP Natural", "#f5b84a"],
+  ["PP colorido", "PP Cor", "#f5b84a"], ["PEAD natural", "PEAD Branco", "#c084fc"],
+  ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"],
+  ["Flexíveis", "Filme", "#fb7185"], ["Alum. bag", "Bag Alumínio", "#94a3b8"], ["Aero. bag", "Bag Aerossol", "#94a3b8"]
+];
+const SEM_FARDO_MS = 30000;
+const MIN_KG = 125, VAZIA_KG = 20, TOL = 2, CONF_MS = 3000, DESFAZ_MS = 10000, VIVO_MS = 75000;
+const BAGS = ["Alum. bag", "Aero. bag"], MIN_BAG = 50;
+const minKg = () => (typeof material !== "undefined" && BAGS.indexOf(material) >= 0) ? MIN_BAG : MIN_KG;
+
+const $ = i => document.getElementById(i);
+const rotulo = k => { const m = MATS.find(x => x[0] === k); return m ? m[1] : k; };
+const fmt = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const hojeBR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const horaBR = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const vibra = p => { try { navigator.vibrate && navigator.vibrate(p || 60); } catch (e) {} };
+const ls = {
+  get(k, d){ try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v){ try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
+
+let operador = ls.get("opNome", "") || ls.get("cgNome", ""), material = "", tela = "mat";
+let vazioDesde = 0, vaziaPeso = 0;
+let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
+let erroEnvio = "";
+let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
+
+function mostra(v){
+  tela = v; vaziaPeso = 0;
+  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
+  if (v === "mat") material = "";
+  pinta();
+}
+/* ---------- operador ---------- */
+function telaNome(){
+  $("sMain").classList.add("hide"); $("sNome").classList.remove("hide");
+  $("nomes").innerHTML = OPERADORES.map(n => '<button class="b" data-n="' + n.replace(/"/g, "") + '">' + n + "</button>").join("");
+}
+function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("opNome", n); ls.set("cgNome", n); $("sNome").classList.add("hide"); $("sMain").classList.remove("hide"); $("bOp").textContent = "👤 " + n; mostra("mat"); }
+$("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
+$("bNome").onclick = () => entrar($("nomeNovo").value);
+$("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
+
+/* ---------- materiais ---------- */
+$("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; vibra(30); mostra("peso"); };
+$("bVolta").onclick = () => mostra("mat");
+
+/* ---------- balança ao vivo ---------- */
+function aplicaBal(d){ const ms = Number(d.ms) || 0; if (bal && ms < (bal.ms || 0)) return; bal = { kg: Number(d.kg), est: d.estavel === true, ms: ms, evento: d.evento || "", rec: Date.now() }; }
+try {
+  onSnapshot(doc(db, "teste_balanca", "atual"), s => {
+    const d = s.data(); if (!d) return; aplicaBal(d);
+  }, err => { bal = null; erroLeitura = err && err.code ? err.code : "erro"; });
+} catch (e) {}
+/* peso ao vivo tambem pelo Realtime Database (mais rapido e sem custo por leitura); vale o dado mais novo */
+try { Promise.reject(new Error("demo")).then(m => { const rdb = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); m.onValue(m.ref(rdb, "balanca/atual"), s => { const d = s.val(); if (d) aplicaBal(d); }, () => {}); }).catch(() => {}); } catch (e) {}
+let placa = null, erroLeitura = "";
+try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
+const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
+
+/* ---------- internet (so para liberar a digitacao do peso) ---------- */
+let semNet = false;
+function checaNet(){
+  if (navigator.onLine === false){ semNet = true; return; }
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 5000);
+  fetch("https://www.gstatic.com/generate_204", { mode: "no-cors", cache: "no-store", signal: c.signal })
+    .then(() => { semNet = false; }).catch(() => { semNet = true; }).finally(() => clearTimeout(t));
+}
+setInterval(checaNet, 6000); checaNet();
+window.addEventListener("offline", () => { semNet = true; }); window.addEventListener("online", checaNet);
+$("bMan").onclick = () => {
+  const v = parseFloat(String($("kgMan").value).replace(",", "."));
+  if (!(v >= 20 && v <= 5000)) { toast("Digite um peso entre 20 e 5000 kg"); return; }
+  $("kgMan").value = ""; capturar(Math.round(v * 10) / 10, true);
+};
+/* ---------- captura automática ---------- */
+function tick(){
+  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"];
+  if (!vivo()){ trava = trava; sin = ["Sem sinal da balança", "er"];
+    const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
+    hint = erroLeitura ? "Celular sem acesso aos dados (" + erroLeitura + ")" : (pi != null && pi < 90 ? "Placa ligada, mas a balança não manda dados" : "Placa desligada ou sem Wi-Fi"); estIni = 0; $("kg").innerHTML = "—<small>kg</small>"; }
+  else {
+    sin = ["Balança conectada", "ok"]; const kg = bal.kg; if (kg >= VAZIA_KG) vaziaPeso = 0;
+    $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
+    if (kg < VAZIA_KG){ if (!vazioDesde) vazioDesde = agora; if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("opTrava", false); } estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material";
+      if (tela === "peso"){ if (!vaziaPeso) vaziaPeso = agora; const f = Math.ceil((SEM_FARDO_MS - (agora - vaziaPeso)) / 1000); if (f <= 0){ mostra("mat"); return; } hint += " · volta em " + f + " s"; } }
+    else if (trava){ vaziaPeso = 0; vazioDesde = 0; estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
+    else if (!bal.est){ estIni = 0; hint = "Aguarde estabilizar…"; }
+    else if (kg < minKg()){ estIni = 0; hint = "Peso baixo (mínimo " + minKg() + " kg)"; }
+    else {
+      if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
+      pct = Math.min(1, (agora - estIni) / CONF_MS);
+      if (!material){ hint = "ESCOLHA O MATERIAL"; }
+      else if (pct < 1){ hint = "Estabilizando…"; }
+      else { capturar(kg); hint = ""; pct = 1; }
+    }
+  }
+  $("manual").classList.toggle("hide", !(tela === "peso" && semNet && !vivo()));
+  $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
+  const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
+  if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
+  else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
+}
+function capturar(kg, manual){
+  trava = !manual; ls.set("opTrava", !manual); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
+    peso_lido_kg: kg, leitura: manual ? "manual" : "balanca", evento: manual ? "" : (bal && bal.evento || ""), operador: operador, origem: "app operador", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+  fila.push({ id: id, d: d }); ls.set("opFila", fila);
+  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, st: "fila" }); hist.length = Math.min(hist.length, 300); ls.set("opHist", hist);
+  ult = { id: id, kg: d.peso_kg, mat: material }; ultT = agora;
+  $("ult").classList.remove("hide"); $("uTxt").textContent = rotulo(material) + " · " + fmt(d.peso_kg) + " kg";
+  $("peso").classList.add("cap"); setTimeout(() => $("peso").classList.remove("cap"), 1500);
+  vibra([80, 40, 80]); $("okMat").textContent = rotulo(material); $("okKg").textContent = fmt(d.peso_kg) + " kg"; mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("mat"); }, 3000); enviarFila();
+}
+const voando = {}, cancelados = {};
+function enviarFila(){
+  for (const it of fila.slice()) {
+    if (voando[it.id]) continue;            // ja esta sendo enviado: nao manda de novo
+    voando[it.id] = true;
+    setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }))
+      .then(() => {
+        erroEnvio = "";
+        if (cancelados[it.id]) { delete cancelados[it.id]; deleteDoc(doc(db, COL, it.id)).catch(() => {}); }
+        fila = fila.filter(x => x.id !== it.id); ls.set("opFila", fila);
+        const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("opHist", hist); pinta();
+      })
+      .catch(e => { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; })
+      .finally(() => { delete voando[it.id]; });
+  }
+}
+$("bDesf").onclick = async () => {
+  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
+  const h = hist.find(x => x.id === id);
+  if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
+  try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
+  catch (e) { toast("Não consegui desfazer. Avise o responsável."); }
+  pinta();
+};
+
+$("bDesf2").onclick = () => { $("bDesf").click(); mostra("mat"); };
+/* ---------- tela ---------- */
+function pinta(){
+  document.querySelectorAll("#tiles .tl").forEach(b => b.classList.toggle("on", b.dataset.m === material));
+  $("matNome").textContent = material ? rotulo(material) : "escolha abaixo";
+  const hj = hist.filter(h => h.dia === hojeBR()), ativos = hj.filter(h => h.st !== "desf");
+  const por = {}; ativos.forEach(h => { const p = por[h.material] || (por[h.material] = { n: 0, kg: 0 }); p.n++; p.kg += h.kg; });
+  const esp = ativos.filter(h => h.st === "fila").length;
+  $("tot").textContent = ativos.length ? "Total: " + ativos.length + " fardo(s) · " + fmt(ativos.reduce((t, h) => t + h.kg, 0)) + " kg" + (esp ? " (" + esp + " aguardando envio)" : "") : "Nenhum fardo pesado ainda.";
+  $("lista").innerHTML = Object.keys(por).map(m => '<div class="lin"><span>' + rotulo(m) + '</span><span>' + por[m].n + ' fardo(s) · <b>' + fmt(por[m].kg) + ' kg</b></span></div>').join("");
+}
+setInterval(tick, 300);
+setInterval(enviarFila, 8000);
+setInterval(() => { if (fila.length && erroEnvio) toast("Não enviou (" + erroEnvio + "). Vai tentar de novo."); }, 15000);
+window.addEventListener("online", enviarFila);
+try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
+$("bMenu").onclick = () => { location.href = "demo_carregamento.html"; };
+$("bNomeVolta").onclick = () => { if (operador) entrar(operador); else location.href = "demo_carregamento.html"; };
+$("bOkVolta").onclick = () => mostra("mat");
+if (operador) entrar(operador); else telaNome();
+/* atualizacao automatica: se a pagina publicada mudar, recarrega quando o app estiver parado */
+(function(){
+  let base = null;
+  async function ver(){
+    try {
+      const r = await fetch(location.pathname, { cache: "no-store" }); if (!r.ok) return; const t = await r.text();
+      if (base === null) base = t; else if (t !== base && !fila.length && !ult && tela === "mat") { location.reload(); }
+    } catch (e) {}
+  }
+  
+})();
+pinta(); enviarFila();
+
+/* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */
+(function(){
+  const APP = "operador"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
+  let ultSig = "", ultW = 0, vooP = false, vooT = 0;
+  /* presenca pelo Realtime Database (sem custo por leitura); se nao carregar, usa o Firestore como antes */
+  let rdbPres = null;
+  try { Promise.reject(new Error("demo")).then(m => { const r = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); rdbPres = (id, e) => m.set(m.ref(r, "balanca/apps/" + id), e); }).catch(() => {}); } catch (e) {}
+  function estado(fechado){
+    const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf")) || null;
+    return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
+      qtd: (typeof qtd !== "undefined" ? qtd : 0) || 0, carga: (typeof carga !== "undefined" ? carga : "") || "",
+      sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
+      fila: (typeof fila !== "undefined" ? fila.length : 0), net: (typeof semNet !== "undefined" ? !semNet : navigator.onLine !== false),
+      ult_kg: h ? h.kg : 0, ult_mat: h ? rotulo(h.material) : "", ult_ms: h ? h.ms : 0, ult_fardos: h && h.fardos ? h.fardos : 0, ms: Date.now() };
+  }
+  function envia(fechado){
+    const e = estado(fechado), agora = Date.now();
+    if (vooP && agora - vooT < 20000) return;
+    vooP = true; vooT = agora;
+    const viaFs = () => setDoc(doc(db, "teste_balanca", "app_" + pid), e);
+    Promise.resolve(rdbPres ? rdbPres("app_" + pid, e).catch(viaFs) : viaFs()).catch(() => {}).finally(() => { vooP = false; });
+    ultW = agora;
+  }
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    const e = estado(false), sig = [e.operador, e.tela, e.material, e.qtd, e.carga, e.sinal, e.trava, e.fila, e.net, e.ult_ms, e.est, Math.round((e.kg || 0) / 5)].join("|"), agora = Date.now();
+    if ((sig !== ultSig && agora - ultW > 3000) || agora - ultW > 15000){ ultSig = sig; envia(false); }
+  }, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") envia(true); });
+  window.addEventListener("pagehide", () => envia(true));
+})();
+
+/* ===== DEMONSTRAÇÃO: balança simulada ===== */
+(function(){
+  let kg = 0, est = true, rodando = false;
+  const w = ms => new Promise(r => setTimeout(r, ms));
+  setInterval(() => aplicaBal({ kg: kg, estavel: est, ms: Date.now(), evento: "" }), 400);
+  const bar = document.createElement("div"); bar.id = "demoBar";
+  bar.innerHTML = '<span>DEMONSTRAÇÃO · dados fictícios</span><button id="demoGo">▶ Rodar demonstração</button>';
+  document.body.prepend(bar);
+  async function ir(alvo){ const n = 12; est = false; for (let i = 1; i <= n; i++){ kg = Math.round(alvo * i / n + (i < n ? (Math.random() - .5) * 40 : 0)); await w(200); } kg = alvo; est = true; }
+  async function sai(){ est = false; for (let i = 5; i >= 0; i--){ kg = Math.round(kg * i / 6); await w(200); } kg = 0; est = true; }
+  document.getElementById("demoGo").onclick = async () => {
+    if (rodando) return;
+    if (typeof tela === "undefined" || tela !== "peso" || !material){ toast("Escolha o material primeiro, depois toque em Rodar demonstração."); return; }
+    rodando = true;
+    const q = (typeof qtd !== "undefined" && qtd > 0) ? qtd : 1; let alvo = 0; for (let i = 0; i < q; i++) alvo += 200 + Math.round(Math.random() * 200);
+    await ir(alvo); await w(6500); await sai(); rodando = false;
+  };
+})();
+</script>
+</body>
+</html>

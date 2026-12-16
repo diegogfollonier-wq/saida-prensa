@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEMO · ERP</title>
+<style>
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#4A4A4A;background:#fff}
+#demoBar{background:#f5b84a;color:#2a1c00;padding:6px 10px;font-size:12px;font-weight:800}
+.w{max-width:900px;margin:auto;padding:12px}h1,h3{color:#0F4C6A;margin:0 0 8px}
+.card{background:#F4F0E6;border-radius:12px;padding:12px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}th{color:#0F4C6A;text-align:left;border-bottom:2px solid #0F4C6A;padding:6px 4px}
+td{padding:6px 4px;border-bottom:1px solid #e3ddd0}.n{text-align:right;white-space:nowrap}.muted{color:#7E9AA6;font-size:12px;font-style:italic}
+.pill{background:#5EAAEC;color:#fff;border-radius:99px;padding:2px 8px;font-size:12px}
+</style></head><body>
+<div id="demoBar">DEMONSTRAÇÃO · dados fictícios · mostra o que os celulares da demonstração gravaram (neste mesmo aparelho/navegador)</div>
+<div class="w"><h1>ERP · acompanhamento</h1><div class="muted" style="margin-bottom:10px">Atualiza sozinho a cada segundo.</div>
+<div class="card"><h3>Prensa: produzido hoje (app do operador)</h3><table><thead><tr><th>Material</th><th class="n">Fardos</th><th class="n">kg</th></tr></thead><tbody id="p"></tbody></table></div>
+<div class="card"><h3>Carregamentos</h3><div id="k"></div></div>
+<div class="card"><h3>Pesagens do carregamento</h3><table><thead><tr><th>Hora</th><th>Carga</th><th>Material</th><th class="n">Fardos</th><th class="n">kg</th></tr></thead><tbody id="c"></tbody></table></div>
+<div class="muted">Fonte: dados fictícios gravados no navegador.</div></div>
+<script>
+const fmt=n=>Number(n).toLocaleString("pt-BR",{maximumFractionDigits:1});
+function ler(){let a={};try{a=JSON.parse(localStorage.getItem("demo_fs")||"{}")}catch(e){}
+ const P=Object.values(a.pesagens_operador||{}),por={};P.forEach(d=>{const o=por[d.material_rotulo||d.material]||(por[d.material_rotulo||d.material]={n:0,kg:0});o.n++;o.kg+=d.peso_kg});
+ document.getElementById("p").innerHTML=Object.keys(por).map(m=>`<tr><td>${m}</td><td class="n">${por[m].n}</td><td class="n">${fmt(por[m].kg)}</td></tr>`).join("")||'<tr><td colspan="3" class="muted">nada ainda</td></tr>';
+ const K=Object.values(a.teste_carregamentos||{}).sort((x,y)=>y.inicio_ms-x.inicio_ms);
+ document.getElementById("k").innerHTML=K.map(k=>`<div style="padding:4px 0">${k.nome} · desde ${k.hora_inicio} <span class="pill">${k.status==="andamento"?"carregando":"finalizado"}</span></div>`).join("")||'<span class="muted">nenhum</span>';
+ const C=Object.values(a.teste_pesagens||{}).sort((x,y)=>(y.criado_ms||y.ms||0)-(x.criado_ms||x.ms||0));
+ document.getElementById("c").innerHTML=C.map(d=>`<tr><td>${d.hora||""}</td><td>${d.carga||""}</td><td>${d.material_rotulo||d.material||""}</td><td class="n">${d.fardos||1}</td><td class="n">${fmt(d.peso_kg||d.peso||0)}</td></tr>`).join("")||'<tr><td colspan="5" class="muted">nada ainda</td></tr>'}
+ler();setInterval(ler,1000);
+</script></body></html>
