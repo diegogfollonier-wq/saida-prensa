@@ -68,6 +68,7 @@ td{padding:6px 4px;border-bottom:1px solid #e3ddd0;vertical-align:top}.n{text-al
    </div>
   </div>
   <div class="muted" style="font-size:13px;margin:12px 0 4px">2. Simular a balança</div>
+  <button class="btn" id="bAuto" style="background:#0F4C6A">▶ Rodar demonstração automática (6 fardos)</button>
   <button class="btn" id="bPor">Colocar fardo na balança</button>
   <button class="btn sec" id="bTir">Retirar fardo (grava a pesagem)</button>
   <button class="btn sec" id="bEsq">Retirar sem gravar (simula esquecimento)</button>
@@ -106,8 +107,8 @@ function render(){
  $("mPr").className=S.modo==="pr"?"on":"";$("mCa").className=S.modo==="ca"?"on":"";
  $("vPr").style.display=S.modo==="pr"?"block":"none";$("vCa").style.display=S.modo==="ca"?"block":"none";
  matsBtn("matsPr","mat",render);matsBtn("matsCa","matCa",render);
- $("kg").textContent=fmt(S.kg)+" kg";$("kgst").textContent=S.kg>0?"fardo na balança":"vazia";
- const pode=S.modo==="pr"||S.ativa;$("bPor").disabled=S.kg>0||!pode;$("bTir").disabled=S.kg===0;$("bEsq").disabled=S.kg===0;
+ $("kg").textContent=fmt(S.kg)+" kg";$("kgst").textContent=S.anim?"estabilizando…":S.kg>0?"fardo na balança":"vazia";
+ const pode=S.modo==="pr"||S.ativa;$("bPor").disabled=S.kg>0||!pode;$("bTir").disabled=S.kg===0||S.anim;$("bEsq").disabled=S.kg===0||S.anim;
  $("caNovo").style.display=S.ativa?"none":"block";$("caAtivo").style.display=S.ativa?"block":"none";
  if(S.ativa){const a=S.ativa,tk=a.pes.reduce((s,p)=>s+p.kg,0);$("caTit").textContent=a.cli+" · "+a.pla;$("caSub").textContent=a.pes.length+" fardo(s) · "+fmt(tk)+" kg"}
  const lista=S.modo==="pr"?S.prensa.slice(-5).reverse():(S.ativa?S.ativa.pes.slice(-5).reverse():[]);
@@ -133,7 +134,16 @@ function erp(){
   return `<tr><td>${c.cli.split(" (")[0]}<br><span class="muted">${c.pla}</span></td><td class="n">${fmt(p)}</td><td class="n">${inp}</td><td class="n">${inp2}</td><td>${sit}</td></tr>`}).join("");
  $("eCg").querySelectorAll("input").forEach(i=>i.onchange=()=>{const c=S.cargas.find(x=>x.id==i.dataset.c);c[i.dataset.k]=Number(i.value)||0;erp()})}
 $("mPr").onclick=()=>{S.modo="pr";render()};$("mCa").onclick=()=>{S.modo="ca";render()};
-$("bPor").onclick=()=>{const m=S.modo==="pr"?S.mat:S.matCa;S.kg=Math.max(120,MED[m]+Math.round((Math.random()-.5)*60));render()};
+let anim=null;
+function colocar(cb){const m=S.modo==="pr"?S.mat:S.matCa,alvo=Math.max(120,MED[m]+Math.round((Math.random()-.5)*60));let i=0;S.kg=1;S.anim=true;
+ clearInterval(anim);anim=setInterval(()=>{i++;if(i<10){S.kg=Math.round(alvo*(i/10)+(Math.random()-.5)*30)}else{S.kg=alvo;S.anim=false;clearInterval(anim);render();if(cb)cb();return}
+  $("kg").textContent=fmt(S.kg)+" kg";$("kgst").textContent="estabilizando…"},120);render();$("kgst").textContent="estabilizando…"}
+$("bPor").onclick=()=>colocar();
+let auto=false;
+$("bAuto").onclick=async()=>{if(auto)return;if(S.modo==="ca"&&!S.ativa)return alert("Inicie um carregamento primeiro.");auto=true;$("bAuto").disabled=true;
+ const w=ms=>new Promise(r=>setTimeout(r,ms));
+ for(let i=0;i<6;i++){if(S.kg>0)break;await new Promise(r=>colocar(r));await w(700);retirar(true);await w(500)}
+ auto=false;$("bAuto").disabled=false};
 function retirar(grava){const m=S.modo==="pr"?S.mat:S.matCa,kg=S.kg;S.ev.push({kg,rec:grava});
  if(grava){const r={t:Date.now(),m,kg};if(S.modo==="pr")S.prensa.push(r);else if(S.ativa)S.ativa.pes.push({t:Date.now(),m,kg,q:1})}
  S.kg=0;render()}
