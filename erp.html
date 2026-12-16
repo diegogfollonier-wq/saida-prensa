@@ -691,6 +691,7 @@ td.err{color:var(--err);font-weight:700}
       <div class="page-head"><div><h1>Carregamentos</h1><p id="carSub">Saídas da expedição por data e por carga, em ordem de horário. Cliente e placa são informados aqui no sistema.</p></div></div>
       <div class="car-topo"><div class="car-col"><div id="carAtual" class="panel" style="margin:0 0 12px"></div><div id="carApps" class="panel" style="margin:0 0 12px"></div><div id="carTopoLista"></div><div id="carUltimos" class="panel" style="margin:12px 0 0"></div></div><div id="carLive" class="bal-live"></div><div id="carTopoTot"></div></div>
       <div id="carIniBtn"></div><button class="btn sm" data-carmais="1" style="margin:4px 0 10px">Mais opções ▾</button><div id="carMais" class="hide"><button class="btn sm" data-kvoltar="1" style="margin:0 0 10px">← Últimos carregamentos</button><div class="seg car-tabs" id="carTabs"><button data-cartab="res" class="on">Resumo</button><button data-cartab="rfid">Já carregado (RFID)</button><button data-cartab="prog">Programar carregamento</button><button data-cartab="bal">Pesos da balança</button></div>
+      <div class="bd-topo" id="carTopo"></div>
       <div class="sub" id="carDiasInfo" style="margin:12px 0 10px"></div>
       <div id="carDetalhe"></div>
       <div id="carRes" style="margin-top:12px"></div>
@@ -1443,6 +1444,10 @@ function renderCarregamentos(){
   }
   if (diaCarga && !dias.some(d => d.dia === diaCarga)) diaCarga = "";
   const totCargas = dias.reduce((a, d) => a + d.cargas.length, 0);
+  if ($("carTopo")){
+    const hj = dias.find(d => d.dia === diaKey(new Date())), semNf = (window.PEND_RESUMO || {}).semNf || 0;
+    $("carTopo").innerHTML = cdTopo("#34d27b", "🚚", "Caminhões hoje", fmtNum(hj ? hj.cargas.length : 0), fmtNum(dias.length) + " data(s) no histórico") + cdTopo("#5EAAEC", "📦", "Fardos hoje", fmtNum(hj ? hj.qtd : 0), "lidos pelo RFID") + cdTopo("#f5b84a", "⚖️", "Expedido hoje", fmtNum(Math.round(hj ? hj.peso : 0)) + " kg", "peso lido") + cdTopo(semNf ? "#ef5350" : "#34d27b", semNf ? "⚠️" : "✅", "Sem NF", fmtNum(semNf), semNf ? "carregamento(s) sem nota" : "tudo ligado a uma NF");
+  }
   $("carDiasInfo").textContent = `${dias.length} data(s) · ${totCargas} carregamento(s) · mais recente em cima · clique no dia para abrir`;
   det.innerHTML = dias.map((d, i) => {
     const ab = d.dia === diaCarga;
@@ -2071,6 +2076,7 @@ function fatLista(l){
       <td>${d == null ? "—" : d <= META_LEAD ? '<span class="badge b-ok">dentro da meta</span>' : '<span class="badge b-err">acima da meta</span>'}</td>${exAc("fat", n)}</tr>`; }).join("") || vazio(9, "Sem registros.");
   return `<div class="table-wrap"><table><thead><tr><th>Data</th><th>NF</th><th>Cliente</th><th>Pedido da NF</th><th>NF emitida</th><th class="num">Tempo para sair a NF</th><th></th><th>Meta ${META_LEAD} min</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
 }
+const cdTopo = (c, ic, l, v, sb) => `<div class="bd-c" style="--kc:${c}"><span class="ic">${ic}</span><div><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sb}</div></div></div>`;
 function renderExp(k){
   const t = EXP_TABS[k]; if (!$(t.id + "Lista")) return;
   $(t.id + "Erro").innerHTML = expErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso à coleção "${COL_EXP}".</b><div class="txt" style="margin-top:6px">${esc(expErro)}<br>No Firestore → Regras, acrescente dentro de <span class="mono">match /databases/{database}/documents</span>:<br><span class="mono">match /${COL_EXP}/{doc} { allow read, write: if request.auth != null; }</span></div></div>` : "";
@@ -5463,6 +5469,7 @@ function montarViewPrensaV(){
   const sec = $("v-prensaV");
   sec.innerHTML = `<div class="page-head"><div><h1>Saída da prensa (Veolia)</h1><p>Contagem oficial da planilha da Veolia (aba SAIDA_DA_PRENSA). Enquanto o RFID está sendo implantado, estes são os números de produção. Estourados são fardos que voltaram para a prensa e podem ser de outros dias, por isso não são descontados dia a dia, só no total do período.</p></div></div>
     <div id="pvErro"></div>
+    <div class="bd-topo" id="pvTopo"></div>
     <div class="toolbar"><select class="input" id="pvMesSel" style="max-width:220px"></select>
       <button class="btn sm pri" data-vbtn="importar">Importar: Indicadores UTM Brusque – automático.xlsx</button><input type="file" id="pvFile" accept=".xlsx,.xlsm" class="hide">
       <span class="muted" id="pvInfo"></span></div>
@@ -5511,6 +5518,10 @@ function renderPV(){
   };
   const tot = PV_FARDOS.reduce((a, m) => { const p = prod[m] || { q: 0, kg: 0 }, e = est[m] || 0, med = p.q ? p.kg / p.q : 0; a.q += p.q; a.kg += p.kg; a.e += e; a.liq += p.kg - e * med; return a; }, { q: 0, kg: 0, e: 0, liq: 0 });
   const linhasO = [...PV_OUTROS, ...extra].map(m => { const p = prod[m]; return p && (p.q || p.kg) ? `<tr class="muted"><td>${badgeMat(m)} <span class="muted">(${PV_UNID[m] || "un"})</span></td><td class="num">${fmtNum(p.q)}</td><td class="num">${fmtNum(p.kg)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>` : ""; }).join("");
+  if ($("pvTopo")){
+    const abs = PV_FARDOS.filter(m => (est[m] || 0) > ((prod[m] || {}).q || 0)).length;
+    $("pvTopo").innerHTML = lista.length ? cdTopo("#5EAAEC", "♻️", "Produção Veolia", fmtNum(tot.q) + " fardos", fmtNum(Math.round(tot.kg)) + " kg") + cdTopo(abs ? "#ef5350" : "#f5b84a", abs ? "⚠️" : "↩️", "Devoluções (estourados)", fmtNum(tot.e), abs ? abs + " material(is) com valor maior que a produção" : "fardos devolvidos à prensa") + cdTopo("#34d27b", "✅", "Fardos líquidos", fmtNum(tot.q - tot.e), "produção − devoluções") + cdTopo("#c084fc", "📅", "Período", fmtNum(dias.length) + " dia(s)", fmtNum(lista.length) + " turno(s)") : "";
+  }
   tb.innerHTML = lista.length ? PV_FARDOS.map(linhaF).join("") + `<tr class="total"><td>Total dos fardos</td><td class="num">${fmtNum(tot.q)}</td><td class="num">${fmtNum(tot.kg)}</td><td class="num">${fmtNum(tot.e)}</td><td class="num">${fmtNum(tot.q - tot.e)}</td><td class="num">${fmtNum(Math.round(tot.liq))}</td><td class="num">${tot.q ? Math.round(tot.e / tot.q * 100) + "%" : "—"}</td></tr>` + linhasO : vazio(7, "Nenhum dado de saída da prensa neste período.");
   const porDia = {}; lista.forEach(d => (porDia[d.data] ||= []).push(d));
   $("pvDias").innerHTML = Object.keys(porDia).sort().reverse().map(k => {
