@@ -4233,14 +4233,15 @@ function xcDados(){
 }
 function xcJanela(D, a, b){
   const noInt = d => d >= a && d < b;
-  const P = {}, E = {}, SF = {}, SK = {}; PV_FARDOS.forEach(m => { P[m] = 0; E[m] = 0; SF[m] = 0; SK[m] = 0; });
-  pvDocs.forEach(d => { if (!noInt(d.data)) return; d.mats.forEach(x => { if (P[x.m] != null) P[x.m] += x.q; }); d.est.forEach(x => { if (E[x.m] != null) E[x.m] += x.q; }); });
+  const P = {}, E = {}, SF = {}, SK = {}, PK = {}, OQ = {}, OK = {}; PV_FARDOS.forEach(m => { P[m] = 0; E[m] = 0; SF[m] = 0; SK[m] = 0; PK[m] = 0; OQ[m] = 0; OK[m] = 0; });
+  pesDocsO.forEach(o => { if (!o.data || !noInt(o.data) || !(o.peso > 0) || OQ[o.material] == null) return; OQ[o.material] += 1; OK[o.material] += o.peso; });
+  pvDocs.forEach(d => { if (!noInt(d.data)) return; d.mats.forEach(x => { if (P[x.m] != null){ P[x.m] += x.q; PK[x.m] += (x.kg || 0); } }); d.est.forEach(x => { if (E[x.m] != null) E[x.m] += x.q; }); });
   let semMat = 0;
   expNotas.filter(n => n.status !== "Cancelada" && n.data && noInt(n.data)).forEach(n => {
     if (!(n.mats || []).length){ if (n.peso > 0) semMat++; return; }
     n.mats.forEach(x => { const g = NF_GRUPO[chaveMat(x.m)]; if (!g) return; const kg = x.u === "kg" ? x.q : x.q * D.med[g], fd = x.u === "fardos" ? x.q : x.q / D.med[g]; SF[g] += fd; SK[g] += kg; });
   });
-  return { P, E, SF, SK, semMat };
+  return { P, E, SF, SK, PK, OQ, OK, semMat };
 }
 function renderXC(){
   if (typeof renderEstDia === "function") renderEstDia();
@@ -4251,7 +4252,7 @@ function renderXC(){
   if (cand.length < 2){
     $("xcDeSel").innerHTML = ""; $("xcAteSel").innerHTML = "";
     $("xcInfo").textContent = estContagens.length ? "São necessárias ao menos 2 contagens dentro do período com dados da Veolia." : "Nenhuma contagem importada. Use “Importar: Acompanhamento Estoque Diario.xlsx”.";
-    tb.innerHTML = vazio(9, "Sem dados para cruzar ainda."); $("xcMatriz").innerHTML = vazio(11, "—"); $("xcAviso").innerHTML = ""; return;
+    tb.innerHTML = vazio(10, "Sem dados para cruzar ainda."); $("xcAviso").innerHTML = ""; return;
   }
   if (!dias.includes(xcAte) || xcAte === dias[0]) xcAte = dias[dias.length - 1];
   if (!dias.includes(xcDe) || xcDe >= xcAte){
@@ -4264,21 +4265,20 @@ function renderXC(){
   $("xcInfo").textContent = `Contagens de ${fmtDiaKey(xcDe)} a ${fmtDiaKey(xcAte)} · Veolia e NFs de ${fmtDiaKey(xcDe)} até ${fmtDiaKey(new Date(new Date(xcAte + "T12:00:00").getTime() - 864e5).toISOString().slice(0, 10))}` + (D.lim < (estContagens.map(c => c.data).sort().pop() || "") ? ` · contagens depois de ${fmtDiaKey(D.lim)} aguardam a planilha da Veolia` : "");
   $("xcAviso").innerHTML = W.semMat ? `<div class="panel" style="border-color:var(--warn);margin-bottom:12px"><b style="color:var(--warn)">${fmtNum(W.semMat)} nota(s) deste período sem material informado.</b> <span class="muted">As saídas dessas notas não entram no cálculo, então as diferenças podem estar distorcidas (as notas de agosto e setembro da Base Diária não trazem material).</span></div>` : "";
   const f1 = n => fmt1.format(Math.round(n * 10) / 10), cor = d => Math.abs(d) <= 2 ? "" : ` style="color:var(--${Math.abs(d) >= 8 ? "err" : "warn"});font-weight:700"`;
-  let tot = { s: 0, p: 0, e: 0, sf: 0, sk: 0, x: 0, c: 0, ok: 0 };
+  let tot = { s: 0, p: 0, pk: 0, oq: 0, ok: 0, e: 0, sf: 0, sk: 0, x: 0, c: 0, n: 0 };
+  const sg = n => (n > 0 ? "+" : "") + f1(n), cK = d => Math.abs(d) <= 100 ? "" : ` style="color:var(--${Math.abs(d) >= 300 ? "err" : "warn"});font-weight:700"`;
   const linhas = PV_FARDOS.map(m => {
     const e0 = cA.v[m], e1 = cB.v[m];
-    if (e0 == null || e1 == null) return `<tr><td>${badgeMat(m)}</td><td colspan="8" class="muted">sem contagem nas duas datas</td></tr>`;
+    const dK = W.OK[m] - W.PK[m], dQ = W.OQ[m] - W.P[m];
+    const abs = e0 != null && W.E[m] > e0 + W.P[m];
+    const cProd = `<td class="num">${f1(W.P[m])}<div class="muted" style="font-size:11px">${fmtNum(Math.round(W.PK[m]))} kg</div></td><td class="num">${fmtNum(W.OQ[m])}<div class="muted" style="font-size:11px">${fmtNum(Math.round(W.OK[m]))} kg</div></td><td class="num"${cK(dK)}>${dK > 0 ? "+" : ""}${fmtNum(Math.round(dK))} kg<div class="muted" style="font-size:11px;font-weight:400">${dQ > 0 ? "+" : ""}${f1(dQ)} fard.</div></td>`;
+    if (e0 == null || e1 == null) return `<tr><td>${badgeMat(m)}</td><td class="muted">—</td>${cProd}<td colspan="5" class="muted">sem contagem nas duas datas</td></tr>`;
     const esp = e0 + W.P[m] - W.E[m] - W.SF[m], dif = e1 - esp;
-    tot.s += e0; tot.p += W.P[m]; tot.e += W.E[m]; tot.sf += W.SF[m]; tot.sk += W.SK[m]; tot.x += esp; tot.c += e1; tot.ok++;
-    return `<tr><td>${badgeMat(m)}</td><td class="num">${f1(e0)}</td><td class="num">${f1(W.P[m])}</td><td class="num">${f1(W.E[m])}</td><td class="num">${f1(W.SF[m])}</td><td class="num">${fmtNum(Math.round(W.SK[m]))}</td><td class="num">${f1(esp)}</td><td class="num">${f1(e1)}</td><td class="num"${cor(dif)}>${dif > 0 ? "+" : ""}${f1(dif)}</td></tr>`;
+    tot.s += e0; tot.p += W.P[m]; tot.pk += W.PK[m]; tot.oq += W.OQ[m]; tot.ok += W.OK[m]; tot.e += W.E[m]; tot.sf += W.SF[m]; tot.sk += W.SK[m]; tot.x += esp; tot.c += e1; tot.n++;
+    return `<tr><td>${badgeMat(m)}</td><td class="num">${f1(e0)}</td>${cProd}<td class="num"${abs ? ' style="color:var(--err);font-weight:700" title="Mais estourados do que o estoque inicial + produção; conferir na planilha da Veolia"' : ""}>${abs ? "⚠ " : ""}${f1(W.E[m])}</td><td class="num">${f1(W.SF[m])}<div class="muted" style="font-size:11px">${fmtNum(Math.round(W.SK[m]))} kg</div></td><td class="num">${f1(esp)}</td><td class="num">${f1(e1)}</td><td class="num"${cor(dif)}>${sg(dif)}</td></tr>`;
   });
-  tb.innerHTML = linhas.join("") + (tot.ok ? `<tr class="total"><td>Total</td><td class="num">${f1(tot.s)}</td><td class="num">${f1(tot.p)}</td><td class="num">${f1(tot.e)}</td><td class="num">${f1(tot.sf)}</td><td class="num">${fmtNum(Math.round(tot.sk))}</td><td class="num">${f1(tot.x)}</td><td class="num">${f1(tot.c)}</td><td class="num">${tot.c - tot.x > 0 ? "+" : ""}${f1(tot.c - tot.x)}</td></tr>` : "");
-  const ints = cand.filter(c => c.data >= xcDe && c.data <= xcAte);
-  $("xcMatriz").innerHTML = ints.slice(0, -1).map((c0, i) => {
-    const c1 = ints[i + 1], w = xcJanela(D, c0.data, c1.data);
-    const cel = m => { const a = c0.v[m], b = c1.v[m]; if (a == null || b == null) return `<td class="num muted">—</td>`; const d = b - (a + w.P[m] - w.E[m] - w.SF[m]); return `<td class="num"${cor(d)}>${d > 0 ? "+" : ""}${f1(d)}</td>`; };
-    return `<tr><td>${fmtDiaKey(c0.data)} → ${fmtDiaKey(c1.data)}${w.semMat ? ` <span class="badge b-warn" title="Notas sem material neste intervalo">${w.semMat} NF s/ mat.</span>` : ""}</td>${PV_FARDOS.map(cel).join("")}</tr>`;
-  }).join("") || vazio(11, "—");
+  const dKt = tot.ok - tot.pk, dQt = tot.oq - tot.p;
+  tb.innerHTML = linhas.join("") + (tot.n ? `<tr class="total"><td>Total</td><td class="num">${f1(tot.s)}</td><td class="num">${f1(tot.p)}<div class="muted" style="font-size:11px">${fmtNum(Math.round(tot.pk))} kg</div></td><td class="num">${fmtNum(tot.oq)}<div class="muted" style="font-size:11px">${fmtNum(Math.round(tot.ok))} kg</div></td><td class="num">${dKt > 0 ? "+" : ""}${fmtNum(Math.round(dKt))} kg<div class="muted" style="font-size:11px;font-weight:400">${dQt > 0 ? "+" : ""}${f1(dQt)} fard.</div></td><td class="num">${f1(tot.e)}</td><td class="num">${f1(tot.sf)}<div class="muted" style="font-size:11px">${fmtNum(Math.round(tot.sk))} kg</div></td><td class="num">${f1(tot.x)}</td><td class="num">${f1(tot.c)}</td><td class="num">${sg(tot.c - tot.x)}</td></tr>` : "");
 }
 
 /* ---------- Pesagens (teste): app de pesagem na prensa (pesagem.html). Só leitura; não entra em nenhum cálculo do estoque ---------- */
@@ -5320,16 +5320,14 @@ function montarViewPrensaV(){
     <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Fardos</th><th class="num">kg</th><th class="num">Estourados</th><th class="num">Fardos líquidos</th><th class="num">kg líquido (estimado)</th><th class="num">Estourados ÷ produzidos</th></tr></thead><tbody id="pvResumo"></tbody></table></div>
     <h3 style="margin:18px 0 6px">Por dia</h3>
     <div class="table-wrap"><table><thead><tr><th>Dia</th><th class="num">Fardos</th><th class="num">kg total</th><th class="num">Estourados</th><th>Detalhe por material (fardos · kg)</th></tr></thead><tbody id="pvDias"></tbody></table></div>
-    <h3 style="margin:26px 0 6px">Estoque × produção × saídas</h3>
-    <p class="muted" style="margin:0 0 10px">Estoque esperado = contagem inicial + produção da Veolia − estourados − saídas por NF (do intervalo entre as contagens; a contagem do dia é feita antes da carga sair, então a venda entra no intervalo que começa no dia da carga). Diferença = contagem final − esperado. Positivo: sobrou fardo no pátio (produção sem registro ou saída a mais lançada). Negativo: faltou fardo (saída sem NF ou produção registrada a mais). Saídas em fardos calculadas pelo peso médio do fardo quando a NF está em kg.</p>
+    <h3 style="margin:26px 0 6px">Produção Veolia × nossa pesagem × estoque</h3>
+    <p class="muted" style="margin:0 0 10px">Por material, entre duas contagens do pátio. <b>Veolia</b> = o que eles anotaram (planilha importada). <b>Nossa pesagem</b> = fardos pesados na saída da prensa pelo app do operador (1 pesagem = 1 fardo). <b>Dif. produção</b> = nossa pesagem − Veolia. <b>Esperado</b> = estoque inicial + produção Veolia − estourados − vendas (NF). <b>Dif. estoque</b> = contado − esperado. Os estourados são os do arquivo da Veolia, sem correção; os que passam do que poderia existir ficam com ⚠ para você conferir.</p>
     <div id="xcErro"></div>
     <div class="toolbar"><label class="muted">De a contagem de</label><select class="input" id="xcDeSel" style="max-width:150px"></select><label class="muted">até a contagem de</label><select class="input" id="xcAteSel" style="max-width:150px"></select>
       <button class="btn sm pri" data-vbtn="est">Importar: Acompanhamento Estoque Diario.xlsx</button><input type="file" id="ecFile" accept=".xlsx,.xlsm" class="hide"><span class="muted" id="xcInfo"></span></div>
     <div class="muted" style="margin:-4px 0 10px;font-size:12px">Arquivo a importar: <b>Acompanhamento Estoque Diario.xlsx</b>. É a mesma importação do Estoque diário: as contagens ficam gravadas uma vez só e aparecem nas duas telas.</div>
     <div id="xcAviso"></div>
-    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Estoque inicial</th><th class="num">+ Produção Veolia</th><th class="num">− Estourados</th><th class="num">− Saídas NF (fardos)</th><th class="num">Saídas NF (kg)</th><th class="num">= Esperado</th><th class="num">Estoque contado</th><th class="num">Diferença</th></tr></thead><tbody id="xcResumo"></tbody></table></div>
-    <h3 style="margin:18px 0 6px">Diferença por intervalo entre contagens (fardos)</h3>
-    <div class="table-wrap"><table><thead><tr><th>Intervalo</th>${PV_FARDOS.map(m => `<th class="num">${esc(rotMat(m))}</th>`).join("")}</tr></thead><tbody id="xcMatriz"></tbody></table></div>`;
+    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Estoque inicial</th><th class="num">Veolia<br><span class="muted">fardos · kg</span></th><th class="num">Nossa pesagem<br><span class="muted">fardos · kg</span></th><th class="num">Dif. produção<br><span class="muted">kg · fardos</span></th><th class="num">− Estourados</th><th class="num">− Vendas NF<br><span class="muted">fardos · kg</span></th><th class="num">= Esperado</th><th class="num">Estoque contado</th><th class="num">Dif. estoque</th></tr></thead><tbody id="xcResumo"></tbody></table></div>`;
   sec.addEventListener("click", e => { const b = e.target.closest("button[data-vbtn]"); if (b) $(b.dataset.vbtn === "est" ? "ecFile" : "pvFile").click(); });
   $("ecFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => importarEC(f)); });
   $("xcDeSel").addEventListener("change", e => { xcDe = e.target.value; renderXC(); });
@@ -5355,7 +5353,7 @@ function renderPV(){
   const linhaF = m => {
     const p = prod[m] || { q: 0, kg: 0 }, e = est[m] || 0, med = p.q ? p.kg / p.q : 0;
     if (!p.q && !p.kg && !e) return "";
-    return `<tr><td>${badgeMat(m)}</td><td class="num">${fmtNum(p.q)}</td><td class="num">${fmtNum(p.kg)}</td><td class="num">${fmtNum(e)}</td><td class="num">${fmtNum(p.q - e)}</td><td class="num">${fmtNum(Math.round(p.kg - e * med))}</td><td class="num">${p.q ? Math.round(e / p.q * 100) + "%" : "—"}</td></tr>`;
+    return `<tr><td>${badgeMat(m)}</td><td class="num">${fmtNum(p.q)}</td><td class="num">${fmtNum(p.kg)}</td><td class="num"${e > p.q ? ' style="color:var(--err);font-weight:700" title="Mais estourados do que produzidos no período; conferir na planilha da Veolia"' : ""}>${e > p.q ? "⚠ " : ""}${fmtNum(e)}</td><td class="num">${fmtNum(p.q - e)}</td><td class="num">${fmtNum(Math.round(p.kg - e * med))}</td><td class="num">${p.q ? Math.round(e / p.q * 100) + "%" : "—"}</td></tr>`;
   };
   const tot = PV_FARDOS.reduce((a, m) => { const p = prod[m] || { q: 0, kg: 0 }, e = est[m] || 0, med = p.q ? p.kg / p.q : 0; a.q += p.q; a.kg += p.kg; a.e += e; a.liq += p.kg - e * med; return a; }, { q: 0, kg: 0, e: 0, liq: 0 });
   const linhasO = [...PV_OUTROS, ...extra].map(m => { const p = prod[m]; return p && (p.q || p.kg) ? `<tr class="muted"><td>${badgeMat(m)} <span class="muted">(${PV_UNID[m] || "un"})</span></td><td class="num">${fmtNum(p.q)}</td><td class="num">${fmtNum(p.kg)}</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>` : ""; }).join("");
@@ -5366,7 +5364,7 @@ function renderPV(){
     const fd = PV_FARDOS.reduce((a, n) => a + (m[n] ? m[n].q : 0), 0), kg = Object.values(m).reduce((a, o) => a + o.kg, 0), es = Object.values(e).reduce((a, n) => a + n, 0);
     const det = Object.keys(m).map(n => `${esc(n)} ${fmtNum(m[n].q)} · ${fmtNum(m[n].kg)}`).join(" | ");
     const sem = new Date(k + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
-    return `<tr><td>${fmtDiaKey(k)} <span class="muted">${esc(sem)}</span></td><td class="num">${fmtNum(fd)}</td><td class="num">${fmtNum(kg)}</td><td class="num">${fmtNum(es)}</td><td class="muted" style="font-size:12.5px">${det}${es ? `<br>Estourados: ${Object.keys(e).map(n => esc(n) + " " + fmtNum(e[n])).join(" | ")}` : ""}</td></tr>`;
+    return `<tr><td>${fmtDiaKey(k)} <span class="muted">${esc(sem)}</span></td><td class="num">${fmtNum(fd)}</td><td class="num">${fmtNum(kg)}</td><td class="num">${fmtNum(es)}</td><td class="muted" style="font-size:12.5px">${det}${es ? `<br>Estourados: ${Object.keys(e).map(n => (e[n] > ((prod[n] || {}).q || 0) ? `<span style="color:var(--err);font-weight:700" title="Mais estourados do que produzidos no período">⚠ ${esc(n)} ${fmtNum(e[n])}</span>` : esc(n) + " " + fmtNum(e[n]))).join(" | ")}` : ""}</td></tr>`;
   }).join("") || vazio(5, "Nenhum dado neste período.");
 }
 
