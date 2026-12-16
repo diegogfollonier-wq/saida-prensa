@@ -411,24 +411,52 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .hj-att button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:11px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--txt)}.hj-att button:last-child{border:0}
 .hj-att i{width:10px;height:10px;border-radius:50%;background:var(--err);flex:none}.hj-att i.w{background:var(--warn)}
 @media (max-width:700px){.areas-big{grid-template-columns:repeat(2,1fr)}.area-c{padding:18px 14px;min-height:120px}.area-c .e{font-size:32px}}
-/* visual em blocos grandes e coloridos (Início, cartões e tabelas) */
-.area-c{--ac:#5EAAEC;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;min-height:190px;border:2px solid var(--ac);border-radius:22px;background:linear-gradient(170deg,color-mix(in srgb,var(--ac) 20%,var(--card)),var(--card));box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.area-c:hover{border-color:var(--ac);transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
-.area-c .e{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;background:color-mix(in srgb,var(--ac) 24%,transparent);border:2px solid var(--ac);margin-bottom:6px}
-.area-c b{font-size:23px;margin-top:4px}.area-c small{font-size:14px}
-.area-c[data-area="exp"]{--ac:#34d27b}.area-c[data-area="cert"]{--ac:#c084fc}.area-c[data-area="prod"]{--ac:#5EAAEC}.area-c[data-area="est"]{--ac:#f5b84a}.area-c[data-area="ana"]{--ac:#fb7185}.area-c[data-area="cli"]{--ac:#2dd4bf}.area-c[data-org]{--ac:#94a3b8}
-.area-c .bd{right:14px;top:12px;bottom:auto;font-size:13px;padding:3px 10px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
-.hj-kb{border-left:6px solid var(--kc,#5EAAEC)}.hj-k>.hj-kb:nth-child(1){--kc:#34d27b}.hj-k>.hj-kb:nth-child(2){--kc:#5EAAEC}.hj-k>.hj-kb:nth-child(3){--kc:#f5b84a}.hj-k>.hj-kb:nth-child(4){--kc:#ef5350}
-.hj-kb b{font-size:28px;display:block;margin:2px 0}
-.hero{padding:16px 10px 14px;margin-bottom:14px}
-th{background:#1a5f9a;color:#fff}
-tbody tr:nth-child(even) td{background:rgba(94,170,236,.05)}
-@media (max-width:700px){.area-c{min-height:150px}.area-c .e{width:58px;height:58px;font-size:28px}.area-c b{font-size:18px}}
-/* Início: "Precisa de atenção" na coluna da direita */
-@media (min-width:1150px){#v-inicio.on{display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:18px;align-items:start}#v-inicio>*{grid-column:1}#v-inicio>.hj-aten{grid-column:2;grid-row:2 / span 2;align-self:stretch;display:flex;flex-direction:column}#v-inicio>.hj-aten .hj-sec{margin:6px 0 6px}#v-inicio>.hj-aten .hj-att{flex:1;display:flex;flex-direction:column;justify-content:center}#v-inicio>.hj-aten .hj-att button{padding:8px 12px}#v-inicio>.hj-aten .muted{flex:1}}
-/* Início: título pequeno para os blocos caberem na tela */
-#v-inicio .hero{padding:2px 4px;margin:0 0 4px;border:0;background:none;text-align:left}#v-inicio .hero-s,#v-inicio .hero-l{display:none}#v-inicio .hero-t{font-size:18px;margin:0}
-#v-inicio .hj-sec{margin:6px 0 6px}
+/* visual colorido (liga/desliga pelo botão 🎨 no topo) */
+body.vis-cor .area-c{--ac:#5EAAEC;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;min-height:190px;border:2px solid var(--ac);border-radius:22px;background:linear-gradient(170deg,color-mix(in srgb,var(--ac) 20%,var(--card)),var(--card));box-shadow:0 4px 14px rgba(0,0,0,.25)}
+body.vis-cor .area-c:hover{border-color:var(--ac);transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+body.vis-cor .area-c .e{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;background:color-mix(in srgb,var(--ac) 24%,transparent);border:2px solid var(--ac);margin-bottom:6px}
+body.vis-cor .area-c b{font-size:23px;margin-top:4px}
+body.vis-cor .area-c small{font-size:14px}
+body.vis-cor .area-c[data-area="exp"]{--ac:#34d27b}
+body.vis-cor .area-c[data-area="cert"]{--ac:#c084fc}
+body.vis-cor .area-c[data-area="prod"]{--ac:#5EAAEC}
+body.vis-cor .area-c[data-area="est"]{--ac:#f5b84a}
+body.vis-cor .area-c[data-area="ana"]{--ac:#fb7185}
+body.vis-cor .area-c[data-area="cli"]{--ac:#2dd4bf}
+body.vis-cor .area-c[data-org]{--ac:#94a3b8}
+body.vis-cor .area-c .bd{right:14px;top:12px;bottom:auto;font-size:13px;padding:3px 10px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+body.vis-cor .hj-kb{border-left:6px solid var(--kc,#5EAAEC)}
+body.vis-cor .hj-k>.hj-kb:nth-child(1){--kc:#34d27b}
+body.vis-cor .hj-k>.hj-kb:nth-child(2){--kc:#5EAAEC}
+body.vis-cor .hj-k>.hj-kb:nth-child(3){--kc:#f5b84a}
+body.vis-cor .hj-k>.hj-kb:nth-child(4){--kc:#ef5350}
+body.vis-cor .hj-kb b{font-size:28px;display:block;margin:2px 0}
+body.vis-cor .hero{padding:16px 10px 14px;margin-bottom:14px}
+body.vis-cor th{background:#1a5f9a;color:#fff}
+body.vis-cor tbody tr:nth-child(even) td{background:rgba(94,170,236,.05)}
+@media (max-width:700px){body.vis-cor .area-c{min-height:150px}
+body.vis-cor .area-c .e{width:58px;height:58px;font-size:28px}
+body.vis-cor .area-c b{font-size:18px}
+}
+@media (min-width:1150px){body.vis-cor #v-inicio.on{display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:18px;align-items:start}
+body.vis-cor #v-inicio>*{grid-column:1}
+body.vis-cor #v-inicio>.hj-aten{grid-column:2;grid-row:2 / span 2;align-self:stretch;display:flex;flex-direction:column}
+body.vis-cor #v-inicio>.hj-aten .hj-sec{margin:6px 0 6px}
+body.vis-cor #v-inicio>.hj-aten .hj-att{flex:1;display:flex;flex-direction:column;justify-content:center}
+body.vis-cor #v-inicio>.hj-aten .hj-att button{padding:8px 12px}
+body.vis-cor #v-inicio>.hj-aten .muted{flex:1}
+}
+body.vis-cor #v-inicio .hero{padding:2px 4px;margin:0 0 4px;border:0;background:none;text-align:left}
+body.vis-cor #v-inicio .hero-s, body.vis-cor #v-inicio .hero-l{display:none}
+body.vis-cor #v-inicio .hero-t{font-size:18px;margin:0}
+body.vis-cor #v-inicio .hj-sec{margin:6px 0 6px}
+body.vis-cor .kpi{border-left:6px solid var(--kc,#5EAAEC)}
+body.vis-cor .kpi.ok{--kc:#34d27b}
+body.vis-cor .kpi.warn{--kc:#f5b84a}
+body.vis-cor .kpi.err{--kc:#ef5350}
+body.vis-cor .kpi.vio{--kc:#c084fc}
+body.vis-cor .kpi .v{font-size:28px}
+
 
 .topbar-m{display:none;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;font-size:12.5px;color:var(--muted)}
 .topbar-m .btn{padding:6px 12px;font-size:12.5px}
@@ -492,7 +520,7 @@ td.err{color:var(--err);font-weight:700}
 <div id="telaErp">
 <header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Voltar ao início">🏠<span class="tb-t">Início</span></button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
 <div class="tb-search"><input id="tbBusca" placeholder="Buscar placa, NF, MTR, cliente…" autocomplete="off"><div id="tbRes" class="tb-res hide"></div></div>
-<span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbSair">Sair</button></span></header>
+<span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbVis" title="Alternar o visual colorido">🎨 Visual</button><button class="btn sm" id="tbSair">Sair</button></span></header>
 <div class="drawer-bg hide" id="drawerBg"></div>
 <div class="app">
   <aside class="sidebar" id="sidebarEl">
@@ -6283,6 +6311,11 @@ async function addPesagemCarregamento(kid, ms0, kg0){
   await setDoc(doc(db, COL_PES, id), { data: diaKey(dt), hora: new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }), criado_ms: ms, material: r.mat, material_rotulo: rot, peso_kg: kg, peso_lido_kg: kg, desconto_kg: 0, fardos: Number(r.fardos), leitura: "carregamento", evento: "", carga: k.nome, carregamento_id: k.id, operador: "ERP (manual)", origem: "erp manual", criado_em: serverTimestamp() });
   aviso("Pesagem adicionada: " + fmtNum(Math.round(kg)) + " kg. Se o carregamento já foi lançado, use “Lançar na Base Diária” de novo.");
 }
+(function(){
+  const ap = () => { let on = true; try { on = localStorage.getItem("erpVisCor") !== "0"; } catch (e) {} document.body.classList.toggle("vis-cor", on); return on; };
+  ap();
+  document.addEventListener("click", e => { if (!e.target.closest("#tbVis")) return; const on = !document.body.classList.contains("vis-cor"); try { localStorage.setItem("erpVisCor", on ? "1" : "0"); } catch (x) {} ap(); aviso(on ? "Visual colorido ligado." : "Visual antigo."); });
+})();
 function montarViewInicio(){
   const sec = $("v-inicio"); if (!sec) return;
   sec.addEventListener("click", e => {
