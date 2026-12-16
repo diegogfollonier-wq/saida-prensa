@@ -4243,7 +4243,35 @@ function xcJanela(D, a, b){
   });
   return { P, E, SF, SK, PK, OQ, OK, semMat };
 }
+const xdAbertos = new Set();
+function renderXD(){
+  const tb = $("xdDias"); if (!tb) return;
+  const D = xcDados(), mes = (typeof pvMes === "string" ? pvMes : "__t");
+  const noMes = d => !!d && (mes === "__t" || !mes || d.startsWith(mes));
+  const lista = pvDocs.filter(d => noMes(d.data)), dias = new Set(lista.map(d => d.data));
+  pesDocsO.forEach(o => { if (noMes(o.data) && PV_FARDOS.includes(o.material) && o.peso > 0) dias.add(o.data); });
+  const notas = expNotas.filter(n => n.status !== "Cancelada" && noMes(n.data)); notas.forEach(n => dias.add(n.data));
+  const prodMes = {}; lista.forEach(d => d.mats.forEach(x => { prodMes[x.m] = (prodMes[x.m] || 0) + x.q; }));
+  const cK = d => Math.abs(d) <= 100 ? "" : ` style="color:var(--${Math.abs(d) >= 300 ? "err" : "warn"});font-weight:700"`, sg = n => (n > 0 ? "+" : "") + fmtNum(Math.round(n));
+  const cont = {}; estContagens.forEach(c => { cont[c.data] = c.v; });
+  const linhas = [...dias].sort().reverse().map(k => {
+    const M = {}; PV_FARDOS.forEach(m => { M[m] = { pq: 0, pk: 0, oq: 0, ok: 0, e: 0, vk: 0, c: null }; });
+    pvDocs.forEach(d => { if (d.data !== k) return; d.mats.forEach(x => { if (M[x.m]){ M[x.m].pq += x.q; M[x.m].pk += (x.kg || 0); } }); d.est.forEach(x => { if (M[x.m]) M[x.m].e += x.q; }); });
+    pesDocsO.forEach(o => { if (o.data === k && o.peso > 0 && M[o.material]){ M[o.material].oq += 1; M[o.material].ok += o.peso; } });
+    let vendas = 0; notas.forEach(n => { if (n.data !== k) return; vendas += n.peso || 0; (n.mats || []).forEach(x => { const g = NF_GRUPO[chaveMat(x.m)]; if (g) M[g].vk += x.u === "kg" ? x.q : x.q * D.med[g]; }); });
+    if (cont[k]) cont[k].forEach(x => { if (M[x.m]) M[x.m].c = x.q; });
+    const T = { pq: 0, pk: 0, oq: 0, ok: 0, e: 0, c: cont[k] ? 0 : null }; let abs = false;
+    PV_FARDOS.forEach(m => { const x = M[m]; T.pq += x.pq; T.pk += x.pk; T.oq += x.oq; T.ok += x.ok; T.e += x.e; if (x.c != null && T.c != null) T.c += x.c; if (x.e > (prodMes[m] || 0)) abs = true; });
+    const sem = new Date(k + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", ""), ab = xdAbertos.has(k), dK = T.ok - T.pk;
+    let h = `<tr data-xd="${k}" style="cursor:pointer"><td>${ab ? "▾" : "▸"} ${fmtDiaKey(k)} <span class="muted">${esc(sem)}</span></td><td class="num">${fmtNum(T.pq)}</td><td class="num">${fmtNum(Math.round(T.pk))}</td><td class="num">${fmtNum(T.oq)}</td><td class="num">${fmtNum(Math.round(T.ok))}</td><td class="num"${cK(dK)}>${sg(dK)}</td><td class="num"${abs ? ' style="color:var(--err);font-weight:700"' : ""}>${abs ? "⚠ " : ""}${fmtNum(T.e)}</td><td class="num">${fmtNum(Math.round(vendas))}</td><td class="num">${T.c == null ? '<span class="muted">—</span>' : fmtNum(T.c)}</td></tr>`;
+    if (ab) PV_FARDOS.forEach(m => { const x = M[m]; if (!(x.pq || x.pk || x.oq || x.e || x.vk || (x.c != null && x.c))) return; const dk = x.ok - x.pk, a2 = x.e > (prodMes[m] || 0);
+      h += `<tr style="background:rgba(94,170,236,.06)"><td style="padding-left:26px">${badgeMat(m)}</td><td class="num">${fmtNum(x.pq)}</td><td class="num">${fmtNum(Math.round(x.pk))}</td><td class="num">${fmtNum(x.oq)}</td><td class="num">${fmtNum(Math.round(x.ok))}</td><td class="num"${cK(dk)}>${sg(dk)}</td><td class="num"${a2 ? ' style="color:var(--err);font-weight:700"' : ""}>${a2 ? "⚠ " : ""}${fmtNum(x.e)}</td><td class="num">${x.vk ? fmtNum(Math.round(x.vk)) : "—"}</td><td class="num">${x.c == null ? '<span class="muted">—</span>' : fmtNum(x.c)}</td></tr>`; });
+    return h;
+  });
+  tb.innerHTML = linhas.join("") || vazio(9, "Nenhum dado neste período.");
+}
 function renderXC(){
+  try { renderXD(); } catch (e) { console.warn(e); }
   if (typeof renderEstDia === "function") renderEstDia();
   const tb = $("xcResumo"); if (!tb) return;
   $("xcErro").innerHTML = estErro ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Sem acesso à coleção "${COL_EC}".</b><div class="txt mono" style="margin-top:6px">${esc(estErro)}</div><div class="muted" style="margin-top:6px">Adicione a coleção às regras do Firestore (arquivo regras_firestore.txt).</div></div>` : "";
@@ -5327,8 +5355,11 @@ function montarViewPrensaV(){
       <button class="btn sm pri" data-vbtn="est">Importar: Acompanhamento Estoque Diario.xlsx</button><input type="file" id="ecFile" accept=".xlsx,.xlsm" class="hide"><span class="muted" id="xcInfo"></span></div>
     <div class="muted" style="margin:-4px 0 10px;font-size:12px">Arquivo a importar: <b>Acompanhamento Estoque Diario.xlsx</b>. É a mesma importação do Estoque diário: as contagens ficam gravadas uma vez só e aparecem nas duas telas.</div>
     <div id="xcAviso"></div>
-    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Estoque inicial</th><th class="num">Veolia<br><span class="muted">fardos · kg</span></th><th class="num">Nossa pesagem<br><span class="muted">fardos · kg</span></th><th class="num">Dif. produção<br><span class="muted">kg · fardos</span></th><th class="num">− Estourados</th><th class="num">− Vendas NF<br><span class="muted">fardos · kg</span></th><th class="num">= Esperado</th><th class="num">Estoque contado</th><th class="num">Dif. estoque</th></tr></thead><tbody id="xcResumo"></tbody></table></div>`;
+    <div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Estoque inicial</th><th class="num">Veolia<br><span class="muted">fardos · kg</span></th><th class="num">Nossa pesagem<br><span class="muted">fardos · kg</span></th><th class="num">Dif. produção<br><span class="muted">kg · fardos</span></th><th class="num">− Estourados</th><th class="num">− Vendas NF<br><span class="muted">fardos · kg</span></th><th class="num">= Esperado</th><th class="num">Estoque contado</th><th class="num">Dif. estoque</th></tr></thead><tbody id="xcResumo"></tbody></table></div>
+    <h3 style="margin:22px 0 6px">Dia a dia <span class="muted" style="font-weight:400;font-size:13px">· do mês escolhido no alto da tela · toque no dia para ver por material</span></h3>
+    <div class="table-wrap"><table><thead><tr><th>Dia</th><th class="num">Veolia<br><span class="muted">fardos</span></th><th class="num">Veolia<br><span class="muted">kg</span></th><th class="num">Nossa pesagem<br><span class="muted">fardos</span></th><th class="num">Nossa pesagem<br><span class="muted">kg</span></th><th class="num">Dif. produção<br><span class="muted">kg</span></th><th class="num">Estourados<br><span class="muted">fardos</span></th><th class="num">Vendas NF<br><span class="muted">kg</span></th><th class="num">Contagem do pátio<br><span class="muted">fardos</span></th></tr></thead><tbody id="xdDias"></tbody></table></div>`;
   sec.addEventListener("click", e => { const b = e.target.closest("button[data-vbtn]"); if (b) $(b.dataset.vbtn === "est" ? "ecFile" : "pvFile").click(); });
+  sec.addEventListener("click", e => { const t = e.target.closest("tr[data-xd]"); if (!t) return; const k = t.dataset.xd; if (xdAbertos.has(k)) xdAbertos.delete(k); else xdAbertos.add(k); renderXD(); });
   $("ecFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => importarEC(f)); });
   $("xcDeSel").addEventListener("change", e => { xcDe = e.target.value; renderXC(); });
   $("xcAteSel").addEventListener("change", e => { xcAte = e.target.value; renderXC(); });
@@ -6399,7 +6430,7 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(query(collection(db, COL_PESOP), orderBy("criado_ms", "desc"), limit(500)), snap => {
     pesDocsO = [];
     snap.forEach(dc => { const d = dc.data(); pesDocsO.push({ id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, material: d.material || "", peso: Number(d.peso_kg) || 0, lido: d.peso_lido_kg, leitura: d.leitura || "", conf: 0, thumb: "", evento: d.evento || "", operador: d.operador || "" }); });
-    pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste(); carAuto();
+    pesDocs = pesDocsT.concat(pesDocsO); ligaOperador(); renderPesTeste(); carAuto(); try { renderXD(); } catch (e) {}
   }, err => console.warn("Erro " + COL_PESOP + ":", err)));
   unsubs.push(() => liveDesligar()); liveLigar();
   unsubs.push(onSnapshot(query(collection(db, COL_BEV), orderBy("ms", "desc"), limit(1000)), snap => {
