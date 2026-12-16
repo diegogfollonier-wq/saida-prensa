@@ -2610,8 +2610,11 @@ function confPesos(n){
     const pl = normPlaca(n.placa || ""), k = pl ? carregs.filter(x => normPlaca(x.placa || "") === pl && x.inicio_ms && diaKey(new Date(x.inicio_ms)) === n.data).sort((x, y) => y.inicio_ms - x.inicio_ms)[0] : null;
     if (k){ const t = pesDocsT.filter(q => q.leitura === "carregamento" && (q.kid === k.id || (!q.kid && q.carga && q.carga === k.nome))).reduce((z, q) => z + (q.peso || 0), 0); if (t > 0) appKg = Math.round(t * 10) / 10; }
   } catch (e) { /* ainda não carregado */ }
-  if (appKg > 0) f.push({ r: "Pesagens do app (fardos)", kg: appKg });
-  if (Number(n.pesoRfid) > 0) f.push({ r: "RFID (coletor)", kg: Number(n.pesoRfid) });
+  /* NF complementar: o peso da nota já soma as NFs. Se a leitura (app ou RFID) ainda não inclui esse peso, soma-o para comparar o mesmo conjunto. */
+  const cs = (n.compl || []).reduce((z, c) => z + (Number(c.peso) || 0), 0), npe = Number(n.peso) || 0;
+  const comCompl = kg => cs > 0 && Math.abs(kg + cs - npe) < Math.abs(kg - npe) ? { kg: kg + cs, t: " (+ NF complementar)" } : { kg, t: "" };
+  if (appKg > 0){ const c = comCompl(appKg); f.push({ r: "Pesagens do app (fardos)" + c.t, kg: Math.round(c.kg * 10) / 10 }); }
+  if (Number(n.pesoRfid) > 0){ const c = comCompl(Number(n.pesoRfid)); f.push({ r: "RFID (coletor)" + c.t, kg: Math.round(c.kg * 10) / 10 }); }
   const kgs = f.map(x => x.kg), spread = kgs.length > 1 ? Math.max(...kgs) - Math.min(...kgs) : 0;
   return { f, spread, alerta: f.length > 1 && spread > CONF_PESO_KG };
 }
