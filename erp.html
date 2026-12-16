@@ -4680,6 +4680,15 @@ async function carEncerrar(nome){
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
   const n = normCarga(nome), L = carRecsApp(n); if (!L.length){ aviso("Nenhum fardo para encerrar.", true); return; }
   const seg = carSegApp(n, L[0].ms); if (carFims(n)[seg]){ aviso("Este carregamento já está encerrado.", true); return; }
+  /* antes de encerrar: avisa se ainda ha pesos da balanca sem pesagem gravada (a NF sai com o peso da carga) */
+  try {
+    const kP = carregs.find(x => x.nome === nome || normCarga(x.nome || "") === n), LP = kP ? carSemPesagem(kP) : [];
+    if (LP.length){
+      const hmP = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+      const okP = await abrirModal({ titulo: "Ainda há pesos sem pesagem", ok: "Encerrar assim mesmo", perigo: true, livre: true, html: `<div class="txt"><b>${LP.length}</b> peso(s) da balança sem pesagem gravada nesta carga:<br>${LP.map(e => hmP(e.ms) + " · <b>" + fmtNum(Math.round(e.kg)) + " kg</b>").join("<br>")}<br><br>Se algum for desta carga, toque em <b>Cancelar</b>, resolva no quadro (Adicionar pesagem ou Ignorar) e encerre depois. A NF sai com o peso da carga.</div>` });
+      if (!okP) return;
+    }
+  } catch (x) { console.warn(x); }
   const ant0 = carDadosCaminhao(nome), kc = carregs.find(x => x.nome === nome || normCarga(x.nome || "") === n) || {}, ant = { cliente: ant0.cliente || kc.cliente || "", placa: ant0.placa || kc.placa || "" }, cl = listaClientesNC(), tk = L.reduce((t, p) => t + p.peso, 0), tf = L.reduce((t, p) => t + (p.fardos || 1), 0);
   const r = await abrirModal({ titulo: "Encerrar carregamento", ok: "Encerrar", perigo: true,
     html: `<div class="txt"><b>${esc(nome)}</b> · ${fmtNum(tf)} fardo(s) · <b>${fmtNum(Math.round(tk))} kg</b> em ${fmtNum(L.length)} pesada(s).<br>Informe o cliente e a placa e confirme com a senha. Depois você envia os pedidos de NF e MTR.</div>
