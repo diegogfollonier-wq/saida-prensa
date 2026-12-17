@@ -2469,7 +2469,7 @@ function renderPend(){
   const diverg = expNotas.filter(n => n.status !== "Cancelada" && n.pesoRfid != null && n.peso > 0 && Math.abs(n.peso - n.pesoRfid) / n.peso > 0.03);
   const pendEmi = expNotas.filter(n => n.status !== "Cancelada" && !n.nf).sort((a, b) => a.data < b.data ? 1 : -1);
   const divs = divsAtivas(), total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length;
-  try { window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, diverg: diverg.length }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
+  try { const camH = caminhoesHojeBase(); window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, aguardandoNf: pendEmi.length, nfSemCarga: nfSemCarga.length, diverg: diverg.length, divergencias: divs.length + diverg.length, caminhoesHoje: camH.length, expedidoHojeKg: camH.reduce((t, n) => t + (Number(n.peso) || 0), 0) }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
   const bn = $("bdPendN"); if (bn){ bn.textContent = total; bn.classList.toggle("hide", !total); }
   const nb = $("navPend"); if (nb){ nb.textContent = total; nb.classList.toggle("hide", !total); }
   const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou ignorar (pede justificativa e a linha deixa de ficar vermelha).</div>`
@@ -5954,7 +5954,7 @@ const areaDe = v => { for (const a of AREAS){ const t = a.tabs.find(x => x.vs.in
 const ROT_V = { carregamentos: "Carregamentos", expNotas: "Base Diária", expPatio: "Tempo de pátio", expCarga: "Tempo de carga", expFat: "Tempo de nota", certs: "Certificados",
   prensa: "Saída da Prensa", prensaV: "Prensa (Veolia)", balanca: "Balança", pesTeste: "Pesagens (teste)", estoque: "Estoque atual", estDia: "Estoque diário", conferencia: "Conferência", estCli: "Enviar estoque para cliente",
   historico: "Histórico", visao: "Visão geral", pedidos: "Pedidos do portal", portal: "Portal do cliente", expPrecos: "Preços", expMateriais: "Materiais", log: "Log / Bloqueios" };
-window.PEND_RESUMO = { total: 0, semNf: 0, divs: 0, pendEmi: 0, diverg: 0 };
+window.PEND_RESUMO = { total: 0, semNf: 0, divs: 0, pendEmi: 0, aguardandoNf: 0, nfSemCarga: 0, diverg: 0, divergencias: 0, caminhoesHoje: 0, expedidoHojeKg: 0 };
 function renderAreaBar(v){
   const bar = $("areaBar"); if (!bar) return;
   const bh = $("balHead"), st = $("balHeadStash"); if (bh && st && bh.parentElement !== st) st.appendChild(bh);
@@ -5972,29 +5972,31 @@ function renderHoje(){ try { renderHoje2(); } catch (e) { console.warn("renderHo
 function renderHoje2(){
   const sec = $("v-inicio"); if (!sec) return;
   const tu = $("tbUser"), ul = $("usuarioLogado"); if (tu && ul) tu.textContent = ul.textContent;
-  const hoje = diaKey(new Date()), dia = montarCargas().find(d => d.dia === hoje), cs = dia ? dia.cargas : [], camHoje = caminhoesHojeBase().length;
-  const kg = cs.reduce((t, c) => t + c.peso, 0), P = window.PEND_RESUMO;
+  const hoje = diaKey(new Date()), camLista = caminhoesHojeBase(), camHoje = camLista.length;
+  const kg = camLista.reduce((t, n) => t + (Number(n.peso) || 0), 0), P = window.PEND_RESUMO;
+  const aguardandoNf = expNotas.filter(n => n.status !== "Cancelada" && !n.nf).length;
   const live = $("txtLive") ? $("txtLive").textContent : "", off = $("dotLive") && $("dotLive").classList.contains("off");
   const dt = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: TZ });
   const att = [];
   if (P.semNf) att.push(["", P.semNf + " carregamento(s) sem NF", "carregamentos"]);
-  if (P.pendEmi) att.push(["", P.pendEmi + " coleta(s) aguardando emissão de NF", "expNotas"]);
+  if (aguardandoNf) att.push(["", aguardandoNf + " coleta(s) aguardando emissão de NF", "expNotas"]);
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
   const abt = (cor, ic, l, v, vv, bd) => `<button class="ac-b" style="--kc:${cor}" data-v="${vv}"${bd ? ` data-bd="${bd}"` : ""}><span class="ic">${ic}</span><span class="tx"><span class="l">${l}</span><b>${v}</b></span></button>`;
-  const nDiv = (P.divs || 0) + (P.diverg || 0), nEst = Number(String((document.getElementById("teQtd") || {}).textContent || "0").replace(/\D/g, "")) || 0;
-  const acaoRapida = abt(P.total ? "#ef5350" : "#34d27b", P.total ? "⚠️" : "✅", "Pendências", P.total, "expNotas", "pend") + abt(P.semNf ? "#f5b84a" : "#34d27b", "🧾", "Aguardando NF", P.semNf || 0, "expNotas", "pend") + abt(nDiv ? "#ef5350" : "#34d27b", "⚖️", "Divergências", nDiv, "expNotas", "pend") + abt("#5EAAEC", "🚚", "Caminhões hoje", camHoje, "expNotas") + abt("#34d27b", "📤", "Expedido hoje", fmtNum(Math.round(kg)) + " kg", "carregamentos") + abt("#5EAAEC", "📦", "Estoque", nEst ? fmtNum(nEst) + " fardos" : "ver", "estoque");
+  const nDiv = (P.divs || 0) + (P.diverg || 0), VE = (typeof visaoEstDia === "function") ? visaoEstDia() : null;
+  const nEst = VE && VE.tot != null ? Math.round(VE.tot) : estoque.length, kgEst = VE && VE.kg ? VE.kg : estoque.reduce((t, e) => t + (Number(e.peso) || 0), 0);
+  const acaoRapida = abt(P.total ? "#ef5350" : "#34d27b", P.total ? "⚠️" : "✅", "Pendências", P.total, "expNotas", "pend") + abt(aguardandoNf ? "#f5b84a" : "#34d27b", "🧾", "Aguardando NF", aguardandoNf, "expNotas", "pend") + abt(nDiv ? "#ef5350" : "#34d27b", "⚖️", "Divergências", nDiv, "expNotas", "pend") + abt("#5EAAEC", "🚚", "Caminhões hoje", camHoje, "expNotas") + abt("#34d27b", "📤", "Expedido hoje", fmtNum(Math.round(kg)) + " kg", "expNotas") + abt("#5EAAEC", "📦", "Estoque", fmtNum(nEst) + " fardos", "estoque");
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
    <button class="hj-kb" data-v="expNotas"><span>Caminhões hoje</span><b>${camHoje}</b><span>na Base Diária</span></button>
-   <button class="hj-kb" data-v="carregamentos"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></button>
+   <button class="hj-kb" data-v="expNotas"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>na Base Diária</span></button>
    <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
   <div class="hj-acao">${acaoRapida}</div>
   <div class="hj-sec">Áreas</div>
   <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Caminhões do dia</div>
-  ${cs.length ? `<div class="hj-t">${cs.map(c => { const dc = dadosCarga(c.id).salvo || {}, tn = !!nf6((infoCargas[c.id] || {}).nf); return `<button class="hj-truck ${tn ? "o" : "e"}" data-car="${esc(c.dia)}"><b>${esc(dc.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(Math.round(c.peso))} kg</small><small>${tn ? "NF " + esc(nf6(infoCargas[c.id].nf)) : "sem NF"} · início ${fmtHora(c.ini).slice(0, 5)}</small></button>`; }).join("")}</div>` : `<div class="muted">Nenhum carregamento hoje ainda.</div>`}
+  ${camLista.length ? `<div class="hj-t">${camLista.map(n => `<button class="hj-truck ${n.nf ? "o" : "e"}" data-v="expNotas"><b>${esc(n.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(n.placa) || "sem placa")} · ${fmtNum(Math.round(Number(n.peso) || 0))} kg</small><small>${n.nf ? "NF " + esc(n.nf) : "aguardando NF"}${n.ent ? " · entrada " + esc(n.ent) : ""}</small></button>`).join("")}</div>` : `<div class="muted">Nenhum caminhão hoje na Base Diária ainda.</div>`}
   <div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
   ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div>`;
 }
@@ -6923,7 +6925,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v19-caminhoes-hoje-base-diaria: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; bloco isolado -->
+<!-- pergunte-ao-muse-v20-cards-inicio-base-diaria: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7815,6 +7817,7 @@ onAuthStateChanged(auth, user => {
           caminhoesHoje:(function(){var hj=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});var lista=coletas.filter(function(c){return c.data===hj;});return {quantidade:lista.length,criterio:'registros nao cancelados da Base Diaria com data de hoje; mesma placa em duas viagens conta duas vezes',coletas:lista};})(),
           abaAtual:nomeTela(t),
           pendencias:window.PEND_RESUMO||null,
+          cardsInicio:(function(){var hj=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});var hojeLista=coletas.filter(function(c){return c.data===hj;});var P=window.PEND_RESUMO||{};return {fonte:'Base Diaria/expedicao_notas, exceto Estoque',pendencias:P.total||0,aguardandoNf:coletas.filter(function(c){return !c.nf;}).length,divergencias:(P.divs||0)+(P.diverg||0),caminhoesHoje:hojeLista.length,expedidoHojeKg:hojeLista.reduce(function(t,c){return t+(Number(c.peso)||0);},0),estoque:{fardos:document.getElementById('teQtd')?document.getElementById('teQtd').textContent:'',kg:document.getElementById('tePeso')?document.getElementById('tePeso').textContent:'',fonte:'aba Estoque'}};})(),
           mtrCdf:cdf?{pronto:!!cdf.pronto,falta:cdf.falta,ok:cdf.ok,semMtr:cdf.sem,semPdf:cdf.semPdf,porCliente:cdf.grupos||{},exemplosSemCdf:cdf.lista||[]}:null,
           estoque:cwCardsSeguro(),
           clientes:clientes.slice(0,80),
