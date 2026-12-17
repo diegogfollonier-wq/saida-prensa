@@ -542,7 +542,7 @@ td.err{color:var(--err);font-weight:700}
 <div id="telaErp">
 <header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Voltar ao início">🏠<span class="tb-t">Início</span></button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
 <div class="tb-search"><input id="tbBusca" placeholder="Buscar placa, NF, MTR, cliente…" autocomplete="off"><div id="tbRes" class="tb-res hide"></div></div>
-<span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbVis" title="Alternar o visual colorido">🎨 Visual</button><button class="btn sm" id="tbSair">Sair</button></span></header>
+<span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbAsk" style="display:none" title="Perguntar sobre os dados do ERP">💬 Pergunte</button><button class="btn sm" id="tbVis" title="Alternar o visual colorido">🎨 Visual</button><button class="btn sm" id="tbSair">Sair</button></span></header>
 <div class="drawer-bg hide" id="drawerBg"></div>
 <div class="app">
   <aside class="sidebar" id="sidebarEl">
@@ -2996,6 +2996,69 @@ async function lerCDFpdfs(arqs){
   await gravarLote(itens, (b, x) => b.set(doc(db, COL_CDF, x.m), { mtr: x.m, cdf: x.cdf, data: x.data, origem: "pdf · " + x.arq, baixado_por: (auth.currentUser || {}).email || "", baixado_em: serverTimestamp() }));
   aviso("Baixa gravada em " + fmtNum(itens.length) + " MTR(s) de " + fmtNum(blocos.length) + " certificado(s) ✔");
 }
+/* ---------- Pergunte ao ERP (assistente Claude via Worker; só admin) ---------- */
+const ASSIST_URL = "";   // endereço do Worker (cole aqui depois de publicar)
+const ASSIST_COLS = ["expedicao_notas", "estoque_contagens", "prensa_veolia", "certificados_cdf", "mtr_docs", "expedicao_precos", "teste_pesagens"];
+let assistCache = { ms: 0, txt: "" };
+function assistLimpa(v, d){
+  if (v == null || v === "") return undefined;
+  if (typeof v === "string") return v.length > 160 ? v.slice(0, 160) : v;
+  if (typeof v !== "object") return v;
+  if (v.toDate) { try { return v.toDate().toISOString().slice(0, 16); } catch (e) { return undefined; } }
+  if (d > 3) return undefined;
+  if (Array.isArray(v)){ const a = v.slice(0, 40).map(x => assistLimpa(x, d + 1)).filter(x => x !== undefined); return a.length ? a : undefined; }
+  const o = {}; Object.keys(v).forEach(k => { if (/^(arq|fotos?|foto|img|imagem|senha|password)/i.test(k)) return; const x = assistLimpa(v[k], d + 1); if (x !== undefined) o[k] = x; });
+  return Object.keys(o).length ? o : undefined;
+}
+async function assistDados(){
+  if (assistCache.txt && Date.now() - assistCache.ms < 600000) return assistCache.txt;
+  const out = {};
+  for (const c of ASSIST_COLS){
+    const snap = await getDocs(collection(db, c)), arr = [];
+    snap.forEach(d => { const x = assistLimpa(d.data(), 0); if (x) arr.push(Object.assign({ id: d.id }, x)); });
+    out[c] = arr;
+  }
+  let txt = JSON.stringify(out);
+  if (txt.length > 440000){ ["teste_pesagens", "expedicao_precos"].forEach(c => { out[c] = out[c].slice(-60); }); txt = JSON.stringify(out); }
+  if (txt.length > 440000) txt = txt.slice(0, 440000);
+  assistCache = { ms: Date.now(), txt };
+  return txt;
+}
+function assistAbrir(){
+  if (!ehAdmin) return aviso("Só o administrador usa o assistente.", true);
+  let box = document.getElementById("assistBox");
+  if (box){ box.style.display = "flex"; box.querySelector("textarea").focus(); return; }
+  box = document.createElement("div"); box.id = "assistBox";
+  box.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px";
+  box.innerHTML = `<div style="background:var(--panel,#10293d);border:1px solid var(--line,#24506f);border-radius:12px;width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;padding:14px;gap:10px">
+    <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">💬 Pergunte ao ERP</b><span class="muted" id="asInfo" style="font-size:12px"></span><button class="btn sm" id="asFechar">Fechar</button></div>
+    <div id="asResp" style="overflow:auto;white-space:pre-wrap;line-height:1.45;min-height:120px;max-height:55vh;padding:8px;border:1px solid var(--line,#24506f);border-radius:8px" class="txt">Pergunte sobre notas, pesos, estoque, Veolia, MTR e CDF. Ex.: “Quantos kg a Wise levou em dezembro?”</div>
+    <textarea class="input" id="asQ" rows="2" placeholder="Digite sua pergunta" style="width:100%"></textarea>
+    <div style="display:flex;gap:8px"><button class="btn pri" id="asEnviar">Perguntar</button><span class="muted" style="font-size:12px;align-self:center">Só leitura: o assistente não altera nada.</span></div></div>`;
+  document.body.appendChild(box);
+  const $a = id => box.querySelector("#" + id);
+  $a("asFechar").onclick = () => { box.style.display = "none"; };
+  box.addEventListener("click", e => { if (e.target === box) box.style.display = "none"; });
+  const enviar = async () => {
+    const q = $a("asQ").value.trim(); if (!q) return;
+    const url = ASSIST_URL || (function(){ try { return localStorage.getItem("erpAssistUrl") || ""; } catch (e) { return ""; } })();
+    if (!url){ $a("asResp").textContent = "O assistente ainda não está conectado (falta o endereço do servidor)."; return; }
+    $a("asEnviar").disabled = true; $a("asResp").textContent = "Lendo os dados e pensando…";
+    try {
+      const dados = await assistDados(), tk = await auth.currentUser.getIdToken();
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tk }, body: JSON.stringify({ pergunta: q, dados }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.erro || ("erro " + r.status));
+      $a("asResp").textContent = j.resposta || "(sem resposta)";
+      if (j.uso) $a("asInfo").textContent = fmtNum(j.uso.input_tokens || 0) + " tokens lidos · " + fmtNum(j.uso.output_tokens || 0) + " escritos";
+    } catch (e){ $a("asResp").textContent = "Não consegui responder: " + (e.message || e); }
+    $a("asEnviar").disabled = false;
+  };
+  $a("asEnviar").onclick = enviar;
+  $a("asQ").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) enviar(); });
+  $a("asQ").focus();
+}
+document.addEventListener("click", e => { if (e.target.closest("#tbAsk")) assistAbrir(); });
 async function exportarPendCDF(){
   await carregarXLSX();
   const ls = cdfLinhas().filter(l => l.st !== "ok" && (!cdCli || l.cliente === cdCli));
@@ -6713,6 +6776,7 @@ onAuthStateChanged(auth, user => {
   emailAtual = user ? String(user.email || "").toLowerCase() : "";
   ehAdmin = Boolean(user && ADMINS.includes(emailAtual));
   document.body.classList.toggle("leitura", Boolean(user) && !ehAdmin);
+  try { const ba = document.getElementById("tbAsk"); if (ba) ba.style.display = ehAdmin ? "" : "none"; } catch (x) {}
   document.body.classList.toggle("edita-mp", Boolean(user) && !ehAdmin && podeMatPreco());
   if (user){
     $("telaLogin").style.display = "none"; $("telaErp").style.display = "block";
