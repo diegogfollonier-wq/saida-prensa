@@ -412,6 +412,15 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .hj-att i{width:10px;height:10px;border-radius:50%;background:var(--err);flex:none}.hj-att i.w{background:var(--warn)}
 @media (max-width:700px){.areas-big{grid-template-columns:repeat(2,1fr)}.area-c{padding:18px 14px;min-height:120px}.area-c .e{font-size:32px}}
 /* visual colorido (liga/desliga pelo botão 🎨 no topo) */
+.hj-acao{display:none}
+body.vis-cor #v-inicio .hj-k{display:none}
+body.vis-cor #v-inicio .hj-acao{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+body.vis-cor .ac-b{display:flex;align-items:center;gap:10px;text-align:left;background:var(--card);border:1.5px solid var(--kc);border-radius:14px;padding:10px 12px;color:var(--txt);cursor:pointer;font:inherit}
+body.vis-cor .ac-b:hover{background:color-mix(in srgb,var(--kc) 14%,var(--card));transform:translateY(-2px)}
+body.vis-cor .ac-b .ic{font-size:26px;line-height:1;flex:none}
+body.vis-cor .ac-b .tx{display:flex;flex-direction:column;min-width:0}
+body.vis-cor .ac-b .l{font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+body.vis-cor .ac-b b{font-size:22px;font-weight:800;line-height:1.15;color:var(--kc)}
 .bd-topo{display:none}
 body.vis-cor .bd-topo{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px}
 body.vis-cor .bd-c{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--kc);border-radius:14px;padding:12px 14px}
@@ -5815,12 +5824,16 @@ function renderHoje2(){
   if (P.pendEmi) att.push(["", P.pendEmi + " coleta(s) aguardando emissão de NF", "expNotas"]);
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
+  const abt = (cor, ic, l, v, vv, bd) => `<button class="ac-b" style="--kc:${cor}" data-v="${vv}"${bd ? ` data-bd="${bd}"` : ""}><span class="ic">${ic}</span><span class="tx"><span class="l">${l}</span><b>${v}</b></span></button>`;
+  const nDiv = (P.divs || 0) + (P.diverg || 0), nEst = Number(String((document.getElementById("teQtd") || {}).textContent || "0").replace(/\D/g, "")) || 0;
+  const acaoRapida = abt(P.total ? "#ef5350" : "#34d27b", P.total ? "⚠️" : "✅", "Pendências", P.total, "expNotas", "pend") + abt(P.semNf ? "#f5b84a" : "#34d27b", "🧾", "Aguardando NF", P.semNf || 0, "expNotas", "pend") + abt(nDiv ? "#ef5350" : "#34d27b", "⚖️", "Divergências", nDiv, "expNotas", "pend") + abt("#5EAAEC", "🚚", "Caminhões hoje", cs.length, "carregamentos") + abt("#34d27b", "📤", "Expedido hoje", fmtNum(Math.round(kg)) + " kg", "carregamentos") + abt("#5EAAEC", "📦", "Estoque", nEst ? fmtNum(nEst) + " fardos" : "ver", "estoque");
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
    <button class="hj-kb" data-v="carregamentos"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></button>
    <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
+  <div class="hj-acao">${acaoRapida}</div>
   <div class="hj-sec">Áreas</div>
   <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Caminhões do dia</div>
