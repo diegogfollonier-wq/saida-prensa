@@ -6791,5 +6791,89 @@ onAuthStateChanged(auth, user => {
   }
 });
 </script>
+
+<!-- pergunte-ao-muse-v1: balao de teste somente leitura; bloco isolado, nao altera login/dados -->
+<style>
+#museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:10px;height:50px;padding:5px 6px 5px 8px;border-radius:14px;background:linear-gradient(90deg,#14532d,#166534 55%,#15803d);border:1px solid #22c55e66;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#ecfdf5;font-family:inherit;box-sizing:border-box}
+#museBalao .muse-robo{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:#a3e635;display:flex;align-items:center;justify-content:center}
+#museBalao .muse-txt{flex:1;min-width:0;line-height:1.15}
+#museBalao .muse-txt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#museBalao .muse-txt span{display:block;font-size:11px;color:#bbf7d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#museBalao button{flex:0 0 auto;border:0;border-radius:999px;background:#a3e635;color:#14532d;font-weight:700;font-size:13px;padding:9px 14px;cursor:pointer}
+#museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(560px,calc(100vh - 140px));display:none;flex-direction:column;background:#0b2436;border:1px solid #24506f;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e5f2f8;font-family:inherit;overflow:hidden}
+#museJanela .mj-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#10293d;border-bottom:1px solid #24506f}
+#museJanela .mj-top b{flex:1;font-size:15px}
+#museJanela .mj-x{border:0;background:transparent;color:#cbd5e1;font-size:20px;cursor:pointer;line-height:1}
+#museJanela .mj-aviso{padding:8px 14px;font-size:12px;color:#fde68a;background:#3a2f0b}
+#museJanela .mj-msgs{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:150px}
+#museJanela .mj-msg{max-width:88%;padding:9px 11px;border-radius:12px;font-size:14px;line-height:1.4;white-space:pre-wrap}
+#museJanela .mj-bot{align-self:flex-start;background:#14344d}
+#museJanela .mj-eu{align-self:flex-end;background:#166534;color:#ecfdf5}
+#museJanela .mj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+#museJanela .mj-sug button{border:1px solid #2f6b4f;background:#0f2f22;color:#bbf7d0;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
+#museJanela .mj-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #24506f}
+#museJanela .mj-form input{flex:1;min-width:0;border:1px solid #24506f;border-radius:10px;background:#071c28;color:#e5f2f8;padding:10px;font-size:14px}
+#museJanela .mj-form button{border:0;border-radius:10px;background:#22c55e;color:#052e16;font-weight:700;padding:10px 14px;cursor:pointer}
+@media (max-width:640px){#museJanela{top:auto;bottom:14px}}
+</style>
+<script>
+(function(){
+  try{
+    var ROBO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4" fill="#14532d"/><circle cx="9" cy="12.5" r="1.6" fill="#a3e635"/><circle cx="15" cy="12.5" r="1.6" fill="#a3e635"/><path d="M9 16c1.8 1.4 4.2 1.4 6 0" stroke="#a3e635" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7V4" stroke="#14532d" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.4" fill="#14532d"/></svg>';
+    function iniciar(){
+      try{
+        if(document.getElementById('museBalao'))return;
+        var balao=document.createElement('div');balao.id='museBalao';
+        balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>teste · somente leitura</span></span><button type="button" id="museConversar">Conversar</button>';
+        var jan=document.createElement('div');jan.id='museJanela';
+        jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a3e635;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
+          +'<div class="mj-aviso">Teste visual, somente leitura: respostas de exemplo, nenhuma alteração é feita no ERP.</div>'
+          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Toque numa sugestão ou digite uma pergunta. Neste teste eu ainda não consulto os dados reais.</div></div>'
+          +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button></div>'
+          +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
+        document.body.appendChild(balao);document.body.appendChild(jan);
+        function responder(q){
+          var s=String(q||'').toLowerCase();
+          if(s.indexOf('nf')>=0||s.indexOf('nota')>=0)return 'No ERP real, eu listaria aqui as coletas aguardando NF, com cliente, placa e data. Neste teste, nenhuma consulta foi feita.';
+          if(s.indexOf('estoque')>=0||s.indexOf('fardo')>=0)return 'No ERP real, eu resumiria o estoque por material, em fardos e kg. Neste teste, nenhuma consulta foi feita.';
+          if(s.indexOf('pend')>=0||s.indexOf('diverg')>=0)return 'No ERP real, eu resumiria pendências e divergências por prioridade. Neste teste, nenhuma consulta foi feita.';
+          if(s.indexOf('caminh')>=0||s.indexOf('expedi')>=0||s.indexOf('coleta')>=0)return 'No ERP real, eu mostraria os caminhões e coletas do dia. Neste teste, nenhuma consulta foi feita.';
+          if(s.indexOf('certific')>=0||s.indexOf('mtr')>=0||s.indexOf('cdf')>=0)return 'No ERP real, eu consultaria certificados, MTR e CDF pendentes. Neste teste, nenhuma consulta foi feita.';
+          return 'Entendi a pergunta. No ERP real, eu consultaria os dados e responderia aqui, somente leitura. Neste teste, as respostas são de exemplo.';
+        }
+        function enviar(q){
+          q=String(q||'').trim();if(!q)return;
+          var msgs=document.getElementById('museMsgs');
+          var eu=document.createElement('div');eu.className='mj-msg mj-eu';eu.textContent=q;msgs.appendChild(eu);
+          var bot=document.createElement('div');bot.className='mj-msg mj-bot';bot.textContent=responder(q);msgs.appendChild(bot);
+          msgs.scrollTop=msgs.scrollHeight;
+        }
+        document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';var i=document.getElementById('musePergunta');if(i)i.focus();});
+        document.getElementById('museFechar').addEventListener('click',function(){jan.style.display='none';});
+        document.getElementById('museForm').addEventListener('submit',function(ev){ev.preventDefault();var i=document.getElementById('musePergunta');enviar(i.value);i.value='';});
+        Array.prototype.forEach.call(jan.querySelectorAll('.mj-sug button'),function(b){b.addEventListener('click',function(){enviar(b.textContent);});});
+        function posicionar(){
+          try{
+            var erp=document.getElementById('telaErp'),busca=document.getElementById('tbBusca');
+            var logado=erp&&window.getComputedStyle(erp).display!=='none';
+            if(!logado||!busca){balao.style.display='none';jan.style.display='none';return;}
+            var r=busca.getBoundingClientRect();
+            if(r.width<120){balao.style.display='none';return;}
+            balao.style.display='flex';
+            balao.style.left=Math.max(8,r.left)+'px';
+            balao.style.top=(r.bottom+8)+'px';
+            balao.style.width=Math.min(r.width,window.innerWidth-16)+'px';
+          }catch(e){try{balao.style.display='none';}catch(x){}}
+        }
+        posicionar();
+        window.addEventListener('resize',posicionar);
+        window.addEventListener('scroll',posicionar,true);
+        setInterval(posicionar,1200);
+      }catch(e){/* balao de teste nunca pode quebrar o ERP */}
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+  }catch(e){/* idem */}
+})();
+</script>
 </body>
 </html>
