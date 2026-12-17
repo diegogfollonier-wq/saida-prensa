@@ -4952,8 +4952,8 @@ async function enviarVeoliaNota(n){
     let por = {}; ml.forEach(x => { por[x.m] = (por[x.m] || 0) + kgDe(x); }); por = dividirCR30(por, n.cliente);
     const rf = regraFluffy(por);
     linhas = rf ? Object.keys(por).filter(m => m !== rf.kf && m !== rf.kl).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg").concat(["• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"]) : Object.keys(por).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg");
-  } else linhas = ml.map(x => "• " + x.m + ": " + (kgDe(x) > 0 ? fmtNum(Math.round(kgDe(x))) + " kg" : fmtNum(x.q) + " " + (x.u || "fardos")));
-  const txt = "Carregamento - Data: " + fmtDiaKey(n.data || diaKey(new Date())) + "\n" + campo("Empresa", n.cliente) + campo("Placa", String(n.placa || "").replace(/[\s-]/g, "")) + (linhas.length ? "\nMateriais:\n" + linhas.join("\n") + "\n" : "") + (total > 0 ? "\nPeso total: " + fmtNum(Math.round(total)) + " kg" : "");
+  } else linhas = ml.map(x => "• " + x.m + ": " + (kgDe(x) > 0 ? fmtNum(Math.round(kgDe(x))) + " kg" : ml.length === 1 && total > 0 ? fmtNum(Math.round(total)) + " kg" : fmtNum(x.q) + " " + (x.u || "fardos")));
+  const txt = "Carregamento - Data: " + fmtDiaKey(n.data || diaKey(new Date())) + "\n" + campo("Empresa", n.cliente) + (linhas.length ? "\nMateriais:\n" + linhas.join("\n") : (total > 0 ? "\nPeso: " + fmtNum(Math.round(total)) + " kg" : ""));
   try { await navigator.clipboard.writeText(txt); } catch (e) {}
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   aviso("Aviso para a Veolia aberto no WhatsApp (e copiado)");
