@@ -505,46 +505,6 @@ td.err{color:var(--err);font-weight:700}
 @media (max-width:980px){.pggrid{grid-template-columns:1fr}.pgside{position:static;order:-1}.pgform{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.pgform{grid-template-columns:1fr}.pgtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;font:14px Arial,sans-serif;padding:8mm}body{background:#fff!important}#printArea h1{font-size:22px;margin:0 0 12px}#printArea table{width:100%;border-collapse:collapse;margin-bottom:12px}#printArea th,#printArea td{border:1px solid #000;padding:8px 10px;text-align:left;font-size:14px}#printArea td.n{text-align:right}#printArea .cab td{width:25%}#printArea .ass{display:flex;gap:30px;margin-top:40px}#printArea .ass div{flex:1}}
-
-/* ===== visual-etapa1-v1: base + Início (liga/desliga pelo botão Visual) ===== */
-body.vis-cor .tb-search{max-width:780px}
-body.vis-cor .tb-search input{padding:13px 18px;border-radius:14px;font-size:15.5px;border-width:2px}
-body.vis-cor .tb-search input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(94,170,236,.25)}
-body.vis-cor .tb-res{border-radius:14px;max-height:430px}
-body.vis-cor .tb-res button{padding:12px 16px;color:var(--txt);font:inherit;cursor:pointer}
-body.vis-cor .tb-res .tela b{color:var(--blue)}
-body.vis-cor .btn,body.vis-cor .areabar .tabs button,body.vis-cor .tabs button,body.vis-cor .chips button{border-radius:12px}
-body.vis-cor .areabar .tabs button{padding:10px 18px;font-size:15px;font-weight:700}
-body.vis-cor .area-c[data-area="matp"]{--ac:#f472b6}
-body.vis-cor .area-c[data-area="sis"]{--ac:#94a3b8}
-body.vis-cor .hj-k{grid-template-columns:repeat(3,minmax(0,1fr))}
-body.vis-cor .hj-acao{display:flex;align-items:center;gap:14px;min-height:96px;border:2px solid var(--kc,#5EAAEC);border-radius:18px;background:linear-gradient(160deg,color-mix(in srgb,var(--kc,#5EAAEC) 16%,var(--card)),var(--card));box-shadow:0 4px 14px rgba(0,0,0,.22)}
-body.vis-cor .hj-acao:hover{border-color:var(--kc,#5EAAEC);transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.32)}
-body.vis-cor .hj-acao .ic{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:29px;background:color-mix(in srgb,var(--kc,#5EAAEC) 24%,transparent);border:2px solid var(--kc,#5EAAEC);flex:none}
-body.vis-cor .hj-acao .tx{min-width:0}
-body.vis-cor .hj-acao .tx>span{display:block;color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
-body.vis-cor .hj-acao b{font-size:30px;line-height:1.15;margin:1px 0}
-body.vis-cor .hj-acao small{display:block;color:var(--muted);font-size:13px}
-body.vis-cor .hj-acao.pend{--kc:#ef5350}body.vis-cor .hj-acao.cam{--kc:#5EAAEC}body.vis-cor .hj-acao.nf{--kc:#f5b84a}
-body.vis-cor .hj-acao.div{--kc:#fb923c}body.vis-cor .hj-acao.exp{--kc:#34d27b}body.vis-cor .hj-acao.est{--kc:#c084fc}
-body.vis-cor .hj-duo{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
-body.vis-cor .hj-duo .hj-sec{margin-top:30px}
-body.vis-cor .hj-ok{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--ok);border-radius:14px;padding:14px 16px;color:var(--txt)}
-body.vis-cor .hj-ok i{width:11px;height:11px;border-radius:50%;background:var(--ok);flex:none}
-@media (min-width:981px){
-  body.vis-cor .topbar{margin-left:272px}
-  body.vis-cor .app{grid-template-columns:minmax(0,1fr);margin-left:272px}
-  body.vis-cor .sidebar{position:fixed;left:0;top:0;bottom:0;width:272px;height:auto;z-index:80;transform:none;box-shadow:none;padding:20px 14px}
-  body.vis-cor .sidebar.open{transform:none}
-  body.vis-cor .nav button{padding:13px 14px;font-size:15.5px;border-radius:12px;gap:13px}
-  body.vis-cor .nav button svg{width:25px;height:25px}
-  body.vis-cor .nav button.on{background:rgba(94,170,236,.20);box-shadow:inset 0 0 0 1px rgba(94,170,236,.45)}
-  body.vis-cor .nav .count{font-size:12px;padding:2px 9px;background:var(--err);color:#fff}
-  body.vis-cor .nav-sep{margin:18px 8px 6px;font-size:11.5px}
-  body.vis-cor #v-inicio.on{display:block}
-}
-@media (max-width:1100px){body.vis-cor .hj-duo{grid-template-columns:1fr}}
-@media (max-width:760px){body.vis-cor .hj-k{grid-template-columns:repeat(2,minmax(0,1fr))}body.vis-cor .hj-acao{min-height:86px;padding:11px;gap:10px}body.vis-cor .hj-acao .ic{width:42px;height:42px;font-size:21px}body.vis-cor .hj-acao b{font-size:22px}body.vis-cor .hj-acao .tx>span{font-size:10.5px;letter-spacing:.3px}}
 </style>
 </head>
 <body>
@@ -566,7 +526,7 @@ body.vis-cor .hj-ok i{width:11px;height:11px;border-radius:50%;background:var(--
 <!-- ================= ERP ================= -->
 <div id="telaErp">
 <header class="topbar" id="topbar"><button class="tb-ico" id="tbMenu" title="Voltar ao início">🏠<span class="tb-t">Início</span></button><b class="tb-logo" id="tbHome">Logística <span>Ecotriagem</span></b>
-<div class="tb-search"><input id="tbBusca" placeholder="Buscar placa, NF, MTR, cliente ou tela…" autocomplete="off"><div id="tbRes" class="tb-res hide"></div></div>
+<div class="tb-search"><input id="tbBusca" placeholder="Buscar placa, NF, MTR, cliente…" autocomplete="off"><div id="tbRes" class="tb-res hide"></div></div>
 <span style="margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px"><span class="dot" id="dotLiveT"></span><span id="tbUser"></span><button class="btn sm" id="tbVis" title="Alternar o visual colorido">🎨 Visual</button><button class="btn sm" id="tbSair">Sair</button></span></header>
 <div class="drawer-bg hide" id="drawerBg"></div>
 <div class="app">
@@ -5855,22 +5815,18 @@ function renderHoje2(){
   if (P.pendEmi) att.push(["", P.pendEmi + " coleta(s) aguardando emissão de NF", "expNotas"]);
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
-  let estQ = 0, estKg = 0; try { estQ = estoque.length; estKg = estoque.reduce((t, e) => t + (e.peso || 0), 0); } catch (e) {}
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
-  <div class="hj-sec">Hoje · ${esc(dt)} · <span style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "sem conexão" : "conectado ao vivo"}</span></div>
-  <div class="hj-k">
-   <button class="hj-kb hj-acao pend" data-v="expNotas" data-bd="pend"><span class="ic">⚠️</span><span class="tx"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><small>${P.total ? "precisam de atenção" : "tudo em dia"}</small></span></button>
-   <button class="hj-kb hj-acao cam" data-v="carregamentos"><span class="ic">🚚</span><span class="tx"><span>Caminhões hoje</span><b>${cs.length}</b><small>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</small></span></button>
-   <button class="hj-kb hj-acao nf" data-v="expNotas" data-bd="pend"><span class="ic">🧾</span><span class="tx"><span>Aguardando NF</span><b style="color:${P.pendEmi ? "var(--warn)" : "var(--ok)"}">${P.pendEmi}</b><small>coletas para emitir</small></span></button>
-   <button class="hj-kb hj-acao div" data-v="expNotas" data-bd="pend"><span class="ic">🔎</span><span class="tx"><span>Divergências</span><b style="color:${P.divs ? "var(--warn)" : "var(--ok)"}">${P.divs}</b><small>com a planilha</small></span></button>
-   <button class="hj-kb hj-acao exp" data-v="carregamentos"><span class="ic">📤</span><span class="tx"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><small>lido pelo RFID</small></span></button>
-   <button class="hj-kb hj-acao est" data-v="estoque"><span class="ic">📦</span><span class="tx"><span>Estoque</span><b>${fmtNum(estQ)} fardos</b><small>${fmtNum(Math.round(estKg))} kg no RFID</small></span></button></div>
+  <div class="hj-sec">Hoje · ${esc(dt)}</div>
+  <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
+   <button class="hj-kb" data-v="carregamentos"><span>Caminhões hoje</span><b>${cs.length}</b><span>${fmtNum(cs.reduce((t, c) => t + c.qtd, 0))} fardos</span></button>
+   <button class="hj-kb" data-v="carregamentos"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>lido pelo RFID</span></button>
+   <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
   <div class="hj-sec">Áreas</div>
   <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
-  <div class="hj-duo"><div><div class="hj-sec">Caminhões do dia</div>
+  <div class="hj-sec">Caminhões do dia</div>
   ${cs.length ? `<div class="hj-t">${cs.map(c => { const dc = dadosCarga(c.id).salvo || {}, tn = !!nf6((infoCargas[c.id] || {}).nf); return `<button class="hj-truck ${tn ? "o" : "e"}" data-car="${esc(c.dia)}"><b>${esc(dc.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(Math.round(c.peso))} kg</small><small>${tn ? "NF " + esc(nf6(infoCargas[c.id].nf)) : "sem NF"} · início ${fmtHora(c.ini).slice(0, 5)}</small></button>`; }).join("")}</div>` : `<div class="muted">Nenhum carregamento hoje ainda.</div>`}
-  </div><div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
-  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="hj-ok"><i></i><span>Nada pendente. Tudo em dia.</span></div>`}</div></div>`;
+  <div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
+  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div>`;
 }
 const ORG = (() => {
 const sp = t => String(t || "").replace(/\s+/g, " ").trim();
@@ -5950,8 +5906,7 @@ async function orgTem(dir, nome){ try { await dir.getFileHandle(nome); return tr
 async function orgGravar(dir, nome, buf){ const fh = await dir.getFileHandle(nome, { create: true }), w = await fh.createWritable(); await w.write(buf); await w.close(); const volta = await (await fh.getFile()).arrayBuffer(); return (await orgHash(volta)) === (await orgHash(buf)); }
 async function organizarDocs(){
   if (!window.showDirectoryPicker) return aviso("Use o Chrome ou o Edge no computador.", true);
-  aviso("Organizar documentos: escolha a pasta 2026 na janela que vai abrir.");
-  let raiz; try { raiz = await showDirectoryPicker({ mode: "readwrite" }); } catch (e) { return aviso(e && e.name === "AbortError" ? "Organizar documentos cancelado: nenhuma pasta foi escolhida." : "O navegador bloqueou o acesso à pasta. Permita o acesso e tente de novo.", true); }
+  let raiz; try { raiz = await showDirectoryPicker({ mode: "readwrite" }); } catch (_) { return; }
   if (!/2026/.test(raiz.name)) { if (!confirm("A pasta escolhida chama-se “" + raiz.name + "”. Era para ser a pasta 2026. Continuar mesmo assim?")) return; }
   aviso("Lendo os documentos da pasta… aguarde.");
   const itens = [];
@@ -6426,27 +6381,13 @@ function montarViewInicio(){
   $("drawerBg").addEventListener("click", fecha); window.fecharDrawer = fecha;
   $("tbHome").addEventListener("click", () => irPara("inicio"));
   const bu = $("tbBusca"), rs = $("tbRes");
-  const normB = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const TELAS_BUSCA = [];
-  AREAS.forEach(a => a.tabs.forEach(t => t.vs.forEach(v => {
-    const rot = t.bd === "cons" ? "Consultas" : (t.sub && t.sub[v]) || ROT_V[v] || t.t;
-    if (!TELAS_BUSCA.some(x => x.v === v && x.bd === (t.bd || ""))) TELAS_BUSCA.push({ v, bd: t.bd || "", rot, area: a.t, e: a.e, chaves: normB(a.t + " " + t.t + " " + rot + " " + v) });
-  })));
-  TELAS_BUSCA.push({ v: "inicio", bd: "", rot: "Início", area: "Principal", e: "🏠", chaves: "inicio principal hoje painel" });
   bu.addEventListener("input", () => {
-    const bruto = bu.value.trim(), q = bruto.toLowerCase().replace(/\s+/g, ""), qt = normB(bruto); if (q.length < 2){ rs.classList.add("hide"); return; }
-    const telas = TELAS_BUSCA.filter(x => podeVer(x.v) && qt.split(/\s+/).every(p => x.chaves.includes(p))).slice(0, 5);
+    const q = bu.value.trim().toLowerCase().replace(/\s+/g, ""); if (q.length < 2){ rs.classList.add("hide"); return; }
     const ach = expNotas.filter(n => [n.nf, n.placa, n.mtr, n.cliente].some(x => String(x || "").toLowerCase().replace(/\s+/g, "").includes(q))).sort((a, b) => a.data < b.data ? 1 : -1).slice(0, 8);
-    const hTelas = telas.map(x => `<button class="tela" data-tela="${esc(x.v)}"${x.bd ? ` data-bd="${esc(x.bd)}"` : ""}><b>${x.e} ${esc(x.rot)}</b> <span class="muted">· tela em ${esc(x.area)}</span></button>`).join("");
-    const hNotas = ach.map(n => `<button data-nf="${esc(n.nf)}"><b>${n.nf ? "NF " + esc(n.nf) : "Sem NF"}</b> · ${esc(n.cliente)} · ${esc(fmtPlaca(n.placa) || "sem placa")}<br><span class="muted" style="font-size:12.5px">${fmtCurto(n.data)} · ${fmtNum(n.peso)} kg · MTR ${esc(n.mtr || "—")}</span></button>`).join("");
-    rs.innerHTML = (hTelas + hNotas) || `<div class="vz">Nada encontrado.</div>`;
+    rs.innerHTML = ach.length ? ach.map(n => `<button data-nf="${esc(n.nf)}"><b>${n.nf ? "NF " + esc(n.nf) : "Sem NF"}</b> · ${esc(n.cliente)} · ${esc(fmtPlaca(n.placa) || "sem placa")}<br><span class="muted" style="font-size:12.5px">${fmtCurto(n.data)} · ${fmtNum(n.peso)} kg · MTR ${esc(n.mtr || "—")}</span></button>`).join("") : `<div class="vz">Nada encontrado.</div>`;
     rs.classList.remove("hide");
   });
-  rs.addEventListener("click", e => {
-    const t = e.target.closest("button[data-tela]");
-    if (t){ rs.classList.add("hide"); bu.value = ""; irPara(t.dataset.tela); if (t.dataset.bd) bdAba(t.dataset.bd); return; }
-    const b = e.target.closest("button[data-nf]"); if (!b) return; rs.classList.add("hide"); bu.value = ""; irPara("expNotas"); abrirNota(b.dataset.nf);
-  });
+  rs.addEventListener("click", e => { const b = e.target.closest("button[data-nf]"); if (!b) return; rs.classList.add("hide"); bu.value = ""; irPara("expNotas"); abrirNota(b.dataset.nf); });
   document.addEventListener("click", e => { if (!e.target.closest(".tb-search")) rs.classList.add("hide"); });
   setInterval(renderHoje, 15000);
 }
