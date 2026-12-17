@@ -6787,7 +6787,7 @@ function iniciarListeners(){
 onAuthStateChanged(auth, user => {
   emailAtual = user ? String(user.email || "").toLowerCase() : "";
   ehAdmin = Boolean(user && ADMINS.includes(emailAtual));
-  try { window.MUSE_SESSAO = user ? { logado: true, adminDiego: ehAdmin } : null; } catch (e) {}
+  try { window.MUSE_SESSAO = user ? { logado: true, adminDiego: ehAdmin } : null; window.MUSE_TOKEN = user ? function(){ return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("sem sessao")); } : null; } catch (e) {}
   document.body.classList.toggle("leitura", Boolean(user) && !ehAdmin);
   try { const ba = document.getElementById("tbAsk"); if (ba) ba.style.display = ehAdmin ? "" : "none"; } catch (x) {}
   document.body.classList.toggle("edita-mp", Boolean(user) && !ehAdmin && podeMatPreco());
@@ -6798,14 +6798,14 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); aplicarPerm(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; window.COLETAS_RESUMO = null; window.MUSE_SESSAO = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; window.COLETAS_RESUMO = null; window.MUSE_SESSAO = null; window.MUSE_TOKEN = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
 });
 </script>
 
-<!-- pergunte-ao-muse-v11-aprende-esclarece-admin: leitura + modificacoes confirmadas so admin Diego; bloco isolado -->
+<!-- pergunte-ao-muse-v12-agente-api-somente-leitura: backend erp-agente-diego, teto US$6/mes, outros usuarios 4/dia; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7685,15 +7685,50 @@ onAuthStateChanged(auth, user => {
         return true;
       }catch(e){return false;}
     }
+    var AGENTE_URL='https://erp-agente-diego.diegofollonier.workers.dev/ask';
+    function contextoAgente(){
+      try{
+        var t=telaAtual();
+        var coletas=((window.COLETAS_RESUMO&&window.COLETAS_RESUMO.lista)||[]).slice();
+        coletas.sort(function(a,b){return String(b.data||'')<String(a.data||'')?-1:1;});
+        var clientes=[];coletas.forEach(function(c){if(c.cliente&&clientes.indexOf(c.cliente)<0)clientes.push(c.cliente);});
+        var cdf=window.CDF_RESUMO||null;
+        return {
+          dataHoje:new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}),
+          abaAtual:nomeTela(t),
+          pendencias:window.PEND_RESUMO||null,
+          mtrCdf:cdf?{pronto:!!cdf.pronto,falta:cdf.falta,ok:cdf.ok,semMtr:cdf.sem,semPdf:cdf.semPdf,porCliente:cdf.grupos||{},exemplosSemCdf:cdf.lista||[]}:null,
+          estoque:cwCardsSeguro(),
+          clientes:clientes.slice(0,80),
+          coletasRecentes:coletas.slice(0,150),
+          aprendizadoNesteNavegador:aprendizado()
+        };
+      }catch(e){return {};}
+    }
+    function cwCardsSeguro(){
+      try{return cardsEstoque().map(function(c){return {material:c.nome,quantidade:c.qtdTxt,peso:c.pesoTxt};});}catch(e){return [];}
+    }
+    function perguntarAgente(q){
+      if(typeof window.MUSE_TOKEN!=='function')return Promise.reject(new Error('sessao'));
+      return window.MUSE_TOKEN().then(function(tk){
+        return fetch(AGENTE_URL,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tk},
+          body:JSON.stringify({pergunta:q,aba:nomeTela(telaAtual()),contexto:contextoAgente()})});
+      }).then(function(r){
+        return r.json().catch(function(){return {};}).then(function(j){
+          if(!r.ok)throw new Error(j.erro||('erro '+r.status));
+          return String(j.resposta||'O agente não retornou resposta.');
+        });
+      });
+    }
     function iniciar(){
       try{
         if(document.getElementById('museBalao'))return;
         var balao=document.createElement('div');balao.id='museBalao';
-        balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>aprende aqui · admin confirma</span></span><button type="button" id="museConversar">Conversar</button>';
+        balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>agente · somente leitura</span></span><button type="button" id="museConversar">Conversar</button>';
         var jan=document.createElement('div');jan.id='museJanela';
         jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
-          +'<div class="mj-aviso">Respondo pela aba aberta e por todo o ERP carregado. Se eu não entender, pergunto para aprender neste navegador. Modificação só com login admin Diego e confirmação SIM/NÃO.</div>'
-          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi! Pergunte qualquer coisa do ERP. Se eu não conseguir responder, vou pedir uma explicação curta e aprender neste navegador. Para modificar, precisa estar logado como administrador Diego e confirmar SIM/NÃO.</div></div>'
+          +'<div class="mj-aviso">Agente ligado ao ERP, somente leitura nesta fase. Respondo pela aba aberta e pelos dados carregados, sem alterar nada.</div>'
+          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi! Pergunte qualquer coisa do ERP. Nesta fase sou somente leitura e não altero nada.</div></div>'
           +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button><button type="button">Resuma esta aba</button><button type="button">Quantos MTR sem CDF?</button></div>'
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
         document.body.appendChild(balao);document.body.appendChild(jan);
@@ -7701,48 +7736,25 @@ onAuthStateChanged(auth, user => {
           q=String(q||'').trim();if(!q)return;
           var msgs=document.getElementById('museMsgs');
           var eu=document.createElement('div');eu.className='mj-msg mj-eu';eu.textContent=q;msgs.appendChild(eu);
-          var r=responder(q);
-          var bot=document.createElement('div');bot.className='mj-msg mj-bot';
-          bot.textContent=(r&&r.texto)?r.texto:String(r||'');
-          msgs.appendChild(bot);
-          if(r&&r.esclarecer&&r.esclarecer.opcoes&&r.esclarecer.opcoes.length){
-            var caixaOp=document.createElement('div');caixaOp.className='mj-msg mj-bot';
-            var linhaOp=document.createElement('div');linhaOp.className='mj-opcoes';
-            r.esclarecer.opcoes.forEach(function(op){
-              var bOp=document.createElement('button');bOp.type='button';bOp.textContent=op.rotulo;
-              bOp.addEventListener('click',function(){
-                Array.prototype.forEach.call(linhaOp.querySelectorAll('button'),function(x){x.disabled=true;});
-                enviar(op.rotulo);
-              });
-              linhaOp.appendChild(bOp);
-            });
-            caixaOp.appendChild(linhaOp);msgs.appendChild(caixaOp);
+          var bot=document.createElement('div');bot.className='mj-msg mj-bot';bot.textContent='Pensando…';
+          msgs.appendChild(bot);msgs.scrollTop=msgs.scrollHeight;
+          function mostrar(texto){
+            bot.textContent=texto;
+            var r={abrir:null};
+            try{r.abrir=ofertaAba(q,texto);}catch(e){r.abrir=null;}
+            if(r.abrir)mostrarAbrir(r);
+            msgs.scrollTop=msgs.scrollHeight;
           }
-          if(r&&r.modificacao){
-            var mod=r.modificacao;
-            var caixaMod=document.createElement('div');caixaMod.className='mj-msg mj-bot';
-            var perguntaMod=document.createElement('div');perguntaMod.textContent='Quer que eu execute essa modificação agora?';
-            caixaMod.appendChild(perguntaMod);
-            var linhaMod=document.createElement('div');linhaMod.className='mj-simnao';
-            var bSimMod=document.createElement('button');bSimMod.type='button';bSimMod.className='mj-sim';bSimMod.textContent='SIM';
-            var bNaoMod=document.createElement('button');bNaoMod.type='button';bNaoMod.className='mj-nao';bNaoMod.textContent='NÃO';
-            linhaMod.appendChild(bSimMod);linhaMod.appendChild(bNaoMod);caixaMod.appendChild(linhaMod);
-            msgs.appendChild(caixaMod);
-            bSimMod.addEventListener('click',function(){
-              bSimMod.disabled=true;bNaoMod.disabled=true;
-              executarModificacao(mod,function(resultado){
-                var aviso=document.createElement('div');aviso.className='mj-msg mj-bot';aviso.textContent=resultado;
-                msgs.appendChild(aviso);jan.style.display='flex';msgs.scrollTop=msgs.scrollHeight;
-              });
-            });
-            bNaoMod.addEventListener('click',function(){
-              bSimMod.disabled=true;bNaoMod.disabled=true;
-              var aviso=document.createElement('div');aviso.className='mj-msg mj-bot';
-              aviso.textContent='Beleza, não executei nada. Nada foi alterado.';
-              msgs.appendChild(aviso);msgs.scrollTop=msgs.scrollHeight;
-            });
-          }
-          if(r&&r.abrir){
+          perguntarAgente(q).then(function(texto){mostrar(texto);}).catch(function(e){
+            var msg=String((e&&e.message)||'');
+            if(/limite|atingiu|saldo do mês|falta cadastrar/i.test(msg)){mostrar(msg);return;}
+            var reserva='';
+            try{reserva=responderTexto(q);}catch(x){reserva='';}
+            mostrar('Não consegui falar com o agente agora.'+(reserva?'\n\nResposta local de reserva: '+reserva:' Tente de novo em instantes.'));
+          });
+        }
+        function mostrarAbrir(r){
+          var msgs=document.getElementById('museMsgs');
             var alvo=r.abrir;
             var caixa=document.createElement('div');caixa.className='mj-msg mj-bot';
             var pergunta=document.createElement('div');
@@ -7760,7 +7772,6 @@ onAuthStateChanged(auth, user => {
               aviso.textContent=ok?('Abri '+alvo.rotulo+' para você conferir. A janela continua aqui por cima.')
                                   :('Não consegui abrir '+alvo.rotulo+' com segurança daqui. Clique em '+alvo.rotulo+' no menu do ERP; a janela continua aqui.');
               msgs.appendChild(aviso);jan.style.display='flex';msgs.scrollTop=msgs.scrollHeight;
-              if(ok&&alvo.reperguntar)setTimeout(function(){try{var r2=responderTexto(alvo.reperguntar);var a2=document.createElement('div');a2.className='mj-msg mj-bot';a2.textContent=r2;msgs.appendChild(a2);jan.style.display='flex';msgs.scrollTop=msgs.scrollHeight;}catch(e){}},900);
             });
             bNao.addEventListener('click',function(){
               bSim.disabled=true;bNao.disabled=true;
@@ -7768,7 +7779,6 @@ onAuthStateChanged(auth, user => {
               aviso.textContent='Beleza, mantive você em '+nomeTela(telaAtual())+'. Pode continuar perguntando.';
               msgs.appendChild(aviso);msgs.scrollTop=msgs.scrollHeight;
             });
-          }
           msgs.scrollTop=msgs.scrollHeight;
         }
         document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';var i=document.getElementById('musePergunta');if(i)i.focus();});
