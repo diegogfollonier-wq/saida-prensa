@@ -6792,35 +6792,35 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v5-marrom-discreto-celular: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
+<!-- pergunte-ao-muse-v6-azul-acinzentado-material-cliente: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
 <style>
-#museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#2e2118,#3a2a1e 55%,#463322);border:1px solid #8a6a4a66;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#f3e9da;font-family:inherit;box-sizing:border-box}
-#museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#c9a87c;display:flex;align-items:center;justify-content:center}
+#museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
+#museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
 #museBalao .muse-txt{flex:1;min-width:0;line-height:1.15}
 #museBalao .muse-txt b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#museBalao .muse-txt span{display:block;font-size:10px;color:#d8c3a5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#museBalao button{flex:0 0 auto;border:0;border-radius:999px;background:#c9a87c;color:#2a1c10;font-weight:700;font-size:12px;padding:7px 10px;cursor:pointer}
-#museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(560px,calc(100vh - 140px));display:none;flex-direction:column;background:#1d150f;border:1px solid #4a3826;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#f3e9da;font-family:inherit;overflow:hidden}
-#museJanela .mj-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#261b12;border-bottom:1px solid #4a3826}
+#museBalao .muse-txt span{display:block;font-size:10px;color:#b9cddc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#museBalao button{flex:0 0 auto;border:0;border-radius:999px;background:#a8c4d8;color:#16242f;font-weight:700;font-size:12px;padding:7px 10px;cursor:pointer}
+#museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(560px,calc(100vh - 140px));display:none;flex-direction:column;background:#16222c;border:1px solid #355062;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e8f0f6;font-family:inherit;overflow:hidden}
+#museJanela .mj-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#1e303f;border-bottom:1px solid #355062}
 #museJanela .mj-top b{flex:1;font-size:15px}
 #museJanela .mj-x{border:0;background:transparent;color:#cbd5e1;font-size:20px;cursor:pointer;line-height:1}
-#museJanela .mj-aviso{padding:8px 14px;font-size:12px;color:#cbb694;background:#261b12}
+#museJanela .mj-aviso{padding:8px 14px;font-size:12px;color:#a9c0d2;background:#1e303f}
 #museJanela .mj-msgs{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:150px}
 #museJanela .mj-msg{max-width:88%;padding:9px 11px;border-radius:12px;font-size:14px;line-height:1.4;white-space:pre-wrap}
-#museJanela .mj-bot{align-self:flex-start;background:#332619}
-#museJanela .mj-eu{align-self:flex-end;background:#4a3826;color:#f3e9da}
+#museJanela .mj-bot{align-self:flex-start;background:#243847}
+#museJanela .mj-eu{align-self:flex-end;background:#355062;color:#e8f0f6}
 #museJanela .mj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
-#museJanela .mj-sug button{border:1px solid #6b5138;background:#2a1f15;color:#d8c3a5;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
-#museJanela .mj-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #4a3826}
-#museJanela .mj-form input{flex:1;min-width:0;border:1px solid #4a3826;border-radius:10px;background:#140e09;color:#f3e9da;padding:10px;font-size:14px}
-#museJanela .mj-form button{border:0;border-radius:10px;background:#c9a87c;color:#2a1c10;font-weight:700;padding:10px 14px;cursor:pointer}
+#museJanela .mj-sug button{border:1px solid #46657c;background:#1e303f;color:#b9cddc;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
+#museJanela .mj-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #355062}
+#museJanela .mj-form input{flex:1;min-width:0;border:1px solid #355062;border-radius:10px;background:#101a22;color:#e8f0f6;padding:10px;font-size:14px}
+#museJanela .mj-form button{border:0;border-radius:10px;background:#a8c4d8;color:#16242f;font-weight:700;padding:10px 14px;cursor:pointer}
 @media (max-width:980px){#museBalao{height:48px;gap:8px;padding:5px 6px 5px 8px}#museBalao .muse-txt b{font-size:14px}#museBalao .muse-txt span{font-size:10.5px}#museBalao button{font-size:13px;padding:10px 14px;min-height:38px}}
 @media (max-width:640px){#museJanela{top:auto;bottom:14px;right:14px;width:calc(100vw - 28px);max-height:calc(100vh - 28px)}}
 </style>
 <script>
 (function(){
   try{
-    var ROBO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4" fill="#2e2118"/><circle cx="9" cy="12.5" r="1.6" fill="#f0dfc2"/><circle cx="15" cy="12.5" r="1.6" fill="#f0dfc2"/><path d="M9 16c1.8 1.4 4.2 1.4 6 0" stroke="#f0dfc2" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7V4" stroke="#2e2118" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.4" fill="#2e2118"/></svg>';
+    var ROBO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4" fill="#243847"/><circle cx="9" cy="12.5" r="1.6" fill="#e8f0f6"/><circle cx="15" cy="12.5" r="1.6" fill="#e8f0f6"/><path d="M9 16c1.8 1.4 4.2 1.4 6 0" stroke="#e8f0f6" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7V4" stroke="#243847" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.4" fill="#243847"/></svg>';
     function norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
     function txt(id){var e=document.getElementById(id);return e?String(e.textContent||'').replace(/\s+/g,' ').trim():'';}
     function pend(){try{var p=window.PEND_RESUMO;if(p&&typeof p.total==='number')return p;}catch(e){}return null;}
@@ -6843,18 +6843,284 @@ onAuthStateChanged(auth, user => {
       if(!total)return 'No resumo carregado nesta página, não há coleta aguardando NF nem carregamento sem NF.';
       return 'Aguardando NF agora: '+total+' item(ns).\n• '+(p.pendEmi||0)+' coleta(s) aguardando emissão de NF.\n• '+(p.semNf||0)+' carregamento(s) sem NF.\nA lista com cliente, placa e data fica em Base Diária > Pendências.';
     }
-    function respEstoque(q){
-      var filtro=document.getElementById('teFiltro');
-      if(filtro&&!filtro.classList.contains('hide')&&/filtro/i.test(filtro.textContent||''))return 'A tela de Estoque está com filtro aplicado, então não vou responder um total que pode estar parcial. Limpe o filtro em Estoque e pergunte de novo.';
-      var cards=Array.prototype.slice.call(document.querySelectorAll('#teMat .te-m'));
-      var qtd=txt('teQtd'),peso=txt('tePeso'),nota=filtro?String(filtro.textContent||'').replace(/\s+/g,' ').trim():'';
-      if(!cards.length||!qtd)return 'Ainda não encontrei o estoque carregado nesta página. Abra a área Estoque e pergunte de novo.';
-      var s=norm(q),achados=cards.filter(function(c){var n=c.querySelector('.n');var nome=n?norm(n.textContent):'';return nome&&s.indexOf(nome)>=0||(nome.indexOf('lata')>=0&&s.indexOf('lata')>=0)||(nome.indexOf('pet cristal')>=0&&s.indexOf('pet cristal')>=0);});
-      if(achados.length){
-        return achados.map(function(c){var n=c.querySelector('.n'),qq=c.querySelector('.q'),pp=c.querySelector('.p');return 'Estoque de '+(n?n.textContent.trim():'material')+': '+(qq?qq.textContent.replace(/\s+/g,' ').trim():'')+(pp?' · '+pp.textContent.trim():'')+'.';}).join('\n')+(nota&&nota.indexOf('contagem')>=0?'\nFonte: '+nota.replace(/^·\s*/,'')+'.':'');
+    function numBr(t){
+      var m=String(t||'').replace(/\s/g,'').match(/-?\d[\d.,]*/);
+      if(!m)return null;
+      var v=m[0];
+      if(v.indexOf(',')>=0)v=v.replace(/\./g,'').replace(',','.');
+      else if(/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,'');
+      var n=parseFloat(v);
+      return isNaN(n)?null:n;
+    }
+    function fmtBr(n,dec){
+      try{return Number(n).toLocaleString('pt-BR',{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0});}
+      catch(e){return String(Math.round(n));}
+    }
+    function cardsEstoque(){
+      return Array.prototype.slice.call(document.querySelectorAll('#teMat .te-m')).map(function(c){
+        var n=c.querySelector('.n'),qq=c.querySelector('.q'),pp=c.querySelector('.p');
+        var nome=n?String(n.textContent||'').replace(/\s+/g,' ').trim():'';
+        var qtdTxt=qq?String(qq.textContent||'').replace(/\s+/g,' ').trim():'';
+        var pesoTxt=pp?String(pp.textContent||'').replace(/\s+/g,' ').trim():'';
+        return {nome:nome,nn:norm(nome),qtdTxt:qtdTxt,pesoTxt:pesoTxt,qtd:numBr(qtdTxt),peso:numBr(pesoTxt)};
+      }).filter(function(c){return c.nome;});
+    }
+    var CLIENTE_MATS=[
+      {nome:'Total Pet',aliases:['total pet','totalpet'],teste:function(nn){return /^pet\b/.test(nn);},desc:'materiais PET'},
+      {nome:'Wise Plásticos',aliases:['wise plasticos','wise'],teste:function(nn){return /^(pp|pead) (natural|colorido|branco|cor)$/.test(nn);},desc:'PP e PEAD'},
+      {nome:'CR Metais',aliases:['cr metais','cr comercio de metais'],teste:function(nn){return nn==='ferroso';},desc:'Ferroso'},
+      {nome:'CycleReuse',aliases:['cyclereuse','cycle reuse'],teste:function(nn){return nn==='aero. bag'||nn==='eletr. bag';},desc:'bags'},
+      {nome:'Recicla',aliases:['recicla brasil','recicla'],teste:function(nn){return /^pebd\b/.test(nn);},desc:'PEBD'},
+      {nome:'Saturno',aliases:['saturno'],teste:function(nn){return nn==='papelao';},desc:'Papelão'},
+      {nome:'MV Indústria',aliases:['mv industria','mv plasticos'],teste:function(nn){return nn.indexOf('flexiv')===0;},desc:'Flexíveis'},
+      {nome:'Latasa',aliases:['latasa'],teste:function(nn){return nn==='latas'||nn==='alum. bag'||nn==='aero. bag';},desc:'Latas e bags'},
+      {nome:'NVA Ambiental',aliases:['nva ambiental','nva'],teste:function(nn){return nn==='latas'||nn==='alum. bag'||nn==='aero. bag';},desc:'Latas e bags'}
+    ];
+    function clienteNaPergunta(s){
+      s=(' '+String(s||'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ')+' ');
+      for(var i=0;i<CLIENTE_MATS.length;i++){
+        var c=CLIENTE_MATS[i];
+        for(var j=0;j<c.aliases.length;j++){
+          if(s.indexOf(' '+c.aliases[j]+' ')>=0)return c;
+        }
       }
-      var lista=cards.slice(0,10).map(function(c){var n=c.querySelector('.n'),qq=c.querySelector('.q'),pp=c.querySelector('.p');return '• '+(n?n.textContent.trim():'')+': '+(qq?qq.textContent.replace(/\s+/g,' ').trim():'')+(pp?' · '+pp.textContent.trim():'');});
-      return 'Estoque carregado nesta página: '+qtd+' fardo(s) · '+peso+' kg.'+(nota&&nota.indexOf('contagem')>=0?'\nFonte: '+nota.replace(/^·\s*/,'')+'.':'')+(lista.length?'\n'+lista.join('\n'):'');
+      return null;
+    }
+    function materialNaPergunta(s,cards){
+      /* material específico citado por nome completo do card */
+      var exatos=cards.filter(function(c){return c.nn.length>2&&s.indexOf(c.nn)>=0;});
+      if(exatos.length)return {rotulo:exatos.map(function(c){return c.nome;}).join(', '),cards:exatos};
+      var familias=[
+        {rotulo:'PET',teste:function(nn){return /^pet\b/.test(nn);},casa:function(){return /\bpet\b/.test(s);}},
+        {rotulo:'Latas',teste:function(nn){return nn==='latas'||nn==='lata';},casa:function(){return /\blatas?\b/.test(s)||s.indexOf('aluminio')>=0;}},
+        {rotulo:'PP',teste:function(nn){return /^pp\b/.test(nn);},casa:function(){return /\bpp\b/.test(s);}},
+        {rotulo:'PEAD',teste:function(nn){return /^pead\b/.test(nn);},casa:function(){return /\bpead\b/.test(s);}},
+        {rotulo:'PEBD',teste:function(nn){return /^pebd\b/.test(nn);},casa:function(){return /\bpebd\b/.test(s);}},
+        {rotulo:'Flexíveis',teste:function(nn){return nn.indexOf('flexiv')===0;},casa:function(){return s.indexOf('flexiv')>=0;}},
+        {rotulo:'Ferroso',teste:function(nn){return nn==='ferroso';},casa:function(){return s.indexOf('ferroso')>=0;}},
+        {rotulo:'Papelão',teste:function(nn){return nn==='papelao';},casa:function(){return s.indexOf('papelao')>=0;}}
+      ];
+      for(var i=0;i<familias.length;i++){
+        if(familias[i].casa()){
+          var achados=cards.filter(function(c){return familias[i].teste(c.nn);});
+          return {rotulo:familias[i].rotulo,cards:achados};
+        }
+      }
+      return null;
+    }
+    function linhasCards(cards){
+      return cards.map(function(c){
+        return '• '+c.nome+': '+((c.qtdTxt||'—').replace(/(\d)(fardo|bags|caçamba)/g,'$1 $2'))+(c.pesoTxt&&c.pesoTxt!=='—'?' · '+c.pesoTxt:'');
+      });
+    }
+    function totalCards(cards){
+      var q=0,kg=0,temQ=false,temKg=false;
+      cards.forEach(function(c){
+        if(c.qtd!=null){q+=c.qtd;temQ=true;}
+        if(c.peso!=null){kg+=c.peso;temKg=true;}
+      });
+      if(!temQ&&!temKg)return '';
+      var partes=[];
+      if(temQ)partes.push(fmtBr(q,(Math.round(q*10)%10)?1:0)+' fardo(s)/un.');
+      if(temKg)partes.push('≈ '+fmtBr(Math.round(kg))+' kg');
+      return 'Total: '+partes.join(' · ')+'.';
+    }
+    function fonteEstoque(){
+      var filtro=document.getElementById('teFiltro');
+      var nota=filtro?String(filtro.textContent||'').replace(/\s+/g,' ').trim():'';
+      return nota&&nota.indexOf('contagem')>=0?'\nFonte: '+nota.replace(/^·\s*/,'')+'.':'';
+    }
+    function respMaterialCliente(q){
+      var s=norm(q);
+      var filtro=document.getElementById('teFiltro');
+      var cards=cardsEstoque();
+      var cliente=clienteNaPergunta(s);
+      if(filtro&&!filtro.classList.contains('hide')&&/filtro aplicado/i.test(filtro.textContent||'')&&!cards.length)
+        return 'A tela de Estoque está com filtro aplicado e sem cards de material carregados, então não vou responder um número que pode estar parcial. Limpe o filtro em Estoque e pergunte de novo.';
+      if(!cards.length){
+        return 'Ainda não encontrei os cards de estoque por material carregados nesta página, por isso não tenho esse número aqui agora.'
+          +(cliente?'\nPara o material do cliente '+cliente.nome+', abra Estoque e depois “Enviar estoque para cliente”, ou Base Diária > Consultas > Por cliente.'
+                    :'\nAbra a área Estoque e pergunte de novo; lá ficam quantidade e kg por material.');
+      }
+      if(cliente){
+        var doCliente=cards.filter(function(c){return cliente.teste(c.nn);});
+        if(!doCliente.length)
+          return 'Na contagem de estoque carregada nesta página não aparece nenhum card de '+cliente.desc+', que é o material do cliente '+cliente.nome+'.'
+            +'\nConfira em Estoque > Enviar estoque para cliente, ou em Base Diária > Consultas > Por cliente.';
+        var linhas=['Material disponível para '+cliente.nome+' — estoque por material carregado nesta página (não é reserva por cliente):'];
+        linhas=linhas.concat(linhasCards(doCliente));
+        var tot=totalCards(doCliente);
+        if(tot)linhas.push(tot);
+        return linhas.join('\n')+fonteEstoque();
+      }
+      var mat=materialNaPergunta(s,cards);
+      if(mat){
+        if(!mat.cards.length)
+          return 'Não encontrei card de '+mat.rotulo+' na contagem de estoque carregada nesta página. Abra Estoque para conferir os materiais da contagem atual.';
+        var l2=['Estoque de '+mat.rotulo+' carregado nesta página:'].concat(linhasCards(mat.cards));
+        if(mat.cards.length>1){var t2=totalCards(mat.cards);if(t2)l2.push(t2);}
+        return l2.join('\n')+fonteEstoque();
+      }
+      var qtd=txt('teQtd'),peso=txt('tePeso');
+      var l3=[];
+      if(qtd)l3.push('Estoque carregado nesta página: '+qtd+' fardo(s)'+(peso?' · '+peso+' kg':'')+'.');
+      else l3.push('Estoque por material carregado nesta página:');
+      l3=l3.concat(linhasCards(cards.slice(0,12)));
+      if(cards.length>12)l3.push('… e mais '+(cards.length-12)+' material(is) em Estoque.');
+      l3.push('Se quiser de um cliente, pergunte por exemplo: “quanto material temos para a Total Pet?”');
+      return l3.join('\n')+fonteEstoque();
+    }
+    function respSaidaCliente(q){
+      var s=norm(q),cliente=clienteNaPergunta(s);
+      var nome=cliente?cliente.nome:'esse cliente';
+      var caixa=document.getElementById('bdTot');
+      if(cliente&&caixa){
+        var linhas=Array.prototype.slice.call(caixa.querySelectorAll('tr'));
+        for(var i=0;i<linhas.length;i++){
+          var t=String(linhas[i].textContent||'').replace(/\s+/g,' ').trim();
+          if(t&&norm(t).indexOf(norm(cliente.nome))>=0&&/\d/.test(t))
+            return 'Na aba Base Diária > Totais por cliente já carregada nesta página, a linha de '+nome+' é:\n'+t+'\nVale o período selecionado naquela aba; confira lá antes de usar o número.';
+        }
+      }
+      return 'Não encontrei a saída de '+nome+' carregada nesta página, então não vou inventar esse total.'
+        +'\nAbra Base Diária > Totais por cliente (ou Consultas > Por cliente), escolha o período e confira kg, NFs e valor de '+nome+'.'
+        +(cliente?'\nSe a dúvida é material disponível agora, pergunte: “quanto material temos para a '+nome+'?”':'');
+    }
+    function visivelEl(e){
+      try{
+        if(!e)return false;
+        var cs=window.getComputedStyle(e);
+        return cs.display!=='none'&&cs.visibility!=='hidden';
+      }catch(x){return false;}
+    }
+    function textoEl(e){return e?String(e.textContent||'').replace(/\s+/g,' ').trim():'';}
+    function telaAtual(){
+      var v=document.querySelector('.view.on');
+      if(!v||!visivelEl(v)){
+        var views=Array.prototype.slice.call(document.querySelectorAll('.view'));
+        v=null;
+        for(var i=0;i<views.length;i++){if(visivelEl(views[i])){v=views[i];break;}}
+      }
+      if(!v)return {id:'',titulo:'',el:null,aba:''};
+      var h=v.querySelector('h1');
+      var aba='';
+      if(v.id==='v-expNotas'){
+        var bt=v.querySelector('#bdTabs button.on');
+        aba=bt?textoEl(bt):'';
+      }
+      return {id:v.id,titulo:h?textoEl(h):'',el:v,aba:aba};
+    }
+    function nomeTela(t){
+      var mapa={'v-inicio':'Início','v-visao':'Visão geral','v-estoque':'Estoque atual','v-estDia':'Estoque diário','v-estCli':'Enviar estoque para cliente','v-expNotas':'Base Diária','v-carregamentos':'Carregamentos','v-expPatio':'Tempo de pátio','v-expFat':'Tempo de nota','v-expCarga':'Tempo de carga','v-certs':'Certificados','v-portal':'Clientes','v-pedidos':'Pedidos do portal','v-expMateriais':'Materiais','v-expPrecos':'Preços','v-historico':'Histórico','v-conferencia':'Conferência','v-prensa':'Saída da Prensa','v-prensaV':'Prensa Veolia','v-balanca':'Balança'};
+      return (mapa[t.id]||t.titulo||'tela atual')+(t.aba?' · '+t.aba:'');
+    }
+    function linhasBase(){
+      var lista=document.getElementById('expNotasLista');
+      if(!lista)return [];
+      return Array.prototype.slice.call(lista.querySelectorAll('table.tbl-bd tbody tr')).map(function(tr){
+        var cel=Array.prototype.slice.call(tr.querySelectorAll('td')).map(textoEl);
+        var wrap=tr.closest?tr.closest('.table-wrap'):null;
+        var dia='';
+        if(wrap&&wrap.previousElementSibling)dia=textoEl(wrap.previousElementSibling);
+        var acc=tr.closest?tr.closest('.acc'):null;
+        var semana='';
+        if(acc){var ah=acc.querySelector('.acc-h .d');semana=ah?textoEl(ah):'';}
+        return {cel:cel,texto:cel.join(' '),dia:dia,semana:semana,
+          cliente:cel[0]||'',placa:cel[1]||'',mtr:cel[2]||'',nf:cel[3]||'',
+          peso:cel[4]||'',valor:cel[7]||'',materiais:cel[8]||'',situacao:cel[12]||''};
+      }).filter(function(l){return l.cliente||l.placa||l.nf;});
+    }
+    function fmtLinhaBase(l){
+      var partes=[l.cliente||'—'];
+      if(l.placa&&l.placa!=='—')partes.push('placa '+l.placa);
+      if(l.mtr&&l.mtr!=='—')partes.push('MTR '+l.mtr);
+      if(l.nf)partes.push('NF '+l.nf.replace(/\s+/g,' '));
+      if(l.peso&&l.peso!=='—')partes.push(l.peso+' kg');
+      if(l.materiais)partes.push(l.materiais);
+      if(l.situacao)partes.push(l.situacao);
+      if(l.dia)partes.push('('+l.dia.split('·')[0].trim()+')');
+      return '• '+partes.join(' · ');
+    }
+    function topoBase(){
+      var topo=document.getElementById('bdTopo');
+      if(!topo)return [];
+      return Array.prototype.slice.call(topo.querySelectorAll('.bd-c')).map(function(c){
+        var l=c.querySelector('.l'),v=c.querySelector('.v'),sb=c.querySelector('.s');
+        return '• '+(l?textoEl(l):'')+': '+(v?textoEl(v):'')+(sb?' ('+textoEl(sb)+')':'');
+      }).filter(function(x){return x.length>4;});
+    }
+    function semanasBase(){
+      var lista=document.getElementById('expNotasLista');
+      if(!lista)return [];
+      return Array.prototype.slice.call(lista.querySelectorAll('.acc-h')).map(function(h){
+        var d=h.querySelector('.d'),r=h.querySelector('.r');
+        return '• '+(d?textoEl(d):textoEl(h))+(r?' — '+textoEl(r):'');
+      });
+    }
+    function respBaseDiaria(q){
+      var s=norm(q);
+      var topo=topoBase(),info=txt('expNotasInfo'),semanas=semanasBase(),linhas=linhasBase();
+      if(!topo.length&&!semanas.length&&!linhas.length)
+        return 'A Base Diária ainda não carregou os dados nesta página. Abra Expedição > Base Diária uma vez, espere a lista aparecer e pergunte de novo.';
+      var cliente=clienteNaPergunta(s);
+      var placa=(String(q||'').toUpperCase().match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/)||[])[0]||'';
+      var querLinha=cliente||placa||/\b(mtr|nf|nota|placa|coleta|coletas|caminhao|caminhoes|cliente|situacao|pendente|pendentes|falta|faltando|sem nf|sem mtr|hoje|semana)\b/.test(s);
+      if(querLinha&&linhas.length){
+        var achadas=linhas.filter(function(l){
+          var t=norm(l.texto);
+          if(cliente&&t.indexOf(norm(cliente.nome))<0)return false;
+          if(placa&&norm(l.placa).replace(/[^a-z0-9]/g,'')!==norm(placa))return false;
+          if(/sem nf/.test(s)&&norm(l.situacao).indexOf('sem nf')<0)return false;
+          if(/sem mtr/.test(s)&&norm(l.situacao).indexOf('sem mtr')<0)return false;
+          if(/(pendente|pendentes|falta|faltando|situacao)/.test(s)&&!/sem nf|sem mtr/.test(s)&&norm(l.situacao)==='completa')return false;
+          return true;
+        });
+        if(cliente||placa||/sem nf|sem mtr|pendente|falta/.test(s)){
+          if(!achadas.length)
+            return 'Não encontrei '+(cliente?'coleta de '+cliente.nome:placa?'a placa '+placa:'esse item')+' nas linhas da Base Diária já renderizadas nesta página (semana aberta e filtro atual).'
+              +'\nAbra a semana correspondente ou use a busca/filtro da Base Diária por cliente, placa, MTR ou NF; semana fechada não fica carregada na tela.';
+          var cab='Na Base Diária carregada nesta página'+(cliente?' · '+cliente.nome:'')+(placa?' · placa '+placa:'')+': '+achadas.length+' coleta(s) na semana aberta/filtro atual.';
+          return cab+'\n'+achadas.slice(0,8).map(fmtLinhaBase).join('\n')+(achadas.length>8?'\n… e mais '+(achadas.length-8)+' na lista.':'');
+        }
+      }
+      var linhasResp=['Você está na Base Diária'+(telaAtual().aba?' · '+telaAtual().aba:'')+'.'];
+      if(info)linhasResp.push(info);
+      linhasResp=linhasResp.concat(topo);
+      if(semanas.length)linhasResp.push('Semanas na tela:\n'+semanas.slice(0,4).join('\n'));
+      if(linhas.length)linhasResp.push('Coletas da semana aberta/filtro atual ('+linhas.length+'):\n'+linhas.slice(0,6).map(fmtLinhaBase).join('\n')+(linhas.length>6?'\n… e mais '+(linhas.length-6)+' na lista.':''));
+      else if(semanas.length)linhasResp.push('As linhas de coleta da semana fechada não estão renderizadas; abra a semana para eu ler cliente, placa, MTR, NF, materiais e situação.');
+      return linhasResp.join('\n');
+    }
+    function respContexto(q){
+      var s=norm(q),t=telaAtual();
+      if(/onde estou|que aba|qual aba|tela aberta|aba aberta/.test(s))
+        return 'Você está em '+nomeTela(t)+'. Posso responder sobre esta aba e também perguntas gerais do ERP com os dados já carregados nesta página, como material para a Total Pet, estoque, pendências e coletas aguardando NF.';
+      if(t.id==='v-expNotas')return respBaseDiaria(q);
+      if(!t.el)return 'Não consegui identificar a aba aberta agora. Mesmo assim, posso responder perguntas gerais do ERP com os dados já carregados nesta página.';
+      var cards=Array.prototype.slice.call(t.el.querySelectorAll('.bd-c')).filter(visivelEl).map(function(c){
+        var l=c.querySelector('.l'),v=c.querySelector('.v'),sb=c.querySelector('.s');
+        return '• '+(l?textoEl(l):'')+': '+(v?textoEl(v):'')+(sb?' ('+textoEl(sb)+')':'');
+      }).filter(function(x){return x.length>4;});
+      var cliente=clienteNaPergunta(s);
+      var placa=(String(q||'').toUpperCase().match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/)||[])[0]||'';
+      var trs=Array.prototype.slice.call(t.el.querySelectorAll('tbody tr')).filter(visivelEl);
+      var achadas=trs.filter(function(tr){
+        var tx=norm(textoEl(tr));
+        if(cliente)return tx.indexOf(norm(cliente.nome))>=0;
+        if(placa)return tx.replace(/[^a-z0-9]/g,'').indexOf(norm(placa))>=0;
+        return false;
+      });
+      var resp=['Você está em '+nomeTela(t)+'.'];
+      if(cards.length)resp=resp.concat(cards.slice(0,8));
+      if((cliente||placa)&&achadas.length)
+        resp.push('Linhas desta aba:\n'+achadas.slice(0,8).map(function(tr){return '• '+textoEl(tr);}).join('\n'));
+      else if(cliente||placa)
+        resp.push('Não encontrei '+(cliente?cliente.nome:'a placa '+placa)+' nas linhas visíveis desta aba. Se o dado é de outra área, abra aquela área uma vez para carregar e pergunte de novo.');
+      else if(trs.length)
+        resp.push('Há '+trs.length+' linha(s) de tabela visíveis nesta aba. Pergunte por cliente, placa, NF ou MTR que eu procuro nelas.');
+      else if(!cards.length)
+        resp.push('Nesta aba não encontrei cartões ou linhas carregados para resumir. Perguntas gerais do ERP eu respondo com os dados já carregados na página; dado de outra área precisa abrir aquela área uma vez.');
+      return resp.join('\n');
     }
     function respCaminhoes(){
       var ini=document.getElementById('v-inicio');
@@ -6869,14 +7135,25 @@ onAuthStateChanged(auth, user => {
     function responder(q){
       var s=norm(q);
       try{
-        if(s.indexOf('estoque')>=0||s.indexOf('fardo')>=0||s.indexOf('lata')>=0)return respEstoque(q);
-        if(s.indexOf('aguardam nf')>=0||s.indexOf('aguardando nf')>=0||s.indexOf('sem nf')>=0||s.indexOf('emissao de nf')>=0)return respNf();
+        if(s.indexOf('certific')>=0||s.indexOf('cdf')>=0)return 'Não encontrei um resumo seguro de certificados/MTR/CDF carregado nesta tela. Abra Certificados para conferir sem risco de número errado.';
+        if(/onde estou|que aba|qual aba|tela aberta|aba aberta|nesta aba|nessa aba|esta tela|nessa tela|resuma aqui|resumo daqui|o que tem aqui|resuma esta|resumo desta|esta aba|desta aba/.test(s))return respContexto(q);
+        var tAtual=telaAtual();
+        var placaQ=/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/.test(String(q||'').toUpperCase());
+        if(s.indexOf('aguardam nf')>=0||s.indexOf('aguardando nf')>=0||s.indexOf('emissao de nf')>=0)return respNf();
+        if(tAtual.id==='v-expNotas'&&/(semana|coleta|coletas|situacao|placa|mtr)/.test(s)&&!/(material|estoque|disponivel)/.test(s))return respBaseDiaria(q);
+        if(placaQ||/\bmtr\b/.test(s))return tAtual.id==='v-expNotas'?respBaseDiaria(q):respContexto(q);
+        if(s.indexOf('sem nf')>=0&&tAtual.id==='v-expNotas')return respBaseDiaria(q);
+        if(s.indexOf('sem nf')>=0)return respNf();
         if(s.indexOf('pend')>=0||s.indexOf('diverg')>=0)return respPend();
-        if(s.indexOf('caminh')>=0||s.indexOf('carregamento')>=0||s.indexOf('expedido')>=0)return respCaminhoes();
+        if(s.indexOf('caminh')>=0||s.indexOf('carregamento')>=0)return tAtual.id==='v-expNotas'?respBaseDiaria(q):respCaminhoes();
+        var cliente=clienteNaPergunta(s);
+        var querSaida=/(saiu|saida|levou|vendeu|venda|expedido|expedicao|faturou|faturado)/.test(s);
+        var querMaterial=/(material|estoque|fardo|disponivel|reserva|temos|tem |quanto|quantos|quantas|pet|latas?|aluminio|ferroso|papelao|flexiv|\bpp\b|\bpead\b|\bpebd\b)/.test(s);
+        if(cliente&&querSaida&&!/(disponivel|temos|estoque|reserva)/.test(s))return respSaidaCliente(q);
+        if(cliente||querMaterial)return respMaterialCliente(q);
         if(s.indexOf('nf')>=0||s.indexOf('nota')>=0)return respNf();
-        if(s.indexOf('certific')>=0||s.indexOf('mtr')>=0||s.indexOf('cdf')>=0)return 'Não encontrei um resumo seguro de certificados/MTR/CDF carregado nesta tela. Abra Certificados para conferir sem risco de número errado.';
       }catch(e){return 'Não consegui ler esse dado nesta página agora. Abra a área correspondente no ERP para conferir.';}
-      return 'Consigo responder com os dados já carregados nesta página sobre estoque, pendências, coletas aguardando NF e caminhões de hoje. Para o resto, use a busca do topo ou abra a área correspondente.';
+      return 'Consigo responder com os dados já carregados nesta página sobre material/estoque por cliente (ex.: “quanto material temos para a Total Pet?”), pendências, coletas aguardando NF e caminhões de hoje. Para o resto, use a busca do topo ou abra a área correspondente.';
     }
     function iniciar(){
       try{
@@ -6884,10 +7161,10 @@ onAuthStateChanged(auth, user => {
         var balao=document.createElement('div');balao.id='museBalao';
         balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>somente leitura · dados da página</span></span><button type="button" id="museConversar">Conversar</button>';
         var jan=document.createElement('div');jan.id='museJanela';
-        jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#c9a87c;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
-          +'<div class="mj-aviso">Somente leitura: respondo com os dados já carregados nesta página; nenhuma alteração é feita no ERP.</div>'
-          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Pergunte sobre estoque, pendências, coletas aguardando NF ou caminhões de hoje.</div></div>'
-          +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button></div>'
+        jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
+          +'<div class="mj-aviso">Somente leitura: respondo pela aba aberta e pelos dados já carregados de todo o ERP nesta página; nenhuma alteração é feita.</div>'
+          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Pergunte sobre esta aba (ex.: resuma esta aba) ou de todo o ERP (ex.: quanto material temos para a Total Pet?).</div></div>'
+          +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button><button type="button">Resuma esta aba</button></div>'
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
         document.body.appendChild(balao);document.body.appendChild(jan);
         function enviar(q){
