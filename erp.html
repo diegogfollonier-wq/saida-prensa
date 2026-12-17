@@ -6792,7 +6792,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v6-azul-acinzentado-material-cliente: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
+<!-- pergunte-ao-muse-v7-azul-acinzentado-sim-nao-aba: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -6809,7 +6809,7 @@ onAuthStateChanged(auth, user => {
 #museJanela .mj-msg{max-width:88%;padding:9px 11px;border-radius:12px;font-size:14px;line-height:1.4;white-space:pre-wrap}
 #museJanela .mj-bot{align-self:flex-start;background:#243847}
 #museJanela .mj-eu{align-self:flex-end;background:#355062;color:#e8f0f6}
-#museJanela .mj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+#museJanela .mj-simnao{display:flex;gap:8px;margin-top:8px}#museJanela .mj-simnao button{flex:1;border-radius:10px;padding:9px 12px;font-weight:800;font-size:13px;cursor:pointer}#museJanela .mj-sim{border:0;background:#a8c4d8;color:#16242f}#museJanela .mj-nao{border:1px solid #46657c;background:#1e303f;color:#d7e5ef}#museJanela .mj-simnao button:disabled{opacity:.45;cursor:default}#museJanela .mj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
 #museJanela .mj-sug button{border:1px solid #46657c;background:#1e303f;color:#b9cddc;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
 #museJanela .mj-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #355062}
 #museJanela .mj-form input{flex:1;min-width:0;border:1px solid #355062;border-radius:10px;background:#101a22;color:#e8f0f6;padding:10px;font-size:14px}
@@ -7132,7 +7132,7 @@ onAuthStateChanged(auth, user => {
       }
       return 'Caminhões de hoje: '+trucks.length+'.\n'+trucks.slice(0,8).map(function(t){return '• '+String(t.textContent||'').replace(/\s+/g,' ').trim();}).join('\n')+(trucks.length>8?'\n… e mais '+(trucks.length-8)+'.':'');
     }
-    function responder(q){
+    function responderTexto(q){
       var s=norm(q);
       try{
         if(s.indexOf('certific')>=0||s.indexOf('cdf')>=0)return 'Não encontrei um resumo seguro de certificados/MTR/CDF carregado nesta tela. Abra Certificados para conferir sem risco de número errado.';
@@ -7155,6 +7155,55 @@ onAuthStateChanged(auth, user => {
       }catch(e){return 'Não consegui ler esse dado nesta página agora. Abra a área correspondente no ERP para conferir.';}
       return 'Consigo responder com os dados já carregados nesta página sobre material/estoque por cliente (ex.: “quanto material temos para a Total Pet?”), pendências, coletas aguardando NF e caminhões de hoje. Para o resto, use a busca do topo ou abra a área correspondente.';
     }
+    function ofertaAba(q,texto){
+      var s=norm(q),t=telaAtual();
+      var alvo=null;
+      if(/certific|cdf/.test(s))alvo={view:'certs',rotulo:'Certificados'};
+      else if(/aguardam nf|aguardando nf|emissao de nf|pend|diverg/.test(s))alvo={view:'expNotas',rotulo:'Base Diária · Pendências',bd:'pend'};
+      else if(/(saiu|saida|levou|vendeu|faturou)/.test(s)&&clienteNaPergunta(s))alvo={view:'expNotas',rotulo:'Base Diária · Totais por cliente',bd:'tot'};
+      else if(/caminh|carregamento/.test(s))alvo={view:'carregamentos',rotulo:'Carregamentos'};
+      else if(clienteNaPergunta(s)||/(material|estoque|fardo|disponivel|pet|latas?|ferroso|papelao|flexiv)/.test(s))alvo={view:'estoque',rotulo:'Estoque'};
+      else if(/base diaria/.test(s))alvo={view:'expNotas',rotulo:'Base Diária · Semanas',bd:'sem'};
+      if(!alvo)return null;
+      if(t.id==='v-'+alvo.view){
+        if(!alvo.bd)return null;
+        var bt=document.querySelector('#bdTabs button[data-bdtab="'+alvo.bd+'"]');
+        if(bt&&bt.classList.contains('on'))return null;
+      }
+      return alvo;
+    }
+    function responder(q){
+      var texto=responderTexto(q);
+      var abrir=null;
+      try{abrir=ofertaAba(q,texto);}catch(e){abrir=null;}
+      return {texto:texto,abrir:abrir};
+    }
+    function navegarPara(alvo){
+      try{
+        if(!alvo||!alvo.view)return false;
+        var jan=document.getElementById('museJanela');
+        function clicarBd(){
+          if(!alvo.bd)return true;
+          var bt=document.querySelector('#bdTabs button[data-bdtab="'+alvo.bd+'"]');
+          if(bt){bt.click();return true;}
+          return false;
+        }
+        var atual=telaAtual();
+        if(atual.id==='v-'+alvo.view){
+          var okBd=clicarBd();
+          if(jan)jan.style.display='flex';
+          return okBd;
+        }
+        var btn=document.querySelector('#nav button[data-v="'+alvo.view+'"]')
+          ||document.querySelector('#areaBar button[data-v="'+alvo.view+'"]')
+          ||document.querySelector('#mbar button[data-v="'+alvo.view+'"]');
+        if(!btn)return false;
+        btn.click();
+        if(alvo.bd)setTimeout(function(){try{clicarBd();if(jan)jan.style.display='flex';}catch(e){}},90);
+        if(jan)jan.style.display='flex';
+        return true;
+      }catch(e){return false;}
+    }
     function iniciar(){
       try{
         if(document.getElementById('museBalao'))return;
@@ -7171,7 +7220,36 @@ onAuthStateChanged(auth, user => {
           q=String(q||'').trim();if(!q)return;
           var msgs=document.getElementById('museMsgs');
           var eu=document.createElement('div');eu.className='mj-msg mj-eu';eu.textContent=q;msgs.appendChild(eu);
-          var bot=document.createElement('div');bot.className='mj-msg mj-bot';bot.textContent=responder(q);msgs.appendChild(bot);
+          var r=responder(q);
+          var bot=document.createElement('div');bot.className='mj-msg mj-bot';
+          bot.textContent=(r&&r.texto)?r.texto:String(r||'');
+          msgs.appendChild(bot);
+          if(r&&r.abrir){
+            var alvo=r.abrir;
+            var caixa=document.createElement('div');caixa.className='mj-msg mj-bot';
+            var pergunta=document.createElement('div');
+            pergunta.textContent='Quer que eu abra '+alvo.rotulo+' para você conferir? Se preferir, fico nesta aba.';
+            caixa.appendChild(pergunta);
+            var linha=document.createElement('div');linha.className='mj-simnao';
+            var bSim=document.createElement('button');bSim.type='button';bSim.className='mj-sim';bSim.textContent='SIM';
+            var bNao=document.createElement('button');bNao.type='button';bNao.className='mj-nao';bNao.textContent='NÃO';
+            linha.appendChild(bSim);linha.appendChild(bNao);caixa.appendChild(linha);
+            msgs.appendChild(caixa);
+            bSim.addEventListener('click',function(){
+              bSim.disabled=true;bNao.disabled=true;
+              var ok=navegarPara(alvo);
+              var aviso=document.createElement('div');aviso.className='mj-msg mj-bot';
+              aviso.textContent=ok?('Abri '+alvo.rotulo+' para você conferir. A janela continua aqui por cima.')
+                                  :('Não consegui abrir '+alvo.rotulo+' com segurança daqui. Clique em '+alvo.rotulo+' no menu do ERP; a janela continua aqui.');
+              msgs.appendChild(aviso);jan.style.display='flex';msgs.scrollTop=msgs.scrollHeight;
+            });
+            bNao.addEventListener('click',function(){
+              bSim.disabled=true;bNao.disabled=true;
+              var aviso=document.createElement('div');aviso.className='mj-msg mj-bot';
+              aviso.textContent='Beleza, mantive você em '+nomeTela(telaAtual())+'. Pode continuar perguntando.';
+              msgs.appendChild(aviso);msgs.scrollTop=msgs.scrollHeight;
+            });
+          }
           msgs.scrollTop=msgs.scrollHeight;
         }
         document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';var i=document.getElementById('musePergunta');if(i)i.focus();});
