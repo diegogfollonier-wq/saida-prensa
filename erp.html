@@ -1957,16 +1957,16 @@ function valorMesAtual(){
   const hj = diaKey(new Date()), ym = hj.slice(0, 7);
   const nomes = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
   const l = ativas(expNotas).filter(n => String(n.data || "").slice(0, 7) === ym);
-  return { nome: nomes[Number(ym.slice(5, 7)) - 1] || "", valor: l.reduce((a, n) => a + (n.valor || 0), 0), kg: l.reduce((a, n) => a + (n.peso || 0), 0), clientes: new Set(l.map(n => n.cliente).filter(Boolean)).size };
+  return { nome: nomes[Number(ym.slice(5, 7)) - 1] || "", notas: l.length, valor: l.reduce((a, n) => a + (n.valor || 0), 0), kg: l.reduce((a, n) => a + (n.peso || 0), 0), clientes: new Set(l.map(n => n.cliente).filter(Boolean)).size };
 }
 function expKpis(k, lista){
   const at = ativas(lista);
   if (k === "notas"){
     const kg = at.reduce((a, n) => a + n.peso, 0), mes = valorMesAtual();
-    return kpi("ok", "Notas", fmtNum(at.length), lista.length - at.length ? (lista.length - at.length) + " cancelada(s) fora da soma" : "&nbsp;")
+    return kpi("ok", "Caminhões / notas (mês de " + mes.nome + ")", fmtNum(mes.notas), "no mês")
       + kpi("", "Peso total (mês de " + mes.nome + ")", fmtNum(mes.kg) + "<small>kg</small>", compacto(mes.kg) + " no mês")
       + kpi("vio", "Valor total (mês de " + mes.nome + ")", brl(mes.valor), fmtNum(mes.clientes) + " cliente(s) no mês")
-      + kpi("", "Clientes", fmtNum(new Set(at.map(n => n.cliente)).size), "&nbsp;");
+      + kpi("", "Clientes (mês de " + mes.nome + ")", fmtNum(mes.clientes), "no mês");
   }
   const f = METRICA[k], vals = at.map(f).filter(v => v != null), m = media(vals);
   if (k === "patio") return kpi("ok", "Medições", fmtNum(vals.length), "caminhões com entrada e saída") + kpi("", "Dwell médio", fmtHM(m), "&nbsp;") + kpi("vio", "Maior", fmtHM(vals.length ? Math.max(...vals) : null), "&nbsp;") + kpi("", "Menor", fmtHM(vals.length ? Math.min(...vals) : null), "&nbsp;");
@@ -2118,7 +2118,7 @@ function renderExp(k){
   if (k === "notas" && $("bdTopo")){
     const at = ativas(lista), kg = at.reduce((a, n) => a + n.peso, 0), mes = valorMesAtual(), pt = (window.PEND_RESUMO || {}).total || 0;
     const cd = (c, ic, l, v, sb) => `<div class="bd-c" style="--kc:${c}"><span class="ic">${ic}</span><div><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sb}</div></div></div>`;
-    $("bdTopo").innerHTML = cd("#34d27b", "🚚", "Caminhões / notas", fmtNum(at.length), "no período mostrado") + cd("#5EAAEC", "⚖️", "Peso total (mês de " + mes.nome + ")", fmtNum(Math.round(mes.kg)) + " kg", compacto(mes.kg) + " no mês") + cd("#c084fc", "💰", "Valor total (mês de " + mes.nome + ")", brl(mes.valor), fmtNum(mes.clientes) + " cliente(s) no mês") + cd(pt ? "#ef5350" : "#34d27b", pt ? "⚠️" : "✅", "Pendências", fmtNum(pt), pt ? "precisam de atenção" : "tudo em dia");
+    $("bdTopo").innerHTML = cd("#34d27b", "🚚", "Caminhões / notas (mês de " + mes.nome + ")", fmtNum(mes.notas), "no mês") + cd("#5EAAEC", "⚖️", "Peso total (mês de " + mes.nome + ")", fmtNum(Math.round(mes.kg)) + " kg", compacto(mes.kg) + " no mês") + cd("#c084fc", "💰", "Valor total (mês de " + mes.nome + ")", brl(mes.valor), fmtNum(mes.clientes) + " cliente(s) no mês") + cd(pt ? "#ef5350" : "#34d27b", pt ? "⚠️" : "✅", "Pendências", fmtNum(pt), pt ? "precisam de atenção" : "tudo em dia");
   }
   $(t.id + "Resumo").innerHTML = expResumoCliente(k, lista);
   const grupos = new Map();
@@ -6935,7 +6935,7 @@ onAuthStateChanged(auth, user => {
 
 <!-- pergunte-ao-muse-v22-saldo-renovacao: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; janela minimiza para barra no mesmo lugar; bloco isolado -->
 <!-- base-diaria-acoes-em-linha-v23: acoes de cada carregamento em linha horizontal acima do registro, sem coluna lateral; altura menor -->
-<!-- base-diaria-valor-peso-mes-v24: cards Valor total e Peso total = mes corrente America/Sao_Paulo, notas nao canceladas da Base Diaria, rotulo com mes por extenso; demais vizinhos seguem periodo mostrado/filtrado -->
+<!-- base-diaria-cards-mes-v24: faixa de cards = mes corrente America/Sao_Paulo, notas nao canceladas da Base Diaria, rotulo com mes por extenso; Pendencias segue total atual de atencao -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
