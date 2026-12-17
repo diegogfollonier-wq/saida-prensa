@@ -6805,7 +6805,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v12-agente-api-somente-leitura: backend erp-agente-diego, teto US$6/mes, outros usuarios 4/dia; bloco isolado -->
+<!-- pergunte-ao-muse-v13-agente-jwks-erro-visivel: backend erp-agente-diego, teto US$6/mes, outros usuarios 4/dia; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7747,7 +7747,7 @@ onAuthStateChanged(auth, user => {
           }
           perguntarAgente(q).then(function(texto){mostrar(texto);}).catch(function(e){
             var msg=String((e&&e.message)||'');
-            if(/limite|atingiu|saldo do mês|falta cadastrar/i.test(msg)){mostrar(msg);return;}
+            if(msg&&msg!=='sessao'&&!/failed to fetch|networkerror|load failed/i.test(msg)){mostrar(msg);return;}
             var reserva='';
             try{reserva=responderTexto(q);}catch(x){reserva='';}
             mostrar('Não consegui falar com o agente agora.'+(reserva?'\n\nResposta local de reserva: '+reserva:' Tente de novo em instantes.'));
