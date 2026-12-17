@@ -6925,7 +6925,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v20-cards-inicio-base-diaria: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; bloco isolado -->
+<!-- pergunte-ao-muse-v21-janela-minimiza-barra: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; janela minimiza para barra no mesmo lugar; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -6936,7 +6936,11 @@ onAuthStateChanged(auth, user => {
 #museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(520px,calc(100vh - 190px));display:none;flex-direction:column;background:#16222c;border:1px solid #355062;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e8f0f6;font-family:inherit;overflow:hidden}
 #museJanela .mj-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#1e303f;border-bottom:1px solid #355062}
 #museJanela .mj-top b{flex:1;font-size:15px}
-#museJanela .mj-x{border:0;background:transparent;color:#cbd5e1;font-size:20px;cursor:pointer;line-height:1}
+#museJanela .mj-x{border:0;background:transparent;color:#cbd5e1;font-size:20px;cursor:pointer;line-height:1;padding:2px 6px}
+#museJanela .mj-minbtn{border:1px solid #46657c;background:#243847;color:#d7e5ef;border-radius:8px;font-size:16px;font-weight:800;cursor:pointer;line-height:1;padding:5px 10px}
+#museJanela.mj-minimizada{width:min(280px,calc(100vw - 28px));max-height:none;cursor:pointer}
+#museJanela.mj-minimizada .mj-aviso,#museJanela.mj-minimizada .mj-msgs,#museJanela.mj-minimizada .mj-saldo,#museJanela.mj-minimizada .mj-form{display:none!important}
+#museJanela.mj-minimizada .mj-top{border-bottom:0;padding:9px 12px}
 #museJanela .mj-aviso{padding:8px 14px;font-size:12px;color:#a9c0d2;background:#1e303f}
 #museJanela .mj-msgs{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:150px}
 #museJanela .mj-msg{max-width:88%;padding:9px 11px;border-radius:12px;font-size:14px;line-height:1.4;white-space:pre-wrap}
@@ -7855,7 +7859,7 @@ onAuthStateChanged(auth, user => {
         var balao=document.createElement('div');balao.id='museBalao';
         balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>agente · somente leitura</span></span><button type="button" id="museConversar">Conversar</button>';
         var jan=document.createElement('div');jan.id='museJanela';
-        jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
+        jan.innerHTML='<div class="mj-top" id="museTopo"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b id="museTitulo">Assistente Muse</b><button type="button" class="mj-minbtn" id="museMinimizar" aria-label="Minimizar" title="Minimizar">–</button><button type="button" class="mj-x" id="museFechar" aria-label="Fechar" title="Fechar">×</button></div>'
           +'<div class="mj-aviso">Agente ligado ao ERP, somente leitura nesta fase. Respondo pela aba aberta e pelos dados carregados, sem alterar nada.</div>'
           +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi! Pergunte qualquer coisa do ERP. Nesta fase sou somente leitura e não altero nada.</div></div>'
           +'<div class="mj-saldo" id="museSaldoMes" aria-live="polite"></div>'
@@ -7918,15 +7922,30 @@ onAuthStateChanged(auth, user => {
             });
           msgs.scrollTop=msgs.scrollHeight;
         }
-        document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';mostrarPresenca();var i=document.getElementById('musePergunta');if(i)i.focus();});
-        document.getElementById('museFechar').addEventListener('click',function(){jan.style.display='none';mostrarPresenca();});
+        function minimizarJanela(){
+          jan.classList.add('mj-minimizada');
+          var t=document.getElementById('museTitulo');if(t)t.textContent='Pergunte ao Muse';
+          var b=document.getElementById('museMinimizar');if(b){b.textContent='▴';b.setAttribute('aria-label','Abrir');b.title='Abrir';}
+          jan.style.display='flex';mostrarPresenca();
+        }
+        function expandirJanela(){
+          jan.classList.remove('mj-minimizada');
+          var t=document.getElementById('museTitulo');if(t)t.textContent='Assistente Muse';
+          var b=document.getElementById('museMinimizar');if(b){b.textContent='–';b.setAttribute('aria-label','Minimizar');b.title='Minimizar';}
+          jan.style.display='flex';mostrarPresenca();
+          var i=document.getElementById('musePergunta');if(i)i.focus();
+        }
+        document.getElementById('museConversar').addEventListener('click',expandirJanela);
+        document.getElementById('museMinimizar').addEventListener('click',function(ev){ev.stopPropagation();if(jan.classList.contains('mj-minimizada'))expandirJanela();else minimizarJanela();});
+        document.getElementById('museTopo').addEventListener('click',function(){if(jan.classList.contains('mj-minimizada'))expandirJanela();});
+        document.getElementById('museFechar').addEventListener('click',function(ev){ev.stopPropagation();jan.style.display='none';mostrarPresenca();});
         document.getElementById('museForm').addEventListener('submit',function(ev){ev.preventDefault();var i=document.getElementById('musePergunta');enviar(i.value);i.value='';});
         function mostrarPresenca(){
           try{
             var caixa=document.getElementById('musePresenca');
             if(!caixa)return;
             var s=sessaoMuse();
-            var mostrar=!!(s&&s.logado&&s.adminDiego&&jan.style.display==='flex');
+            var mostrar=!!(s&&s.logado&&s.adminDiego&&jan.style.display==='flex'&&!jan.classList.contains('mj-minimizada'));
             if(!mostrar){caixa.style.display='none';return;}
             caixa.textContent=String((window.MUSE_PRESENCA_LISTA&&window.MUSE_PRESENCA_CALC)?window.MUSE_PRESENCA_CALC(window.MUSE_PRESENCA_LISTA):(window.MUSE_PRESENCA_TEXTO||'Online agora: conferindo…'));
             caixa.style.display='block';
