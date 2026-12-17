@@ -412,6 +412,12 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .hj-att i{width:10px;height:10px;border-radius:50%;background:var(--err);flex:none}.hj-att i.w{background:var(--warn)}
 @media (max-width:700px){.areas-big{grid-template-columns:repeat(2,1fr)}.area-c{padding:18px 14px;min-height:120px}.area-c .e{font-size:32px}}
 /* visual colorido (liga/desliga pelo botão 🎨 no topo) */
+body.vis-cor .te-m[data-f]{border-width:1.5px}
+body.vis-cor .te-m[data-f="pet"]{border-color:#5EAAEC}body.vis-cor .te-m[data-f="pet"] .p{color:#5EAAEC}
+body.vis-cor .te-m[data-f="pead"]{border-color:#c084fc}body.vis-cor .te-m[data-f="pead"] .p{color:#c084fc}
+body.vis-cor .te-m[data-f="pp"]{border-color:#f5b84a}body.vis-cor .te-m[data-f="pp"] .p{color:#f5b84a}
+body.vis-cor .te-m[data-f="lata"]{border-color:#34d27b}body.vis-cor .te-m[data-f="lata"] .p{color:#34d27b}
+body.vis-cor .te-m:not([data-f=""]):not(.zero){background:color-mix(in srgb,var(--card) 70%,var(--bg))}
 .hj-acao{display:none}
 body.vis-cor #v-inicio .hj-k{display:none}
 body.vis-cor #v-inicio .hj-acao{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
@@ -1157,7 +1163,7 @@ function renderEstContagem(){
   $("teFiltro").textContent = "· contagem de " + fmtDiaKey(ult0.data) + (Object.keys(AT.aj).length ? " − NFs" : ""); $("teFiltro").classList.remove("hide");
   const p = sec.querySelector(".page-head p"); if (p) p.textContent = "Estoque do pátio pela contagem diária (peso estimado pelo peso médio dos fardos).";
   $("teMat").innerHTML = mats.map(m => { const q = v[m], k = kgE(m, q), un = ED_FARDOS.includes(m) ? "fardo(s)" : "";
-    return `<div class="te-m ${q ? "" : "zero"}"><div class="n">${esc(rotMat(m))}</div><div class="q">${edF(q)}<small>${un}</small></div><div class="p">${k != null ? fmtNum(Math.round(k)) + " kg" : "—"}</div></div>`; }).join("");
+    return `<div class="te-m ${q ? "" : "zero"}" data-f="${famMat(m)}"><div class="n">${esc(rotMat(m))}</div><div class="q">${edF(q)}<small>${un}</small></div><div class="p">${k != null ? fmtNum(Math.round(k)) + " kg" : "—"}</div></div>`; }).join("");
   return true;
 }
 function renderEstoque(){
@@ -1181,7 +1187,7 @@ function renderEstoque(){
   const pos = m => { const i = ORDEM_MATERIAIS.indexOf(m); return i < 0 ? 999 : i; };
   ordem.sort((a, b) => pos(a) - pos(b));
   $("teMat").innerHTML = ordem.length ? ordem.map(m => { const i = sub[m] || { qtd: 0, peso: 0 };
-    return `<div class="te-m ${i.qtd ? "" : "zero"}"><div class="n">${esc(m)}</div><div class="q">${fmtNum(i.qtd)}<small>fardo(s)</small></div><div class="p">${fmtKg(i.peso)}</div></div>`; }).join("")
+    return `<div class="te-m ${i.qtd ? "" : "zero"}" data-f="${famMat(m)}"><div class="n">${esc(m)}</div><div class="q">${fmtNum(i.qtd)}<small>fardo(s)</small></div><div class="p">${fmtKg(i.peso)}</div></div>`; }).join("")
     : `<div class="muted" style="grid-column:1/-1;text-align:center">Nenhum fardo no filtro.</div>`;
   const MAX = 1500;
   $("tbEst").innerHTML = lista.length ? lista.slice(0, MAX).map(e => `<tr><td>${badgeMat(e.material)}</td><td class="mono" style="color:var(--blue)">${esc(e.epc)}</td><td class="num"><b>${nf2.format(e.peso)}</b></td><td>${fmtData(e.ts)}</td><td class="ac"><button class="btn xs" data-act="est-edit" data-id="${esc(e.id)}">Editar</button> <button class="btn xs danger" data-act="est-del" data-id="${esc(e.id)}">Excluir</button></td></tr>`).join("")
@@ -2086,6 +2092,7 @@ function fatLista(l){
       <td>${d == null ? "—" : d <= META_LEAD ? '<span class="badge b-ok">dentro da meta</span>' : '<span class="badge b-err">acima da meta</span>'}</td>${exAc("fat", n)}</tr>`; }).join("") || vazio(9, "Sem registros.");
   return `<div class="table-wrap"><table><thead><tr><th>Data</th><th>NF</th><th>Cliente</th><th>Pedido da NF</th><th>NF emitida</th><th class="num">Tempo para sair a NF</th><th></th><th>Meta ${META_LEAD} min</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`;
 }
+const famMat = m => { const t = String(m || "").trim(); return /^pet/i.test(t) ? "pet" : /^pead/i.test(t) ? "pead" : /^pp(\s|$)/i.test(t) ? "pp" : /^latas?/i.test(t) ? "lata" : ""; };
 const cdTopo = (c, ic, l, v, sb) => `<div class="bd-c" style="--kc:${c}"><span class="ic">${ic}</span><div><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sb}</div></div></div>`;
 function renderExp(k){
   const t = EXP_TABS[k]; if (!$(t.id + "Lista")) return;
