@@ -2848,7 +2848,7 @@ async function importarVendas(arq){
 
 /* ---------- Certificados de destinação: MTR + NF + CDF ---------- */
 const COL_CDF = "certificados_cdf";
-let cdfDocs = {}, cdfErro = "", cdSt = "", cdCli = "", cdQ = "";
+let cdfDocs = {}, cdfErro = "", cdSt = "", cdCli = "", cdQ = "", cdfPronto = false;
 const CDF_EXCL = ["SUTCO", "ENGEPECAS"];
 function cdfLinhas(){
   const out = [];
@@ -2860,6 +2860,16 @@ function cdfLinhas(){
     else ids.forEach(m => { const d = cdfDocs[m] || null; out.push({ nid: n.id, mtr: m, nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: d, st: d ? "ok" : "falta", pdf: mtrDocs[m] || ((n.arq && n.arq.mtr > 0) ? { qtd_kg: 0, base: true } : null) }); });
   });
   return out.sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : (a.nf < b.nf ? 1 : -1));
+}
+function publicarCdfResumo(){
+  try {
+    const todas = cdfLinhas(), falta = todas.filter(l => l.st === "falta"), grupos = {};
+    falta.forEach(l => { grupos[l.cliente] = (grupos[l.cliente] || 0) + 1; });
+    window.CDF_RESUMO = { pronto: !!(syncFlags.exp && cdfPronto), erro: cdfErro || "",
+      falta: falta.length, ok: todas.filter(l => l.st === "ok").length, sem: todas.filter(l => l.st === "sem").length,
+      semPdf: todas.filter(l => l.mtr && !l.pdf).length, grupos,
+      lista: falta.slice(0, 12).map(l => ({ mtr: l.mtr, cliente: l.cliente, data: l.data || "", nf: l.nf || "" })) };
+  } catch (e) {}
 }
 function cdfTextoPedido(cli, ls){
   return "Olá! Preciso do CDF (Certificado de Destinação Final) dos MTRs abaixo, referentes às coletas de " + cli + ":\n" +
@@ -2896,6 +2906,7 @@ function copiarTexto(t){
 }
 function copiarFallback(t){ const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (x) {} a.remove(); }
 function renderCerts(){
+  publicarCdfResumo();
   const sec = $("v-certs"); if (!sec || !$("cdPend")) return;
   $("cdErro").innerHTML = cdfErro ? `<div class="panel" style="border-color:var(--bad);margin-bottom:12px"><b>Não consegui ler os certificados:</b> ${esc(cdfErro)}<br>Publique as regras do Firestore (arquivo regras_firestore.txt) com a coleção certificados_cdf.</div>` : "";
   const todas = cdfLinhas(), clis = Array.from(new Set(todas.map(l => l.cliente))).sort();
@@ -6738,10 +6749,10 @@ function iniciarListeners(){
   }, err => { console.error("Erro " + COL_MTR + ":", err); }));
 
   unsubs.push(onSnapshot(collection(db, COL_CDF), snap => {
-    cdfDocs = {}; cdfErro = "";
+    cdfDocs = {}; cdfErro = ""; cdfPronto = true;
     snap.forEach(dc => { const d = dc.data(); cdfDocs[dc.id] = { cdf: d.cdf || "", data: d.data || "" }; });
     renderCerts();
-  }, err => { console.error("Erro " + COL_CDF + ":", err); cdfErro = err && err.message ? err.message : String(err); renderCerts(); }));
+  }, err => { console.error("Erro " + COL_CDF + ":", err); cdfPronto = false; cdfErro = err && err.message ? err.message : String(err); renderCerts(); }));
 
   unsubs.push(onSnapshot(collection(db, COL_EC), snap => {
     estContagens = []; estErro = ""; ecPronto = true;
@@ -6785,14 +6796,14 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); aplicarPerm(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
 });
 </script>
 
-<!-- pergunte-ao-muse-v7-azul-acinzentado-sim-nao-aba: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
+<!-- pergunte-ao-muse-v9-responde-tudo-erp: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7132,38 +7143,223 @@ onAuthStateChanged(auth, user => {
       }
       return 'Caminhões de hoje: '+trucks.length+'.\n'+trucks.slice(0,8).map(function(t){return '• '+String(t.textContent||'').replace(/\s+/g,' ').trim();}).join('\n')+(trucks.length>8?'\n… e mais '+(trucks.length-8)+'.':'');
     }
-    function responderTexto(q){
+    function normQ(q){
       var s=norm(q);
+      var trocas=[[/\bestoke\b|\bestoqe\b|\bestok\b/g,'estoque'],[/pendensia|pendecia/g,'pendencia'],[/certficado|certifcado/g,'certificado'],[/carregamneto|carregamnto/g,'carregamento'],[/expedissao|expedisao/g,'expedicao'],[/produçao|produsao/g,'producao'],[/balansa/g,'balanca'],[/nota fiscal/g,'nf'],[/manifesto/g,'mtr'],[/destinacao final/g,'cdf'],[/caminhao|caminhoes/g,'caminhao'],[/preço|preco/g,'preco']];
+      trocas.forEach(function(t){s=s.replace(t[0],t[1]);});
+      return s;
+    }
+    var NOMES_VIEW={'v-inicio':'Início','v-visao':'Visão geral','v-estoque':'Estoque atual','v-estDia':'Estoque diário','v-estCli':'Enviar estoque para cliente','v-expNotas':'Base Diária','v-carregamentos':'Carregamentos','v-expPatio':'Tempo de pátio','v-expFat':'Tempo de nota','v-expCarga':'Tempo de carga','v-certs':'Certificados','v-portal':'Clientes','v-pedidos':'Pedidos do portal','v-expMateriais':'Materiais','v-expPrecos':'Preços','v-historico':'Histórico','v-conferencia':'Conferência','v-prensa':'Saída da Prensa','v-prensaV':'Prensa Veolia','v-balanca':'Balança','v-pesTeste':'Pesagens','v-log':'Log / Bloqueios','v-backup':'Backup'};
+    function limparSeguro(t){
+      return String(t||'').replace(/\s+/g,' ').trim()
+        .replace(/(senha|c[oó]digo de acesso|token|chave)\s*[:\-]?\s*\S+/gi,'$1: [oculto]');
+    }
+    function celulasSeguras(tr){
+      var cel=Array.prototype.slice.call(tr.querySelectorAll('td,th')).map(textoEl),out=[],pular=false;
+      cel.forEach(function(c){
+        if(pular){pular=false;return;}
+        if(/^(senha|codigo|código|token|chave|acesso)$/i.test(c)){pular=true;return;}
+        if(c)out.push(limparSeguro(c));
+      });
+      return out;
+    }
+    function linhasView(id){
+      var v=document.getElementById(id);if(!v)return [];
+      var vistos={},out=[];
+      Array.prototype.slice.call(v.querySelectorAll('tbody tr')).forEach(function(tr){
+        var cel=celulasSeguras(tr),t=cel.join(' · ');
+        if(t.length<4||vistos[t])return;vistos[t]=1;out.push(t);
+      });
+      return out;
+    }
+    function cardsView(id){
+      var v=document.getElementById(id);if(!v)return [];
+      var out=[],vistos={};
+      Array.prototype.slice.call(v.querySelectorAll('.bd-c,.hj-kb,.ac-b')).forEach(function(c){
+        var t=limparSeguro(textoEl(c));
+        if(t.length>3&&!vistos[t]){vistos[t]=1;out.push('• '+t);}
+      });
+      return out;
+    }
+    function termosBusca(q){
+      var s=normQ(q),termos=[];
+      var placa=(String(q||'').toUpperCase().match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/)||[])[0];
+      if(placa)termos.push(norm(placa));
+      (String(q||'').match(/\d{4,}/g)||[]).forEach(function(n){termos.push(n);termos.push(n.replace(/^0+/,''));});
+      var cliente=clienteNaPergunta(s);if(cliente)termos.push(norm(cliente.nome));
+      var stop={quanto:1,quantos:1,quantas:1,qual:1,quais:1,como:1,esta:1,estao:1,temos:1,tem:1,para:1,sobre:1,me:1,fale:1,mostre:1,liste:1,resuma:1,resumo:1,hoje:1,agora:1,nesta:1,nessa:1,aba:1,erp:1,sistema:1,total:1,totais:1,valor:1,peso:1,motorista:1,cliente:1,clientes:1,material:1,materiais:1};
+      s.replace(/[^a-z0-9 ]/g,' ').split(/\s+/).forEach(function(w){
+        if(w.length>=4&&!stop[w]&&termos.indexOf(w)<0)termos.push(w);
+      });
+      return termos;
+    }
+    function casaTermos(texto,termos){
+      var t=norm(texto).replace(/[^a-z0-9 ]/g,' ');
+      var compacto=t.replace(/\s/g,'');
+      return termos.some(function(x){return x&&(t.indexOf(x)>=0||compacto.indexOf(x.replace(/\s/g,''))>=0);});
+    }
+    function respArea(ids,rotulo,q){
+      var termos=termosBusca(q),cards=[],linhas=[],temConteudo=false;
+      ids.forEach(function(id){
+        var v=document.getElementById(id);
+        if(v&&textoEl(v).length>30)temConteudo=true;
+        cards=cards.concat(cardsView(id));
+        linhasView(id).forEach(function(l){linhas.push({view:NOMES_VIEW[id]||rotulo,texto:l});});
+      });
+      if(!temConteudo&&!cards.length&&!linhas.length)
+        return 'Ainda não encontrei dados de '+rotulo+' carregados nesta página, então não vou inventar esse número. Abra '+rotulo+' para carregar e conferir; depois eu respondo aqui.';
+      var fortes=termos.filter(function(t){return /\d/.test(t)||t.length>=5;});
+      var achadas=fortes.length?linhas.filter(function(l){return casaTermos(l.texto,fortes);}):[];
+      var out=[rotulo+' — dados já carregados nesta página:'];
+      if(achadas.length){
+        out.push(achadas.length+' linha(s) relacionada(s) à sua pergunta:');
+        achadas.slice(0,10).forEach(function(l){out.push('• '+l.texto);});
+        if(achadas.length>10)out.push('… e mais '+(achadas.length-10)+' linha(s) em '+rotulo+'.');
+        return out.join('\n');
+      }
+      if(cards.length)out=out.concat(cards.slice(0,10));
+      if(linhas.length){
+        out.push(linhas.length+' linha(s) carregada(s). Primeiras:');
+        linhas.slice(0,6).forEach(function(l){out.push('• '+l.texto);});
+        if(linhas.length>6)out.push('… e mais '+(linhas.length-6)+' linha(s). Pergunte por cliente, placa, NF, MTR, material ou data que eu filtro.');
+      }
+      if(!cards.length&&!linhas.length)return 'Ainda não encontrei dados de '+rotulo+' carregados nesta página, então não vou inventar esse número. Abra '+rotulo+' para carregar e conferir; depois eu respondo aqui.';
+      return out.join('\n');
+    }
+    function respBuscaGlobal(q){
+      var termos=termosBusca(q).filter(function(t){return /\d/.test(t)||t.length>=4;});
+      if(!termos.length)return null;
+      var achadas=[];
+      Object.keys(NOMES_VIEW).forEach(function(id){
+        linhasView(id).forEach(function(l){if(casaTermos(l,termos))achadas.push({view:NOMES_VIEW[id],texto:l});});
+        var v=document.getElementById(id);
+        if(v)Array.prototype.slice.call(v.querySelectorAll('.hj-truck,.hj-kb,.ac-b,.bd-c')).forEach(function(c){
+          var t=limparSeguro(textoEl(c));
+          if(t&&casaTermos(t,termos)&&!achadas.some(function(a){return a.texto===t;}))achadas.push({view:NOMES_VIEW[id],texto:t});
+        });
+      });
+      /* Base Diária tem leitura própria das linhas renderizadas */
+      linhasBase().forEach(function(l){
+        if(casaTermos(l.texto,termos)){
+          var f=fmtLinhaBase(l).replace(/^• /,'');
+          if(!achadas.some(function(a){return a.texto.indexOf(l.placa)>=0&&l.placa&&a.texto.indexOf(l.nf)>=0&&l.nf;}))
+            achadas.push({view:'Base Diária',texto:f});
+        }
+      });
+      if(!achadas.length)return null;
+      var out=['Encontrei '+achadas.length+' linha(s) nos dados já carregados do ERP:'];
+      achadas.slice(0,10).forEach(function(a){out.push('• ['+a.view+'] '+a.texto);});
+      if(achadas.length>10)out.push('… e mais '+(achadas.length-10)+' linha(s).');
+      return out.join('\n');
+    }
+    function respInicio(){
+      var partes=['Resumo do dia — dados já carregados nesta página:'];
+      var cards=cardsView('v-inicio');
+      if(cards.length)partes=partes.concat(cards.slice(0,8));
+      partes.push(respCaminhoes());
+      var p=pend();if(p)partes.push('Pendências: '+p.total+' · aguardando NF: '+((p.pendEmi||0)+(p.semNf||0))+'.');
+      try{var r=window.CDF_RESUMO;if(r&&r.pronto)partes.push('MTRs sem CDF: '+r.falta+'.');}catch(e){}
+      var qtd=txt('teQtd'),peso=txt('tePeso');
+      if(qtd)partes.push('Estoque: '+qtd+' fardo(s)'+(peso?' · '+peso+' kg':'')+'.');
+      if(partes.length===1)return 'Ainda não encontrei o painel do Início carregado nesta página. Abra o Início para carregar e conferir.';
+      return partes.join('\n');
+    }
+    function respEscrita(q){
+      return 'Eu sou somente leitura, Diego: não altero, apago, cancelo, lanço nem salvo nada no ERP, para não correr risco com seus dados e seu acesso.\nPosso abrir a aba correspondente para você fazer isso direto no ERP, comparando com a tela.';
+    }
+    function ehEscrita(s){
+      return /(apague|apagar|exclua|excluir|delete|deletar|cancele|cancelar|altere|alterar|edite|editar|corrija|corrigir|salve|salvar|grave|gravar|lance|lançar|lancar|cadastre|cadastrar|crie|criar|adicione|adicionar|remova|remover|dar baixa|de baixa|suba|subir|importe|importar|envie|enviar|mande|mandar|gere|gerar|emita|emitir|finalize|finalizar|confirme|confirmar|mude|mudar|troque|trocar)/.test(s)
+        &&!/(como|onde|posso|consigo|da para|dá para)/.test(s);
+    }
+    function fmtDataCdf(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(m[3]+'/'+m[2]+'/'+m[1]):String(d||'');}
+    function respCdf(q){
+      var r=null;try{r=window.CDF_RESUMO;}catch(e){}
+      if(!r||!r.pronto)return 'Ainda estou carregando os MTRs e CDFs nesta página, então não vou chutar um número. Abra Certificados para carregar e conferir; depois eu respondo a contagem aqui.';
+      if(r.erro)return 'Não consegui ler os certificados nesta página ('+r.erro+'). Abra Certificados para conferir o erro sem risco de número errado.';
+      var cliente=clienteNaPergunta(norm(q));
+      if(cliente&&r.grupos){
+        var n=0;Object.keys(r.grupos).forEach(function(c){if(norm(c).indexOf(norm(cliente.nome))>=0||norm(cliente.nome).indexOf(norm(c))>=0)n+=r.grupos[c];});
+        return 'MTRs sem CDF de '+cliente.nome+' agora: '+n+'.\nNo total do ERP são '+r.falta+' MTR(s) sem CDF, '+r.ok+' completo(s) e '+r.sem+' coleta(s) sem MTR.';
+      }
+      var linhas=['MTRs sem CDF agora: '+r.falta+'.','Completos: '+r.ok+' · coletas sem MTR: '+r.sem+' · MTRs sem PDF: '+r.semPdf+'.'];
+      if(r.lista&&r.lista.length){
+        linhas.push('Mais recentes sem CDF:');
+        r.lista.slice(0,8).forEach(function(l){linhas.push('• MTR '+l.mtr+' · '+l.cliente+(l.data?' · '+fmtDataCdf(l.data):'')+(l.nf?' · NF '+l.nf:' · NF pendente'));});
+        if(r.falta>8)linhas.push('… e mais '+(r.falta-8)+' na aba Certificados, agrupados por cliente.');
+      }
+      return linhas.join('\n');
+    }
+    function responderTexto(q){
+      var s=normQ(q);
       try{
-        if(s.indexOf('certific')>=0||s.indexOf('cdf')>=0)return 'Não encontrei um resumo seguro de certificados/MTR/CDF carregado nesta tela. Abra Certificados para conferir sem risco de número errado.';
-        if(/onde estou|que aba|qual aba|tela aberta|aba aberta|nesta aba|nessa aba|esta tela|nessa tela|resuma aqui|resumo daqui|o que tem aqui|resuma esta|resumo desta|esta aba|desta aba/.test(s))return respContexto(q);
-        var tAtual=telaAtual();
+        if(ehEscrita(s))return respEscrita(q);
+        if(s.indexOf('certific')>=0||s.indexOf('cdf')>=0||/\bmtrs?\b.*(sem|falta|pend)/.test(s))return respCdf(q);
+        if(/onde estou|que aba|qual aba|tela aberta|aba aberta/.test(s))return respContexto(q);
         var placaQ=/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/.test(String(q||'').toUpperCase());
-        if(s.indexOf('aguardam nf')>=0||s.indexOf('aguardando nf')>=0||s.indexOf('emissao de nf')>=0)return respNf();
-        if(tAtual.id==='v-expNotas'&&/(semana|coleta|coletas|situacao|placa|mtr)/.test(s)&&!/(material|estoque|disponivel)/.test(s))return respBaseDiaria(q);
-        if(placaQ||/\bmtr\b/.test(s))return tAtual.id==='v-expNotas'?respBaseDiaria(q):respContexto(q);
-        if(s.indexOf('sem nf')>=0&&tAtual.id==='v-expNotas')return respBaseDiaria(q);
-        if(s.indexOf('sem nf')>=0)return respNf();
-        if(s.indexOf('pend')>=0||s.indexOf('diverg')>=0)return respPend();
-        if(s.indexOf('caminh')>=0||s.indexOf('carregamento')>=0)return tAtual.id==='v-expNotas'?respBaseDiaria(q):respCaminhoes();
+        var numLongo=/\d{6,}/.test(String(q||''));
+        if(placaQ||numLongo||/(procure|procurar|busque|buscar|ache|achar|encontre|encontrar|motorista)/.test(s)){
+          var busca=respBuscaGlobal(q);
+          if(busca)return busca;
+          if(placaQ||numLongo)return 'Não encontrei isso nas linhas já carregadas do ERP nesta página. Pode estar em semana fechada ou área ainda não aberta; abra a área correspondente ou use a busca do topo para conferir sem risco de número errado.';
+        }
+        if(/(aguardando nf|aguardam nf|emissao de nf|sem nf|falta nf)/.test(s))return respNf();
+        if(/(pendencia|divergencia|divergente|problema|atencao|precisa resolver)/.test(s))return respPend();
+        if(/(preco|valor do kg|quanto custa|tabela de preco)/.test(s))return respArea(['v-expPrecos'],'Preços',q);
+        if(/(producao|prensa|veolia|balanca|pesagem|pesagens|fardo produzido|produzido hoje)/.test(s))
+          return respArea(['v-balanca','v-pesTeste','v-prensaV','v-prensa'],'Produção',q);
+        if(/(portal|pedido|pedidos|clientes cadastrados|lista de clientes)/.test(s))
+          return respArea(['v-pedidos','v-portal'],'Clientes',q);
+        if(/(analise|visao geral|tempo de patio|tempo de nota|tempo de carga|media de tempo|grafico)/.test(s))
+          return respArea(['v-visao','v-expPatio','v-expFat','v-expCarga'],'Análise',q);
+        if(/(sistema|conexao|conectado|offline|log|bloqueio|backup|erro do sistema)/.test(s)){
+          var live=txt('txtLive');
+          return (live?('Conexão: '+live+'.\n'):'')+respArea(['v-log','v-backup'],'Sistema',q);
+        }
+        if(/(historico|movimento|movimentacao|conferencia|contagem|estoque diario)/.test(s))
+          return respArea(['v-historico','v-conferencia','v-estDia'],'Histórico e contagens',q);
+        if(/(materiais cadastrados|cadastro de material|lista de materiais)/.test(s))
+          return respArea(['v-expMateriais'],'Materiais',q);
+        if(/(resumo do dia|resuma o dia|como esta o dia|painel|inicio|geral do erp|tudo do erp)/.test(s))return respInicio();
+        var tAtual=telaAtual();
+        if(tAtual.id==='v-expNotas'&&/(semana|coleta|coletas|situacao|placa|mtr|hoje|ontem|data)/.test(s)&&!/(material|estoque|disponivel)/.test(s))return respBaseDiaria(q);
+        if(/(base diaria|coleta|coletas|semana|expedicao|saida de hoje|expedido)/.test(s)&&!clienteNaPergunta(s))return respBaseDiaria(q);
+        if(/(caminhao|carregamento)/.test(s))return tAtual.id==='v-expNotas'?respBaseDiaria(q):respCaminhoes();
         var cliente=clienteNaPergunta(s);
         var querSaida=/(saiu|saida|levou|vendeu|venda|expedido|expedicao|faturou|faturado)/.test(s);
         var querMaterial=/(material|estoque|fardo|disponivel|reserva|temos|tem |quanto|quantos|quantas|pet|latas?|aluminio|ferroso|papelao|flexiv|\bpp\b|\bpead\b|\bpebd\b)/.test(s);
         if(cliente&&querSaida&&!/(disponivel|temos|estoque|reserva)/.test(s))return respSaidaCliente(q);
         if(cliente||querMaterial)return respMaterialCliente(q);
-        if(s.indexOf('nf')>=0||s.indexOf('nota')>=0)return respNf();
+        if(/(nf|nota)/.test(s))return respNf();
+        if(/(nesta aba|nessa aba|esta tela|nessa tela|resuma aqui|resumo daqui|o que tem aqui|resuma esta|resumo desta|esta aba|desta aba)/.test(s))return respContexto(q);
+        var busca2=respBuscaGlobal(q);
+        if(busca2)return busca2;
       }catch(e){return 'Não consegui ler esse dado nesta página agora. Abra a área correspondente no ERP para conferir.';}
-      return 'Consigo responder com os dados já carregados nesta página sobre material/estoque por cliente (ex.: “quanto material temos para a Total Pet?”), pendências, coletas aguardando NF e caminhões de hoje. Para o resto, use a busca do topo ou abra a área correspondente.';
+      return 'Consigo responder com os dados já carregados nesta página sobre: resumo do dia, Base Diária e coletas, caminhões, pendências e NF, MTR/CDF, estoque e material por cliente, produção/prensa/balança, análise e tempos, clientes e pedidos, materiais e preços, histórico/contagens e sistema.\nPergunte por exemplo: “quantos MTR estão sem CDF?”, “quanto material temos para a Total Pet?”, “qual o preço do PET?” ou “resuma esta aba”. Se o dado ainda não carregou, eu pergunto se quer que eu abra a aba correspondente.';
     }
     function ofertaAba(q,texto){
-      var s=norm(q),t=telaAtual();
+      var s=normQ(q),t=telaAtual();
       var alvo=null;
-      if(/certific|cdf/.test(s))alvo={view:'certs',rotulo:'Certificados'};
-      else if(/aguardam nf|aguardando nf|emissao de nf|pend|diverg/.test(s))alvo={view:'expNotas',rotulo:'Base Diária · Pendências',bd:'pend'};
+      if(/certific|cdf|\bmtrs?\b/.test(s))alvo={view:'certs',rotulo:'Certificados'};
+      else if(/(preco|valor do kg|tabela de preco)/.test(s))alvo={view:'expPrecos',rotulo:'Preços'};
+      else if(/(producao|prensa|veolia)/.test(s))alvo={view:'prensaV',rotulo:'Produção · Prensa Veolia'};
+      else if(/(balanca|pesagem)/.test(s))alvo={view:'balanca',rotulo:'Produção · Balança'};
+      else if(/(portal|pedido)/.test(s))alvo={view:'pedidos',rotulo:'Clientes · Pedidos'};
+      else if(/(clientes cadastrados|lista de clientes)/.test(s))alvo={view:'portal',rotulo:'Clientes · Portal'};
+      else if(/(analise|visao geral)/.test(s))alvo={view:'visao',rotulo:'Análise · Visão geral'};
+      else if(/tempo de patio/.test(s))alvo={view:'expPatio',rotulo:'Análise · Tempo de pátio'};
+      else if(/tempo de nota/.test(s))alvo={view:'expFat',rotulo:'Análise · Tempo de nota'};
+      else if(/tempo de carga/.test(s))alvo={view:'expCarga',rotulo:'Análise · Tempo de carga'};
+      else if(/(sistema|log|bloqueio|conexao)/.test(s))alvo={view:'log',rotulo:'Sistema · Log e bloqueios'};
+      else if(/backup/.test(s))alvo={view:'backup',rotulo:'Sistema · Backup'};
+      else if(/(historico|movimento|movimentacao)/.test(s))alvo={view:'historico',rotulo:'Histórico'};
+      else if(/(conferencia|contagem|estoque diario)/.test(s))alvo={view:'estDia',rotulo:'Estoque diário'};
+      else if(/(materiais cadastrados|cadastro de material|lista de materiais)/.test(s))alvo={view:'expMateriais',rotulo:'Materiais'};
+      else if(/(aguardando nf|aguardam nf|emissao de nf|pendencia|divergencia)/.test(s))alvo={view:'expNotas',rotulo:'Base Diária · Pendências',bd:'pend'};
       else if(/(saiu|saida|levou|vendeu|faturou)/.test(s)&&clienteNaPergunta(s))alvo={view:'expNotas',rotulo:'Base Diária · Totais por cliente',bd:'tot'};
-      else if(/caminh|carregamento/.test(s))alvo={view:'carregamentos',rotulo:'Carregamentos'};
+      else if(/(caminhao|carregamento)/.test(s))alvo={view:'carregamentos',rotulo:'Carregamentos'};
       else if(clienteNaPergunta(s)||/(material|estoque|fardo|disponivel|pet|latas?|ferroso|papelao|flexiv)/.test(s))alvo={view:'estoque',rotulo:'Estoque'};
-      else if(/base diaria/.test(s))alvo={view:'expNotas',rotulo:'Base Diária · Semanas',bd:'sem'};
+      else if(/(base diaria|coleta|semana|expedicao)/.test(s))alvo={view:'expNotas',rotulo:'Base Diária · Semanas',bd:'sem'};
+      else if(/(resumo do dia|painel|inicio)/.test(s))alvo={view:'inicio',rotulo:'Início'};
       if(!alvo)return null;
       if(t.id==='v-'+alvo.view){
         if(!alvo.bd)return null;
@@ -7176,6 +7372,7 @@ onAuthStateChanged(auth, user => {
       var texto=responderTexto(q);
       var abrir=null;
       try{abrir=ofertaAba(q,texto);}catch(e){abrir=null;}
+      if(abrir&&/ainda|nao encontrei|nao consegui|carregando/.test(normQ(texto)))abrir.reperguntar=q;
       return {texto:texto,abrir:abrir};
     }
     function navegarPara(alvo){
@@ -7212,8 +7409,8 @@ onAuthStateChanged(auth, user => {
         var jan=document.createElement('div');jan.id='museJanela';
         jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
           +'<div class="mj-aviso">Somente leitura: respondo pela aba aberta e pelos dados já carregados de todo o ERP nesta página; nenhuma alteração é feita.</div>'
-          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Pergunte sobre esta aba (ex.: resuma esta aba) ou de todo o ERP (ex.: quanto material temos para a Total Pet?).</div></div>'
-          +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button><button type="button">Resuma esta aba</button></div>'
+          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Pergunte qualquer coisa do ERP: esta aba, resumo do dia, coletas, MTR sem CDF, estoque por cliente, produção, preços, pendências…</div></div>'
+          +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button><button type="button">Resuma esta aba</button><button type="button">Quantos MTR sem CDF?</button></div>'
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
         document.body.appendChild(balao);document.body.appendChild(jan);
         function enviar(q){
@@ -7242,6 +7439,7 @@ onAuthStateChanged(auth, user => {
               aviso.textContent=ok?('Abri '+alvo.rotulo+' para você conferir. A janela continua aqui por cima.')
                                   :('Não consegui abrir '+alvo.rotulo+' com segurança daqui. Clique em '+alvo.rotulo+' no menu do ERP; a janela continua aqui.');
               msgs.appendChild(aviso);jan.style.display='flex';msgs.scrollTop=msgs.scrollHeight;
+              if(ok&&alvo.reperguntar)setTimeout(function(){try{var r2=responderTexto(alvo.reperguntar);var a2=document.createElement('div');a2.className='mj-msg mj-bot';a2.textContent=r2;msgs.appendChild(a2);jan.style.display='flex';msgs.scrollTop=msgs.scrollHeight;}catch(e){}},900);
             });
             bNao.addEventListener('click',function(){
               bSim.disabled=true;bNao.disabled=true;
