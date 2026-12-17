@@ -293,6 +293,7 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 
 /* ---------- CELULAR: barra inferior + menu completo ---------- */
 #mbar,#msheet{display:none}
+#musePresenca{position:fixed;z-index:9001;right:14px;display:none;box-sizing:border-box;padding:8px 11px;border:1px solid #355062;border-radius:12px;background:#16222c;box-shadow:0 10px 28px rgba(0,0,0,.4);color:#b9cddc;font-family:inherit;font-size:12px;line-height:1.35}
 @media (max-width:980px){
   .sidebar{display:none!important}
   #mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card2);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px}
@@ -6830,10 +6831,78 @@ function iniciarListeners(){
   }, falha("conferencias_estoque")));
 }
 
+/* Presença online: registra todos os logados; exibição somente para admin Diego. */
+const COL_PRESENCA = "presenca_usuarios";
+let presencaTimer = null, presencaUnsub = null, presencaInicioMs = 0, presencaUid = "";
+function presencaTexto(lista){
+  const agora = Date.now();
+  const porNome = {};
+  (lista || []).forEach(x => {
+    if (!x || !x.nome || agora - Number(x.visto_ms || 0) > 150000) return;
+    const nome = String(x.nome).trim(); if (!nome) return;
+    const inicio = Number(x.inicio_ms || x.visto_ms || agora);
+    if (!porNome[nome] || inicio < porNome[nome]) porNome[nome] = inicio;
+  });
+  const nomes = Object.keys(porNome).sort((a,b) => porNome[a] - porNome[b]);
+  const tempo = inicio => {
+    const min = Math.max(0, Math.floor((agora - inicio) / 60000));
+    if (min < 1) return "agora";
+    if (min < 60) return "há " + min + " min";
+    const h = Math.floor(min / 60), m = min % 60;
+    return "há " + h + "h" + (m ? String(m).padStart(2,"0") : "");
+  };
+  if (!nomes.length) return "Online agora: só você";
+  if (nomes.length === 1 && ehAdmin) return "Online agora: só você " + tempo(porNome[nomes[0]]);
+  return "Online agora: " + nomes.map(n => n + " " + tempo(porNome[n])).join("; ");
+}
+function presencaParar(){
+  if (presencaTimer){ clearInterval(presencaTimer); presencaTimer = null; }
+  if (presencaUnsub){ try { presencaUnsub(); } catch(e){} presencaUnsub = null; }
+  presencaUid = ""; presencaInicioMs = 0;
+  try { window.MUSE_PRESENCA_TEXTO = null; window.MUSE_PRESENCA_LISTA = null; window.MUSE_PRESENCA_CALC = null; } catch(e){}
+}
+async function presencaIniciar(user){
+  presencaParar();
+  if (!user) return;
+  presencaUid = user.uid;
+  const nome = nomeUsuario(user.email || "") || "Usuário";
+  const ref = doc(db, COL_PRESENCA, user.uid);
+  presencaInicioMs = Date.now();
+  try {
+    const atual = await getDoc(ref);
+    if (atual.exists()){
+      const d = atual.data() || {};
+      if (Date.now() - Number(d.visto_ms || 0) <= 150000 && Number(d.inicio_ms)) presencaInicioMs = Number(d.inicio_ms);
+    }
+  } catch(e){ console.warn("presença leitura inicial:", e && (e.code || e.message)); }
+  const bater = async () => {
+    if (!auth.currentUser || auth.currentUser.uid !== presencaUid) return;
+    try {
+      await setDoc(ref, { nome, inicio_ms: presencaInicioMs, visto_ms: Date.now(), atualizado_em: serverTimestamp() }, { merge: true });
+    } catch(e){
+      console.warn("presença heartbeat:", e && (e.code || e.message));
+      if (ehAdmin) try { window.MUSE_PRESENCA_TEXTO = "Online agora: presença indisponível (sem permissão no Firebase)"; } catch(x){}
+    }
+  };
+  bater();
+  presencaTimer = setInterval(bater, 45000);
+  if (ehAdmin){
+    try { window.MUSE_PRESENCA_TEXTO = "Online agora: conferindo…"; } catch(e){}
+    presencaUnsub = onSnapshot(collection(db, COL_PRESENCA), snap => {
+      const lista = []; snap.forEach(dc => lista.push(dc.data() || {}));
+      try { window.MUSE_PRESENCA_TEXTO = presencaTexto(lista); window.MUSE_PRESENCA_LISTA = lista; window.MUSE_PRESENCA_CALC = presencaTexto; } catch(e){}
+    }, err => {
+      console.warn("presença leitura:", err && (err.code || err.message));
+      try { window.MUSE_PRESENCA_TEXTO = "Online agora: presença indisponível (sem permissão no Firebase)"; } catch(e){}
+    });
+  }
+}
+
 onAuthStateChanged(auth, user => {
   emailAtual = user ? String(user.email || "").toLowerCase() : "";
   ehAdmin = Boolean(user && ADMINS.includes(emailAtual));
   try { window.MUSE_SESSAO = user ? { logado: true, adminDiego: ehAdmin } : null; window.MUSE_TOKEN = user ? function(){ return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error("sem sessao")); } : null; } catch (e) {}
+  try { presencaIniciar(user); } catch(e){ console.warn("presença:", e); }
   document.body.classList.toggle("leitura", Boolean(user) && !ehAdmin);
   try { const ba = document.getElementById("tbAsk"); if (ba) ba.style.display = ehAdmin ? "" : "none"; } catch (x) {}
   document.body.classList.toggle("edita-mp", Boolean(user) && !ehAdmin && podeMatPreco());
@@ -6851,7 +6920,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v17-analista-limite5-saldo-por-usuario: backend erp-agente-diego, teto US$6/mes, admin ve total, outros usuarios 5/dia e veem so o saldo deles; bloco isolado -->
+<!-- pergunte-ao-muse-v18-presenca-somente-admin: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -6859,7 +6928,7 @@ onAuthStateChanged(auth, user => {
 #museBalao .muse-txt b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #museBalao .muse-txt span{display:block;font-size:10px;color:#b9cddc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #museBalao button{flex:0 0 auto;border:0;border-radius:999px;background:#a8c4d8;color:#16242f;font-weight:700;font-size:12px;padding:7px 10px;cursor:pointer}
-#museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(560px,calc(100vh - 140px));display:none;flex-direction:column;background:#16222c;border:1px solid #355062;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e8f0f6;font-family:inherit;overflow:hidden}
+#museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(520px,calc(100vh - 190px));display:none;flex-direction:column;background:#16222c;border:1px solid #355062;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e8f0f6;font-family:inherit;overflow:hidden}
 #museJanela .mj-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#1e303f;border-bottom:1px solid #355062}
 #museJanela .mj-top b{flex:1;font-size:15px}
 #museJanela .mj-x{border:0;background:transparent;color:#cbd5e1;font-size:20px;cursor:pointer;line-height:1}
@@ -6874,7 +6943,7 @@ onAuthStateChanged(auth, user => {
 #museJanela .mj-form input{flex:1;min-width:0;border:1px solid #355062;border-radius:10px;background:#101a22;color:#e8f0f6;padding:10px;font-size:14px}
 #museJanela .mj-form button{border:0;border-radius:10px;background:#a8c4d8;color:#16242f;font-weight:700;padding:10px 14px;cursor:pointer}
 @media (max-width:980px){#museBalao{height:48px;gap:8px;padding:5px 6px 5px 8px}#museBalao .muse-txt b{font-size:14px}#museBalao .muse-txt span{font-size:10.5px}#museBalao button{font-size:13px;padding:10px 14px;min-height:38px}}
-@media (max-width:640px){#museJanela{top:auto;bottom:14px;right:14px;width:calc(100vw - 28px);max-height:calc(100vh - 28px)}}
+@media (max-width:640px){#museJanela{top:auto;bottom:62px;right:14px;width:calc(100vw - 28px);max-height:calc(100vh - 76px)}#musePresenca{bottom:14px;right:14px;width:calc(100vw - 28px)}}
 </style>
 <script>
 (function(){
@@ -7784,7 +7853,8 @@ onAuthStateChanged(auth, user => {
           +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi! Pergunte qualquer coisa do ERP. Nesta fase sou somente leitura e não altero nada.</div></div>'
           +'<div class="mj-saldo" id="museSaldoMes" aria-live="polite"></div>'
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
-        document.body.appendChild(balao);document.body.appendChild(jan);
+        var presenca=document.createElement('div');presenca.id='musePresenca';presenca.setAttribute('aria-live','polite');
+        document.body.appendChild(balao);document.body.appendChild(jan);document.body.appendChild(presenca);
         function mostrarSaldo(saldo){
           var caixa=document.getElementById('museSaldoMes');
           if(!caixa||!saldo)return;
@@ -7841,14 +7911,38 @@ onAuthStateChanged(auth, user => {
             });
           msgs.scrollTop=msgs.scrollHeight;
         }
-        document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';var i=document.getElementById('musePergunta');if(i)i.focus();});
-        document.getElementById('museFechar').addEventListener('click',function(){jan.style.display='none';});
+        document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';mostrarPresenca();var i=document.getElementById('musePergunta');if(i)i.focus();});
+        document.getElementById('museFechar').addEventListener('click',function(){jan.style.display='none';mostrarPresenca();});
         document.getElementById('museForm').addEventListener('submit',function(ev){ev.preventDefault();var i=document.getElementById('musePergunta');enviar(i.value);i.value='';});
+        function mostrarPresenca(){
+          try{
+            var caixa=document.getElementById('musePresenca');
+            if(!caixa)return;
+            var s=sessaoMuse();
+            var mostrar=!!(s&&s.logado&&s.adminDiego&&jan.style.display==='flex');
+            if(!mostrar){caixa.style.display='none';return;}
+            caixa.textContent=String((window.MUSE_PRESENCA_LISTA&&window.MUSE_PRESENCA_CALC)?window.MUSE_PRESENCA_CALC(window.MUSE_PRESENCA_LISTA):(window.MUSE_PRESENCA_TEXTO||'Online agora: conferindo…'));
+            caixa.style.display='block';
+            if(window.innerWidth>640){
+              var r=jan.getBoundingClientRect();
+              caixa.style.width=r.width+'px';
+              caixa.style.right=Math.max(14,window.innerWidth-r.right)+'px';
+              caixa.style.top=(r.bottom+8)+'px';
+              caixa.style.bottom='auto';
+            }else{
+              caixa.style.width='calc(100vw - 28px)';
+              caixa.style.right='14px';
+              caixa.style.top='auto';
+              caixa.style.bottom='14px';
+            }
+          }catch(e){}
+        }
         function posicionar(){
           try{
+            mostrarPresenca();
             var erp=document.getElementById('telaErp'),busca=document.getElementById('tbBusca');
             var logado=erp&&window.getComputedStyle(erp).display!=='none';
-            if(!logado){balao.style.display='none';jan.style.display='none';return;}
+            if(!logado){balao.style.display='none';jan.style.display='none';var cp=document.getElementById('musePresenca');if(cp)cp.style.display='none';return;}
             if(window.innerWidth<=980){
               /* celular: no fluxo, abaixo do cabecalho movel, sem sobrepor */
               var cab=document.querySelector('.topbar-m');
