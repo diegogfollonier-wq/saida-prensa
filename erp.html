@@ -6805,7 +6805,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v14-saldo-fora-da-conversa: backend erp-agente-diego, teto US$6/mes, outros usuarios 4/dia; bloco isolado -->
+<!-- pergunte-ao-muse-v15-sem-sugestoes-somente-saldo: backend erp-agente-diego, teto US$6/mes, outros usuarios 4/dia; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -6824,8 +6824,6 @@ onAuthStateChanged(auth, user => {
 #museJanela .mj-eu{align-self:flex-end;background:#355062;color:#e8f0f6}
 #museJanela .mj-simnao{display:flex;gap:8px;margin-top:8px}#museJanela .mj-simnao button{flex:1;border-radius:10px;padding:9px 12px;font-weight:800;font-size:13px;cursor:pointer}#museJanela .mj-sim{border:0;background:#a8c4d8;color:#16242f}#museJanela .mj-nao{border:1px solid #46657c;background:#1e303f;color:#d7e5ef}#museJanela .mj-simnao button:disabled{opacity:.45;cursor:default}#museJanela .mj-opcoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#museJanela .mj-opcoes button{border:1px solid #46657c;background:#1e303f;color:#d7e5ef;border-radius:999px;padding:8px 11px;font-size:12.5px;cursor:pointer}#museJanela .mj-opcoes button:disabled{opacity:.45;cursor:default}
 #museJanela .mj-saldo{display:none;margin:0 14px 10px;padding:8px 11px;border:1px solid #46657c;border-radius:10px;background:#1e303f;color:#b9cddc;font-size:12px;line-height:1.35}
-#museJanela .mj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
-#museJanela .mj-sug button{border:1px solid #46657c;background:#1e303f;color:#b9cddc;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
 #museJanela .mj-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #355062}
 #museJanela .mj-form input{flex:1;min-width:0;border:1px solid #355062;border-radius:10px;background:#101a22;color:#e8f0f6;padding:10px;font-size:14px}
 #museJanela .mj-form button{border:0;border-radius:10px;background:#a8c4d8;color:#16242f;font-weight:700;padding:10px 14px;cursor:pointer}
@@ -7733,7 +7731,6 @@ onAuthStateChanged(auth, user => {
           +'<div class="mj-aviso">Agente ligado ao ERP, somente leitura nesta fase. Respondo pela aba aberta e pelos dados carregados, sem alterar nada.</div>'
           +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi! Pergunte qualquer coisa do ERP. Nesta fase sou somente leitura e não altero nada.</div></div>'
           +'<div class="mj-saldo" id="museSaldoMes" aria-live="polite"></div>'
-          +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button><button type="button">Resuma esta aba</button><button type="button">Quantos MTR sem CDF?</button></div>'
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
         document.body.appendChild(balao);document.body.appendChild(jan);
         function mostrarSaldo(saldo){
@@ -7796,7 +7793,6 @@ onAuthStateChanged(auth, user => {
         document.getElementById('museConversar').addEventListener('click',function(){jan.style.display='flex';var i=document.getElementById('musePergunta');if(i)i.focus();});
         document.getElementById('museFechar').addEventListener('click',function(){jan.style.display='none';});
         document.getElementById('museForm').addEventListener('submit',function(ev){ev.preventDefault();var i=document.getElementById('musePergunta');enviar(i.value);i.value='';});
-        Array.prototype.forEach.call(jan.querySelectorAll('.mj-sug button'),function(b){b.addEventListener('click',function(){enviar(b.textContent);});});
         function posicionar(){
           try{
             var erp=document.getElementById('telaErp'),busca=document.getElementById('tbBusca');
