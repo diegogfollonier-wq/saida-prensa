@@ -6925,7 +6925,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v21-janela-minimiza-barra: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; janela minimiza para barra no mesmo lugar; bloco isolado -->
+<!-- pergunte-ao-muse-v22-saldo-renovacao: backend erp-agente-diego, teto US$6/mes, admin ve total e presenca online, outros usuarios 5/dia, veem so o saldo deles e nao veem presenca; caminhoes hoje = registros nao cancelados da Base Diaria de hoje; janela minimiza para barra no mesmo lugar; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7866,10 +7866,26 @@ onAuthStateChanged(auth, user => {
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
         var presenca=document.createElement('div');presenca.id='musePresenca';presenca.setAttribute('aria-live','polite');
         document.body.appendChild(balao);document.body.appendChild(jan);document.body.appendChild(presenca);
+        function textoRenovacaoSaldo(saldo){
+          saldo=String(saldo||'').trim();
+          if(!saldo||/renova/i.test(saldo))return saldo;
+          if(/\bhoje$/i.test(saldo))return saldo+' · amanhã renova';
+          try{
+            var partes=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+            var ano=0,mes=0,dia=0;
+            partes.forEach(function(x){if(x.type==='year')ano=+x.value;if(x.type==='month')mes=+x.value;if(x.type==='day')dia=+x.value;});
+            var hoje=Date.UTC(ano,mes-1,dia);
+            var proximo=Date.UTC(ano,mes,1);
+            var dias=Math.round((proximo-hoje)/86400000);
+            var data=new Date(proximo);
+            var dd=String(data.getUTCDate()).padStart(2,'0'),mm=String(data.getUTCMonth()+1).padStart(2,'0');
+            return saldo+' · renova em '+dias+(dias===1?' dia':' dias')+' ('+dd+'/'+mm+')';
+          }catch(e){return saldo;}
+        }
         function mostrarSaldo(saldo){
           var caixa=document.getElementById('museSaldoMes');
           if(!caixa||!saldo)return;
-          caixa.textContent=String(saldo);
+          caixa.textContent=textoRenovacaoSaldo(saldo);
           caixa.style.display='block';
         }
         function enviar(q){
