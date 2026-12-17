@@ -6803,7 +6803,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v9-responde-tudo-erp: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
+<!-- pergunte-ao-muse-v10-sem-sugerir-aba: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -6836,7 +6836,7 @@ onAuthStateChanged(auth, user => {
     function txt(id){var e=document.getElementById(id);return e?String(e.textContent||'').replace(/\s+/g,' ').trim():'';}
     function pend(){try{var p=window.PEND_RESUMO;if(p&&typeof p.total==='number')return p;}catch(e){}return null;}
     function respPend(){
-      var p=pend();if(!p)return 'Ainda não encontrei o resumo de pendências carregado nesta página. Abra Base Diária > Pendências para conferir a lista.';
+      var p=pend();if(!p)return 'Ainda não encontrei o resumo de pendências carregado nesta página, então não vou chutar um número.';
       var resto=p.total-(p.semNf||0)-(p.pendEmi||0)-(p.divs||0)-(p.diverg||0);
       var linhas=['Pendências agora: '+p.total+'.'];
       if(p.pendEmi)linhas.push('• '+p.pendEmi+' coleta(s) aguardando emissão de NF.');
@@ -6845,14 +6845,14 @@ onAuthStateChanged(auth, user => {
       if(p.diverg)linhas.push('• '+p.diverg+' nota(s) com peso diferente do RFID (mais de 3%).');
       if(resto>0)linhas.push('• '+resto+' outra(s) pendência(s), como nota sem carregamento.');
       if(!p.total)linhas.push('Nada pendente no resumo carregado nesta página.');
-      linhas.push('A lista completa fica em Base Diária > Pendências.');
+      
       return linhas.join('\n');
     }
     function respNf(){
-      var p=pend();if(!p)return 'Ainda não encontrei o resumo de NF carregado nesta página. Abra Base Diária > Pendências para conferir.';
+      var p=pend();if(!p)return 'Ainda não encontrei o resumo de NF carregado nesta página, então não vou chutar um número.';
       var total=(p.pendEmi||0)+(p.semNf||0);
       if(!total)return 'No resumo carregado nesta página, não há coleta aguardando NF nem carregamento sem NF.';
-      return 'Aguardando NF agora: '+total+' item(ns).\n• '+(p.pendEmi||0)+' coleta(s) aguardando emissão de NF.\n• '+(p.semNf||0)+' carregamento(s) sem NF.\nA lista com cliente, placa e data fica em Base Diária > Pendências.';
+      return 'Aguardando NF agora: '+total+' item(ns).\n• '+(p.pendEmi||0)+' coleta(s) aguardando emissão de NF.\n• '+(p.semNf||0)+' carregamento(s) sem NF.';
     }
     function numBr(t){
       var m=String(t||'').replace(/\s/g,'').match(/-?\d[\d.,]*/);
@@ -6950,14 +6950,14 @@ onAuthStateChanged(auth, user => {
         return 'A tela de Estoque está com filtro aplicado e sem cards de material carregados, então não vou responder um número que pode estar parcial. Limpe o filtro em Estoque e pergunte de novo.';
       if(!cards.length){
         return 'Ainda não encontrei os cards de estoque por material carregados nesta página, por isso não tenho esse número aqui agora.'
-          +(cliente?'\nPara o material do cliente '+cliente.nome+', abra Estoque e depois “Enviar estoque para cliente”, ou Base Diária > Consultas > Por cliente.'
-                    :'\nAbra a área Estoque e pergunte de novo; lá ficam quantidade e kg por material.');
+          +(cliente?'\nSem os cards de estoque carregados, não consigo confirmar o material de '+cliente.nome+' agora.'
+                    :'\nPergunte de novo quando o estoque estiver carregado na página.');
       }
       if(cliente){
         var doCliente=cards.filter(function(c){return cliente.teste(c.nn);});
         if(!doCliente.length)
           return 'Na contagem de estoque carregada nesta página não aparece nenhum card de '+cliente.desc+', que é o material do cliente '+cliente.nome+'.'
-            +'\nConfira em Estoque > Enviar estoque para cliente, ou em Base Diária > Consultas > Por cliente.';
+            +'\nIsso é o que a contagem carregada mostra agora.';
         var linhas=['Material disponível para '+cliente.nome+' — estoque por material carregado nesta página (não é reserva por cliente):'];
         linhas=linhas.concat(linhasCards(doCliente));
         var tot=totalCards(doCliente);
@@ -6967,7 +6967,7 @@ onAuthStateChanged(auth, user => {
       var mat=materialNaPergunta(s,cards);
       if(mat){
         if(!mat.cards.length)
-          return 'Não encontrei card de '+mat.rotulo+' na contagem de estoque carregada nesta página. Abra Estoque para conferir os materiais da contagem atual.';
+          return 'Não encontrei card de '+mat.rotulo+' na contagem de estoque carregada nesta página.';
         var l2=['Estoque de '+mat.rotulo+' carregado nesta página:'].concat(linhasCards(mat.cards));
         if(mat.cards.length>1){var t2=totalCards(mat.cards);if(t2)l2.push(t2);}
         return l2.join('\n')+fonteEstoque();
@@ -6994,7 +6994,7 @@ onAuthStateChanged(auth, user => {
         }
       }
       return 'Não encontrei a saída de '+nome+' carregada nesta página, então não vou inventar esse total.'
-        +'\nAbra Base Diária > Totais por cliente (ou Consultas > Por cliente), escolha o período e confira kg, NFs e valor de '+nome+'.'
+        +'\nSem esse total carregado, não consigo confirmar kg, NFs e valor de '+nome+' agora.'
         +(cliente?'\nSe a dúvida é material disponível agora, pergunte: “quanto material temos para a '+nome+'?”':'');
     }
     function visivelEl(e){
@@ -7072,7 +7072,7 @@ onAuthStateChanged(auth, user => {
       var s=norm(q);
       var topo=topoBase(),info=txt('expNotasInfo'),semanas=semanasBase(),linhas=linhasBase();
       if(!topo.length&&!semanas.length&&!linhas.length)
-        return 'A Base Diária ainda não carregou os dados nesta página. Abra Expedição > Base Diária uma vez, espere a lista aparecer e pergunte de novo.';
+        return 'A Base Diária ainda não carregou os dados nesta página, então não vou chutar esse número.';
       var cliente=clienteNaPergunta(s);
       var placa=(String(q||'').toUpperCase().match(/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/)||[])[0]||'';
       var querLinha=cliente||placa||/\b(mtr|nf|nota|placa|coleta|coletas|caminhao|caminhoes|cliente|situacao|pendente|pendentes|falta|faltando|sem nf|sem mtr|hoje|semana)\b/.test(s);
@@ -7089,7 +7089,7 @@ onAuthStateChanged(auth, user => {
         if(cliente||placa||/sem nf|sem mtr|pendente|falta/.test(s)){
           if(!achadas.length)
             return 'Não encontrei '+(cliente?'coleta de '+cliente.nome:placa?'a placa '+placa:'esse item')+' nas linhas da Base Diária já renderizadas nesta página (semana aberta e filtro atual).'
-              +'\nAbra a semana correspondente ou use a busca/filtro da Base Diária por cliente, placa, MTR ou NF; semana fechada não fica carregada na tela.';
+              +'\nSemana fechada não fica carregada na tela, por isso não consigo confirmar aqui.';
           var cab='Na Base Diária carregada nesta página'+(cliente?' · '+cliente.nome:'')+(placa?' · placa '+placa:'')+': '+achadas.length+' coleta(s) na semana aberta/filtro atual.';
           return cab+'\n'+achadas.slice(0,8).map(fmtLinhaBase).join('\n')+(achadas.length>8?'\n… e mais '+(achadas.length-8)+' na lista.':'');
         }
@@ -7099,7 +7099,7 @@ onAuthStateChanged(auth, user => {
       linhasResp=linhasResp.concat(topo);
       if(semanas.length)linhasResp.push('Semanas na tela:\n'+semanas.slice(0,4).join('\n'));
       if(linhas.length)linhasResp.push('Coletas da semana aberta/filtro atual ('+linhas.length+'):\n'+linhas.slice(0,6).map(fmtLinhaBase).join('\n')+(linhas.length>6?'\n… e mais '+(linhas.length-6)+' na lista.':''));
-      else if(semanas.length)linhasResp.push('As linhas de coleta da semana fechada não estão renderizadas; abra a semana para eu ler cliente, placa, MTR, NF, materiais e situação.');
+      else if(semanas.length)linhasResp.push('As linhas de coleta da semana fechada não estão renderizadas nesta página.');
       return linhasResp.join('\n');
     }
     function respContexto(q){
@@ -7126,20 +7126,20 @@ onAuthStateChanged(auth, user => {
       if((cliente||placa)&&achadas.length)
         resp.push('Linhas desta aba:\n'+achadas.slice(0,8).map(function(tr){return '• '+textoEl(tr);}).join('\n'));
       else if(cliente||placa)
-        resp.push('Não encontrei '+(cliente?cliente.nome:'a placa '+placa)+' nas linhas visíveis desta aba. Se o dado é de outra área, abra aquela área uma vez para carregar e pergunte de novo.');
+        resp.push('Não encontrei '+(cliente?cliente.nome:'a placa '+placa)+' nas linhas visíveis desta aba.');
       else if(trs.length)
         resp.push('Há '+trs.length+' linha(s) de tabela visíveis nesta aba. Pergunte por cliente, placa, NF ou MTR que eu procuro nelas.');
       else if(!cards.length)
-        resp.push('Nesta aba não encontrei cartões ou linhas carregados para resumir. Perguntas gerais do ERP eu respondo com os dados já carregados na página; dado de outra área precisa abrir aquela área uma vez.');
+        resp.push('Nesta aba não encontrei cartões ou linhas carregados para resumir.');
       return resp.join('\n');
     }
     function respCaminhoes(){
       var ini=document.getElementById('v-inicio');
-      if(!ini||!ini.textContent.trim())return 'Ainda não encontrei os caminhões de hoje carregados nesta página. Abra o Início ou Carregamentos para conferir.';
+      if(!ini||!ini.textContent.trim())return 'Ainda não encontrei os caminhões de hoje carregados nesta página.';
       var trucks=Array.prototype.slice.call(ini.querySelectorAll('.hj-truck'));
       if(!trucks.length){
         if(/Nenhum carregamento hoje/i.test(ini.textContent))return 'Hoje ainda não há carregamento registrado no resumo carregado nesta página.';
-        return 'Não encontrei a lista de caminhões de hoje nesta tela. Abra Carregamentos para conferir.';
+        return 'Não encontrei a lista de caminhões de hoje carregada nesta página.';
       }
       return 'Caminhões de hoje: '+trucks.length+'.\n'+trucks.slice(0,8).map(function(t){return '• '+String(t.textContent||'').replace(/\s+/g,' ').trim();}).join('\n')+(trucks.length>8?'\n… e mais '+(trucks.length-8)+'.':'');
     }
@@ -7207,7 +7207,7 @@ onAuthStateChanged(auth, user => {
         linhasView(id).forEach(function(l){linhas.push({view:NOMES_VIEW[id]||rotulo,texto:l});});
       });
       if(!temConteudo&&!cards.length&&!linhas.length)
-        return 'Ainda não encontrei dados de '+rotulo+' carregados nesta página, então não vou inventar esse número. Abra '+rotulo+' para carregar e conferir; depois eu respondo aqui.';
+        return 'Ainda não encontrei dados de '+rotulo+' carregados nesta página, então não vou inventar esse número.';
       var fortes=termos.filter(function(t){return /\d/.test(t)||t.length>=5;});
       var achadas=fortes.length?linhas.filter(function(l){return casaTermos(l.texto,fortes);}):[];
       var out=[rotulo+' — dados já carregados nesta página:'];
@@ -7223,7 +7223,7 @@ onAuthStateChanged(auth, user => {
         linhas.slice(0,6).forEach(function(l){out.push('• '+l.texto);});
         if(linhas.length>6)out.push('… e mais '+(linhas.length-6)+' linha(s). Pergunte por cliente, placa, NF, MTR, material ou data que eu filtro.');
       }
-      if(!cards.length&&!linhas.length)return 'Ainda não encontrei dados de '+rotulo+' carregados nesta página, então não vou inventar esse número. Abra '+rotulo+' para carregar e conferir; depois eu respondo aqui.';
+      if(!cards.length&&!linhas.length)return 'Ainda não encontrei dados de '+rotulo+' carregados nesta página, então não vou inventar esse número.';
       return out.join('\n');
     }
     function respBuscaGlobal(q){
@@ -7261,11 +7261,11 @@ onAuthStateChanged(auth, user => {
       try{var r=window.CDF_RESUMO;if(r&&r.pronto)partes.push('MTRs sem CDF: '+r.falta+'.');}catch(e){}
       var qtd=txt('teQtd'),peso=txt('tePeso');
       if(qtd)partes.push('Estoque: '+qtd+' fardo(s)'+(peso?' · '+peso+' kg':'')+'.');
-      if(partes.length===1)return 'Ainda não encontrei o painel do Início carregado nesta página. Abra o Início para carregar e conferir.';
+      if(partes.length===1)return 'Ainda não encontrei o painel do Início carregado nesta página.';
       return partes.join('\n');
     }
     function respEscrita(q){
-      return 'Eu sou somente leitura, Diego: não altero, apago, cancelo, lanço nem salvo nada no ERP, para não correr risco com seus dados e seu acesso.\nPosso abrir a aba correspondente para você fazer isso direto no ERP, comparando com a tela.';
+      return 'Eu sou somente leitura, Diego: não altero, apago, cancelo, lanço nem salvo nada no ERP, para não correr risco com seus dados e seu acesso.\nIsso precisa ser feito direto no ERP por você.';
     }
     function ehEscrita(s){
       return /(apague|apagar|exclua|excluir|delete|deletar|cancele|cancelar|altere|alterar|edite|editar|corrija|corrigir|salve|salvar|grave|gravar|lance|lançar|lancar|cadastre|cadastrar|crie|criar|adicione|adicionar|remova|remover|dar baixa|de baixa|suba|subir|importe|importar|envie|enviar|mande|mandar|gere|gerar|emita|emitir|finalize|finalizar|confirme|confirmar|mude|mudar|troque|trocar)/.test(s)
@@ -7274,8 +7274,8 @@ onAuthStateChanged(auth, user => {
     function fmtDataCdf(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(m[3]+'/'+m[2]+'/'+m[1]):String(d||'');}
     function respCdf(q){
       var r=null;try{r=window.CDF_RESUMO;}catch(e){}
-      if(!r||!r.pronto)return 'Ainda estou carregando os MTRs e CDFs nesta página, então não vou chutar um número. Abra Certificados para carregar e conferir; depois eu respondo a contagem aqui.';
-      if(r.erro)return 'Não consegui ler os certificados nesta página ('+r.erro+'). Abra Certificados para conferir o erro sem risco de número errado.';
+      if(!r||!r.pronto)return 'Ainda estou carregando os MTRs e CDFs nesta página, então não vou chutar um número. Pergunte de novo em alguns segundos.';
+      if(r.erro)return 'Não consegui ler os certificados nesta página ('+r.erro+'), então não vou chutar um número.';
       var cliente=clienteNaPergunta(norm(q));
       if(cliente&&r.grupos){
         var n=0;Object.keys(r.grupos).forEach(function(c){if(norm(c).indexOf(norm(cliente.nome))>=0||norm(cliente.nome).indexOf(norm(c))>=0)n+=r.grupos[c];});
@@ -7285,7 +7285,7 @@ onAuthStateChanged(auth, user => {
       if(r.lista&&r.lista.length){
         linhas.push('Mais recentes sem CDF:');
         r.lista.slice(0,8).forEach(function(l){linhas.push('• MTR '+l.mtr+' · '+l.cliente+(l.data?' · '+fmtDataCdf(l.data):'')+(l.nf?' · NF '+l.nf:' · NF pendente'));});
-        if(r.falta>8)linhas.push('… e mais '+(r.falta-8)+' na aba Certificados, agrupados por cliente.');
+        if(r.falta>8)linhas.push('… e mais '+(r.falta-8)+' MTR(s) sem CDF.');
       }
       return linhas.join('\n');
     }
@@ -7293,6 +7293,10 @@ onAuthStateChanged(auth, user => {
       var s=normQ(q);
       try{
         if(ehEscrita(s))return respEscrita(q);
+        if(perguntaOnde(s)&&!/(onde estou)/.test(s)){
+          var alvoOnde=ofertaAba(q,'');
+          if(alvoOnde)return 'Isso fica em '+alvoOnde.rotulo+'.';
+        }
         if(s.indexOf('certific')>=0||s.indexOf('cdf')>=0||/\bmtrs?\b.*(sem|falta|pend)/.test(s))return respCdf(q);
         if(/onde estou|que aba|qual aba|tela aberta|aba aberta/.test(s))return respContexto(q);
         var placaQ=/[A-Z]{3}[0-9][A-Z0-9][0-9]{2}/.test(String(q||'').toUpperCase());
@@ -7300,7 +7304,7 @@ onAuthStateChanged(auth, user => {
         if(placaQ||numLongo||/(procure|procurar|busque|buscar|ache|achar|encontre|encontrar|motorista)/.test(s)){
           var busca=respBuscaGlobal(q);
           if(busca)return busca;
-          if(placaQ||numLongo)return 'Não encontrei isso nas linhas já carregadas do ERP nesta página. Pode estar em semana fechada ou área ainda não aberta; abra a área correspondente ou use a busca do topo para conferir sem risco de número errado.';
+          if(placaQ||numLongo)return 'Não encontrei isso nas linhas já carregadas do ERP nesta página. Pode estar em semana fechada ou área ainda não carregada.';
         }
         if(/(aguardando nf|aguardam nf|emissao de nf|sem nf|falta nf)/.test(s))return respNf();
         if(/(pendencia|divergencia|divergente|problema|atencao|precisa resolver)/.test(s))return respPend();
@@ -7333,11 +7337,16 @@ onAuthStateChanged(auth, user => {
         if(/(nesta aba|nessa aba|esta tela|nessa tela|resuma aqui|resumo daqui|o que tem aqui|resuma esta|resumo desta|esta aba|desta aba)/.test(s))return respContexto(q);
         var busca2=respBuscaGlobal(q);
         if(busca2)return busca2;
-      }catch(e){return 'Não consegui ler esse dado nesta página agora. Abra a área correspondente no ERP para conferir.';}
-      return 'Consigo responder com os dados já carregados nesta página sobre: resumo do dia, Base Diária e coletas, caminhões, pendências e NF, MTR/CDF, estoque e material por cliente, produção/prensa/balança, análise e tempos, clientes e pedidos, materiais e preços, histórico/contagens e sistema.\nPergunte por exemplo: “quantos MTR estão sem CDF?”, “quanto material temos para a Total Pet?”, “qual o preço do PET?” ou “resuma esta aba”. Se o dado ainda não carregou, eu pergunto se quer que eu abra a aba correspondente.';
+      }catch(e){return 'Não consegui ler esse dado nesta página agora.';}
+      return 'Consigo responder com os dados já carregados nesta página sobre: resumo do dia, Base Diária e coletas, caminhões, pendências e NF, MTR/CDF, estoque e material por cliente, produção/prensa/balança, análise e tempos, clientes e pedidos, materiais e preços, histórico/contagens e sistema.\nPergunte por exemplo: “quantos MTR estão sem CDF?”, “quanto material temos para a Total Pet?”, “qual o preço do PET?” ou “resuma esta aba”. Se o dado ainda não carregou, eu digo o que falta sem inventar número.';
+    }
+    function perguntaOnde(s){
+      if(/onde estou|que aba estou|qual aba estou/.test(s))return false;
+      return /(onde fica|onde esta|onde encontro|onde vejo|em qual aba|qual aba|como chego|como chegar|me guia|me leve|abra|abrir|mostre|mostrar|vai para|ir para|leva la|leva lá)/.test(s);
     }
     function ofertaAba(q,texto){
       var s=normQ(q),t=telaAtual();
+      if(!perguntaOnde(s))return null;
       var alvo=null;
       if(/certific|cdf|\bmtrs?\b/.test(s))alvo={view:'certs',rotulo:'Certificados'};
       else if(/(preco|valor do kg|tabela de preco)/.test(s))alvo={view:'expPrecos',rotulo:'Preços'};
