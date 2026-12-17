@@ -6792,55 +6792,103 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v1: balao de teste somente leitura; bloco isolado, nao altera login/dados -->
+<!-- pergunte-ao-muse-v2-final-azul-discreto: somente leitura, dados ja carregados na pagina; bloco isolado, nao altera login/dados -->
 <style>
-#museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:10px;height:50px;padding:5px 6px 5px 8px;border-radius:14px;background:linear-gradient(90deg,#14532d,#166534 55%,#15803d);border:1px solid #22c55e66;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#ecfdf5;font-family:inherit;box-sizing:border-box}
-#museBalao .muse-robo{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:#a3e635;display:flex;align-items:center;justify-content:center}
+#museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:10px;height:50px;padding:5px 6px 5px 8px;border-radius:14px;background:linear-gradient(90deg,#12394f,#17455f 55%,#1d526e);border:1px solid #3d718f66;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f1f5;font-family:inherit;box-sizing:border-box}
+#museBalao .muse-robo{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:#7fa8bd;display:flex;align-items:center;justify-content:center}
 #museBalao .muse-txt{flex:1;min-width:0;line-height:1.15}
 #museBalao .muse-txt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#museBalao .muse-txt span{display:block;font-size:11px;color:#bbf7d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#museBalao button{flex:0 0 auto;border:0;border-radius:999px;background:#a3e635;color:#14532d;font-weight:700;font-size:13px;padding:9px 14px;cursor:pointer}
+#museBalao .muse-txt span{display:block;font-size:11px;color:#b9d2df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#museBalao button{flex:0 0 auto;border:0;border-radius:999px;background:#8fb6c9;color:#0b2436;font-weight:700;font-size:13px;padding:9px 14px;cursor:pointer}
 #museJanela{position:fixed;z-index:9001;right:14px;top:118px;width:min(380px,calc(100vw - 28px));max-height:min(560px,calc(100vh - 140px));display:none;flex-direction:column;background:#0b2436;border:1px solid #24506f;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e5f2f8;font-family:inherit;overflow:hidden}
 #museJanela .mj-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#10293d;border-bottom:1px solid #24506f}
 #museJanela .mj-top b{flex:1;font-size:15px}
 #museJanela .mj-x{border:0;background:transparent;color:#cbd5e1;font-size:20px;cursor:pointer;line-height:1}
-#museJanela .mj-aviso{padding:8px 14px;font-size:12px;color:#fde68a;background:#3a2f0b}
+#museJanela .mj-aviso{padding:8px 14px;font-size:12px;color:#a9c3d1;background:#10293d}
 #museJanela .mj-msgs{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:150px}
 #museJanela .mj-msg{max-width:88%;padding:9px 11px;border-radius:12px;font-size:14px;line-height:1.4;white-space:pre-wrap}
 #museJanela .mj-bot{align-self:flex-start;background:#14344d}
-#museJanela .mj-eu{align-self:flex-end;background:#166534;color:#ecfdf5}
+#museJanela .mj-eu{align-self:flex-end;background:#1d526e;color:#e8f1f5}
 #museJanela .mj-sug{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
-#museJanela .mj-sug button{border:1px solid #2f6b4f;background:#0f2f22;color:#bbf7d0;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
+#museJanela .mj-sug button{border:1px solid #35637e;background:#102f42;color:#b9d2df;border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer}
 #museJanela .mj-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #24506f}
 #museJanela .mj-form input{flex:1;min-width:0;border:1px solid #24506f;border-radius:10px;background:#071c28;color:#e5f2f8;padding:10px;font-size:14px}
-#museJanela .mj-form button{border:0;border-radius:10px;background:#22c55e;color:#052e16;font-weight:700;padding:10px 14px;cursor:pointer}
+#museJanela .mj-form button{border:0;border-radius:10px;background:#8fb6c9;color:#0b2436;font-weight:700;padding:10px 14px;cursor:pointer}
 @media (max-width:640px){#museJanela{top:auto;bottom:14px}}
 </style>
 <script>
 (function(){
   try{
-    var ROBO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4" fill="#14532d"/><circle cx="9" cy="12.5" r="1.6" fill="#a3e635"/><circle cx="15" cy="12.5" r="1.6" fill="#a3e635"/><path d="M9 16c1.8 1.4 4.2 1.4 6 0" stroke="#a3e635" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7V4" stroke="#14532d" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.4" fill="#14532d"/></svg>';
+    var ROBO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="4" fill="#12394f"/><circle cx="9" cy="12.5" r="1.6" fill="#c7dde8"/><circle cx="15" cy="12.5" r="1.6" fill="#c7dde8"/><path d="M9 16c1.8 1.4 4.2 1.4 6 0" stroke="#c7dde8" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7V4" stroke="#12394f" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.4" fill="#12394f"/></svg>';
+    function norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+    function txt(id){var e=document.getElementById(id);return e?String(e.textContent||'').replace(/\s+/g,' ').trim():'';}
+    function pend(){try{var p=window.PEND_RESUMO;if(p&&typeof p.total==='number')return p;}catch(e){}return null;}
+    function respPend(){
+      var p=pend();if(!p)return 'Ainda não encontrei o resumo de pendências carregado nesta página. Abra Base Diária > Pendências para conferir a lista.';
+      var resto=p.total-(p.semNf||0)-(p.pendEmi||0)-(p.divs||0)-(p.diverg||0);
+      var linhas=['Pendências agora: '+p.total+'.'];
+      if(p.pendEmi)linhas.push('• '+p.pendEmi+' coleta(s) aguardando emissão de NF.');
+      if(p.semNf)linhas.push('• '+p.semNf+' carregamento(s) sem NF.');
+      if(p.divs)linhas.push('• '+p.divs+' divergência(s) com a planilha.');
+      if(p.diverg)linhas.push('• '+p.diverg+' nota(s) com peso diferente do RFID (mais de 3%).');
+      if(resto>0)linhas.push('• '+resto+' outra(s) pendência(s), como nota sem carregamento.');
+      if(!p.total)linhas.push('Nada pendente no resumo carregado nesta página.');
+      linhas.push('A lista completa fica em Base Diária > Pendências.');
+      return linhas.join('\n');
+    }
+    function respNf(){
+      var p=pend();if(!p)return 'Ainda não encontrei o resumo de NF carregado nesta página. Abra Base Diária > Pendências para conferir.';
+      var total=(p.pendEmi||0)+(p.semNf||0);
+      if(!total)return 'No resumo carregado nesta página, não há coleta aguardando NF nem carregamento sem NF.';
+      return 'Aguardando NF agora: '+total+' item(ns).\n• '+(p.pendEmi||0)+' coleta(s) aguardando emissão de NF.\n• '+(p.semNf||0)+' carregamento(s) sem NF.\nA lista com cliente, placa e data fica em Base Diária > Pendências.';
+    }
+    function respEstoque(q){
+      var filtro=document.getElementById('teFiltro');
+      if(filtro&&!filtro.classList.contains('hide')&&/filtro/i.test(filtro.textContent||''))return 'A tela de Estoque está com filtro aplicado, então não vou responder um total que pode estar parcial. Limpe o filtro em Estoque e pergunte de novo.';
+      var cards=Array.prototype.slice.call(document.querySelectorAll('#teMat .te-m'));
+      var qtd=txt('teQtd'),peso=txt('tePeso'),nota=filtro?String(filtro.textContent||'').replace(/\s+/g,' ').trim():'';
+      if(!cards.length||!qtd)return 'Ainda não encontrei o estoque carregado nesta página. Abra a área Estoque e pergunte de novo.';
+      var s=norm(q),achados=cards.filter(function(c){var n=c.querySelector('.n');var nome=n?norm(n.textContent):'';return nome&&s.indexOf(nome)>=0||(nome.indexOf('lata')>=0&&s.indexOf('lata')>=0)||(nome.indexOf('pet cristal')>=0&&s.indexOf('pet cristal')>=0);});
+      if(achados.length){
+        return achados.map(function(c){var n=c.querySelector('.n'),qq=c.querySelector('.q'),pp=c.querySelector('.p');return 'Estoque de '+(n?n.textContent.trim():'material')+': '+(qq?qq.textContent.replace(/\s+/g,' ').trim():'')+(pp?' · '+pp.textContent.trim():'')+'.';}).join('\n')+(nota&&nota.indexOf('contagem')>=0?'\nFonte: '+nota.replace(/^·\s*/,'')+'.':'');
+      }
+      var lista=cards.slice(0,10).map(function(c){var n=c.querySelector('.n'),qq=c.querySelector('.q'),pp=c.querySelector('.p');return '• '+(n?n.textContent.trim():'')+': '+(qq?qq.textContent.replace(/\s+/g,' ').trim():'')+(pp?' · '+pp.textContent.trim():'');});
+      return 'Estoque carregado nesta página: '+qtd+' fardo(s) · '+peso+' kg.'+(nota&&nota.indexOf('contagem')>=0?'\nFonte: '+nota.replace(/^·\s*/,'')+'.':'')+(lista.length?'\n'+lista.join('\n'):'');
+    }
+    function respCaminhoes(){
+      var ini=document.getElementById('v-inicio');
+      if(!ini||!ini.textContent.trim())return 'Ainda não encontrei os caminhões de hoje carregados nesta página. Abra o Início ou Carregamentos para conferir.';
+      var trucks=Array.prototype.slice.call(ini.querySelectorAll('.hj-truck'));
+      if(!trucks.length){
+        if(/Nenhum carregamento hoje/i.test(ini.textContent))return 'Hoje ainda não há carregamento registrado no resumo carregado nesta página.';
+        return 'Não encontrei a lista de caminhões de hoje nesta tela. Abra Carregamentos para conferir.';
+      }
+      return 'Caminhões de hoje: '+trucks.length+'.\n'+trucks.slice(0,8).map(function(t){return '• '+String(t.textContent||'').replace(/\s+/g,' ').trim();}).join('\n')+(trucks.length>8?'\n… e mais '+(trucks.length-8)+'.':'');
+    }
+    function responder(q){
+      var s=norm(q);
+      try{
+        if(s.indexOf('estoque')>=0||s.indexOf('fardo')>=0||s.indexOf('lata')>=0)return respEstoque(q);
+        if(s.indexOf('aguardam nf')>=0||s.indexOf('aguardando nf')>=0||s.indexOf('sem nf')>=0||s.indexOf('emissao de nf')>=0)return respNf();
+        if(s.indexOf('pend')>=0||s.indexOf('diverg')>=0)return respPend();
+        if(s.indexOf('caminh')>=0||s.indexOf('carregamento')>=0||s.indexOf('expedido')>=0)return respCaminhoes();
+        if(s.indexOf('nf')>=0||s.indexOf('nota')>=0)return respNf();
+        if(s.indexOf('certific')>=0||s.indexOf('mtr')>=0||s.indexOf('cdf')>=0)return 'Não encontrei um resumo seguro de certificados/MTR/CDF carregado nesta tela. Abra Certificados para conferir sem risco de número errado.';
+      }catch(e){return 'Não consegui ler esse dado nesta página agora. Abra a área correspondente no ERP para conferir.';}
+      return 'Consigo responder com os dados já carregados nesta página sobre estoque, pendências, coletas aguardando NF e caminhões de hoje. Para o resto, use a busca do topo ou abra a área correspondente.';
+    }
     function iniciar(){
       try{
         if(document.getElementById('museBalao'))return;
         var balao=document.createElement('div');balao.id='museBalao';
-        balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>teste · somente leitura</span></span><button type="button" id="museConversar">Conversar</button>';
+        balao.innerHTML='<span class="muse-robo">'+ROBO+'</span><span class="muse-txt"><b>Pergunte ao Muse</b><span>somente leitura · dados da página</span></span><button type="button" id="museConversar">Conversar</button>';
         var jan=document.createElement('div');jan.id='museJanela';
-        jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#a3e635;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
-          +'<div class="mj-aviso">Teste visual, somente leitura: respostas de exemplo, nenhuma alteração é feita no ERP.</div>'
-          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Toque numa sugestão ou digite uma pergunta. Neste teste eu ainda não consulto os dados reais.</div></div>'
+        jan.innerHTML='<div class="mj-top"><span class="muse-robo" style="width:34px;height:34px;border-radius:50%;background:#7fa8bd;display:flex;align-items:center;justify-content:center">'+ROBO+'</span><b>Assistente Muse</b><button type="button" class="mj-x" id="museFechar" aria-label="Fechar">×</button></div>'
+          +'<div class="mj-aviso">Somente leitura: respondo com os dados já carregados nesta página; nenhuma alteração é feita no ERP.</div>'
+          +'<div class="mj-msgs" id="museMsgs"><div class="mj-msg mj-bot">Oi, Diego! Pergunte sobre estoque, pendências, coletas aguardando NF ou caminhões de hoje.</div></div>'
           +'<div class="mj-sug"><button type="button">Quais coletas aguardam NF?</button><button type="button">Como está o estoque?</button><button type="button">Resuma as pendências</button><button type="button">Caminhões de hoje?</button></div>'
           +'<form class="mj-form" id="museForm"><input id="musePergunta" placeholder="Digite sua pergunta" autocomplete="off"><button type="submit">Enviar</button></form>';
         document.body.appendChild(balao);document.body.appendChild(jan);
-        function responder(q){
-          var s=String(q||'').toLowerCase();
-          if(s.indexOf('nf')>=0||s.indexOf('nota')>=0)return 'No ERP real, eu listaria aqui as coletas aguardando NF, com cliente, placa e data. Neste teste, nenhuma consulta foi feita.';
-          if(s.indexOf('estoque')>=0||s.indexOf('fardo')>=0)return 'No ERP real, eu resumiria o estoque por material, em fardos e kg. Neste teste, nenhuma consulta foi feita.';
-          if(s.indexOf('pend')>=0||s.indexOf('diverg')>=0)return 'No ERP real, eu resumiria pendências e divergências por prioridade. Neste teste, nenhuma consulta foi feita.';
-          if(s.indexOf('caminh')>=0||s.indexOf('expedi')>=0||s.indexOf('coleta')>=0)return 'No ERP real, eu mostraria os caminhões e coletas do dia. Neste teste, nenhuma consulta foi feita.';
-          if(s.indexOf('certific')>=0||s.indexOf('mtr')>=0||s.indexOf('cdf')>=0)return 'No ERP real, eu consultaria certificados, MTR e CDF pendentes. Neste teste, nenhuma consulta foi feita.';
-          return 'Entendi a pergunta. No ERP real, eu consultaria os dados e responderia aqui, somente leitura. Neste teste, as respostas são de exemplo.';
-        }
         function enviar(q){
           q=String(q||'').trim();if(!q)return;
           var msgs=document.getElementById('museMsgs');
@@ -6869,7 +6917,7 @@ onAuthStateChanged(auth, user => {
         window.addEventListener('resize',posicionar);
         window.addEventListener('scroll',posicionar,true);
         setInterval(posicionar,1200);
-      }catch(e){/* balao de teste nunca pode quebrar o ERP */}
+      }catch(e){/* assistente nunca pode quebrar o ERP */}
     }
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
   }catch(e){/* idem */}
