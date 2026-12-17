@@ -7739,7 +7739,9 @@ onAuthStateChanged(auth, user => {
         function mostrarSaldo(saldo){
           var caixa=document.getElementById('museSaldoMes');
           if(!caixa||!saldo)return;
-          caixa.textContent=saldo;caixa.style.display='block';
+          var m=String(saldo).match(/(\d+) de (\d+)/);
+          caixa.textContent=m?(m[1]+' perguntas de '+m[2]):saldo;
+          caixa.style.display='block';
         }
         function enviar(q){
           q=String(q||'').trim();if(!q)return;
