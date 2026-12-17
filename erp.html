@@ -2321,13 +2321,15 @@ function publicarVendasResumo(){
   try {
     const precos = {}; expPrecos.forEach(x => { precos[chaveMat(x.material)] = Number(x.preco || 0); });
     const notas = expNotas.filter(n => n.status !== "Cancelada");
-    const porMat = {}, porCli = {};
+    const porMat = {}, porCli = {}, porMes = {}, porMatMes = {};
     let totalValor = 0, totalKg = 0, comValor = 0, semValor = 0, semValorKg = 0, de = "", ate = "";
     notas.forEach(n => {
       const kgNota = Number(n.peso || 0), valor = n.valor == null ? null : Number(n.valor);
       totalKg += kgNota;
       if (valor == null) { semValor++; semValorKg += kgNota; } else { comValor++; totalValor += valor; }
       if (n.data) { if (!de || n.data < de) de = n.data; if (!ate || n.data > ate) ate = n.data; }
+      const mes = String(n.data || "").slice(0, 7);
+      if (mes) { const mm = porMes[mes] ||= { mes, notas: 0, kg: 0, valorRs: 0 }; mm.notas++; mm.kg += kgNota; if (valor != null) mm.valorRs += valor; }
       const cli = n.cliente || "Sem cliente";
       const c = porCli[cli] ||= { cliente: cli, notas: 0, kg: 0, valorRs: 0, notasSemValor: 0 };
       c.notas++; c.kg += kgNota; if (valor == null) c.notasSemValor++; else c.valorRs += valor;
@@ -2339,6 +2341,7 @@ function publicarVendasResumo(){
         const k = chaveMat(m.m), kg = Number(m.q), pr = precos[k];
         const o = porMat[k] ||= { material: m.m, kg: 0, valorRs: 0, notas: 0, precoAtualRsKg: pr === undefined ? null : pr, valorSemRateioKg: 0 };
         o.kg += kg; o.notas++;
+        if (mes) { const mk = mes + "|" + k; const mo = porMatMes[mk] ||= { mes, material: m.m, kg: 0, valorRs: 0 }; mo.kg += kg; if (valor != null) { if (mats.length === 1) mo.valorRs += valor; else if (pr !== undefined && somaPesoPreco > 0) mo.valorRs += valor * (kg * pr) / somaPesoPreco; } }
         if (valor != null) {
           if (mats.length === 1) o.valorRs += valor;
           else if (pr !== undefined && somaPesoPreco > 0) o.valorRs += valor * (kg * pr) / somaPesoPreco;
@@ -2353,6 +2356,8 @@ function publicarVendasResumo(){
       totalKg: Math.round(totalKg), totalValorRs: r2(totalValor),
       porMaterial: Object.values(porMat).map(o => ({ material: o.material, kg: Math.round(o.kg), valorRs: r2(o.valorRs), precoMedioRsKg: o.kg > 0 && o.valorRs > 0 ? Math.round((o.valorRs / o.kg) * 10000) / 10000 : null, precoAtualRsKg: o.precoAtualRsKg, notas: o.notas, kgSemRateioValor: Math.round(o.valorSemRateioKg) })).sort((a, b) => b.valorRs - a.valorRs),
       porCliente: Object.values(porCli).map(c => ({ cliente: c.cliente, notas: c.notas, kg: Math.round(c.kg), valorRs: r2(c.valorRs), notasSemValor: c.notasSemValor })).sort((a, b) => b.valorRs - a.valorRs).slice(0, 40),
+      porMes: Object.values(porMes).map(x => ({ mes: x.mes, notas: x.notas, kg: Math.round(x.kg), valorRs: r2(x.valorRs) })).sort((a, b) => a.mes < b.mes ? -1 : 1),
+      porMaterialMes: Object.values(porMatMes).map(x => ({ mes: x.mes, material: x.material, kg: Math.round(x.kg), valorRs: r2(x.valorRs) })).sort((a, b) => a.mes < b.mes ? -1 : 1).slice(-120),
       precosAtuais: expPrecos.map(x => ({ material: x.material, precoRsKg: Number(x.preco || 0) }))
     };
   } catch (e) {}
@@ -6846,7 +6851,7 @@ onAuthStateChanged(auth, user => {
 });
 </script>
 
-<!-- pergunte-ao-muse-v16-limite5-saldo-por-usuario: backend erp-agente-diego, teto US$6/mes, admin ve total, outros usuarios 5/dia e veem so o saldo deles; bloco isolado -->
+<!-- pergunte-ao-muse-v17-analista-limite5-saldo-por-usuario: backend erp-agente-diego, teto US$6/mes, admin ve total, outros usuarios 5/dia e veem so o saldo deles; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7749,11 +7754,12 @@ onAuthStateChanged(auth, user => {
     function cwCardsSeguro(){
       try{return cardsEstoque().map(function(c){return {material:c.nome,quantidade:c.qtdTxt,peso:c.pesoTxt};});}catch(e){return [];}
     }
+    var historicoConversa=[];
     function perguntarAgente(q){
       if(typeof window.MUSE_TOKEN!=='function')return Promise.reject(new Error('sessao'));
       return window.MUSE_TOKEN().then(function(tk){
         return fetch(AGENTE_URL,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tk},
-          body:JSON.stringify({pergunta:q,aba:nomeTela(telaAtual()),contexto:contextoAgente()})});
+          body:JSON.stringify({pergunta:q,aba:nomeTela(telaAtual()),contexto:contextoAgente(),historico:historicoConversa.slice(-12)})});
       }).then(function(r){
         return r.json().catch(function(){return {};}).then(function(j){
           var saldo=String(j.saldoQuadro||'');
@@ -7761,7 +7767,9 @@ onAuthStateChanged(auth, user => {
           if(!saldo&&typeof j.perguntasRestantesHoje==='number'&&j.limiteDiario)saldo=j.perguntasRestantesHoje+' perguntas de '+j.limiteDiario+' hoje';
           function semSaldo(t){t=String(t||'');[j.avisoSaldoMes,j.avisoLimiteDiario,j.saldoQuadro].forEach(function(x){if(x)t=t.split(String(x)).join('');});return t.replace(/Saldo do mês:[^\n]*/g,'').replace(/Você tem mais \d+ perguntas? hoje\. Amanhã renova\./g,'').replace(/Essa foi sua última pergunta de hoje\. Amanhã renova\./g,'').replace(/\n{3,}/g,'\n\n').trim();}
           if(!r.ok){var err=new Error(semSaldo(j.erro||('erro '+r.status)));err.saldoMes=saldo;throw err;}
-          return {texto:semSaldo(j.resposta||'O agente não retornou resposta.'),saldoMes:saldo};
+          var textoResp=semSaldo(j.resposta||'O agente não retornou resposta.');
+          historicoConversa.push({quem:'usuario',texto:q},{quem:'agente',texto:textoResp});
+          return {texto:textoResp,saldoMes:saldo};
         });
       });
     }
