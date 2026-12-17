@@ -1776,6 +1776,7 @@ async function executarAcao(b){
     else if (a === "viag-lig") await ligarViagem(expNotas.find(n => n.id === id));
     else if (a === "obs-add") await obsNota(expNotas.find(n => n.id === id));
     else if (a === "ped-nm") await pedirNfMtr(expNotas.find(n => n.id === id));
+    else if (a === "env-vlia") await enviarVeoliaNota(expNotas.find(n => n.id === id));
     else if (a === "obs-edit") await obsNota(expNotas.find(n => n.id === id), Number(b.dataset.idx));
     else if (a === "obs-del") await excluirObs(expNotas.find(n => n.id === id), Number(b.dataset.idx));
     else if (a === "exp-del") await excluirExp([expNotas.find(n => n.id === id)], "a nota");
@@ -1987,7 +1988,7 @@ function expResumoCliente(k, lista){
 
 const fmtObsData = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 const obsExtra = n => (n.obsx || []).map(o => `<div class="obsx">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i></div>`).join("");
-const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> <button class="btn xs" data-act="ped-nm" data-id="${esc(n.id)}" title="Pedir NF e MTR por WhatsApp (caçamba/granel ou sem contagem de fardos)">Pedir NF/MTR</button> ` : ""}${k === "notas" ? `<button class="btn xs" data-act="nf-compl" data-id="${esc(n.id)}" title="Somar uma NF complementar nesta mesma entrada">NF complementar</button> <button class="btn xs" data-act="viag-lig" data-id="${esc(n.id)}" title="Ligar esta viagem à NF de outra coleta (ou marcar como parcial)">${n.liga ? "NF ligada" : "Ligar à NF"}</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
+const exAc = (k, n) => `<td class="ac">${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> <button class="btn xs" data-act="ped-nm" data-id="${esc(n.id)}" title="Pedir NF e MTR por WhatsApp (caçamba/granel ou sem contagem de fardos)">Pedir NF/MTR</button> <button class="btn xs" data-act="env-vlia" data-id="${esc(n.id)}" title="Abrir no WhatsApp o aviso do carregamento para a Veolia">Enviar Veolia</button> ` : ""}${k === "notas" ? `<button class="btn xs" data-act="nf-compl" data-id="${esc(n.id)}" title="Somar uma NF complementar nesta mesma entrada">NF complementar</button> <button class="btn xs" data-act="viag-lig" data-id="${esc(n.id)}" title="Ligar esta viagem à NF de outra coleta (ou marcar como parcial)">${n.liga ? "NF ligada" : "Ligar à NF"}</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button></td>`;
 const nfLink = nf => !nf ? `<span class="badge b-warn" title="NF ainda não emitida">Sem NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
 const stBadge = n => n.status === "Cancelada" ? ` <span class="badge b-err">Cancelada</span>` : "";
 const hh2 = (a, b) => (a || b) ? `${esc(a) || "—"} → ${esc(b) || "—"}` : "—";
@@ -4939,6 +4940,24 @@ async function carBalPedido(modo){
   window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
 }
 /* Pedido de NF e MTR direto da Base Diária (caçamba/granel ou coleta sem contagem de fardos): materiais e kg digitados */
+/* Aviso do carregamento para a Veolia (WhatsApp), montado com os dados da nota da Base Diária */
+async function enviarVeoliaNota(n){
+  if (!n) return;
+  const campo = (t, v) => v && String(v).trim() ? t + ": " + String(v).trim() + "\n" : "";
+  const kgDe = x => { const u = String(x.u || "").toLowerCase(), q = Number(x.q) || 0; return u === "kg" ? q : /^t(on)?/.test(u) ? q * 1000 : 0; };
+  const ml = (n.mats || []).filter(x => x && x.m), temKg = ml.length && ml.every(x => kgDe(x) > 0);
+  const total = Number(n.peso) || Number(n.pesoRfid) || ml.reduce((t, x) => t + kgDe(x), 0);
+  let linhas;
+  if (temKg){
+    let por = {}; ml.forEach(x => { por[x.m] = (por[x.m] || 0) + kgDe(x); }); por = dividirCR30(por, n.cliente);
+    const rf = regraFluffy(por);
+    linhas = rf ? Object.keys(por).filter(m => m !== rf.kf && m !== rf.kl).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg").concat(["• " + rf.kf.replace(/\s*\(.*$/, "") + " " + rf.fer + " - Fluffy: " + fmtNum(rf.flu) + " kg"]) : Object.keys(por).sort((x, y) => por[y] - por[x]).map(m => "• " + m + ": " + fmtNum(Math.round(por[m])) + " kg");
+  } else linhas = ml.map(x => "• " + x.m + ": " + (kgDe(x) > 0 ? fmtNum(Math.round(kgDe(x))) + " kg" : fmtNum(x.q) + " " + (x.u || "fardos")));
+  const txt = "Carregamento - Data: " + fmtDiaKey(n.data || diaKey(new Date())) + "\n" + campo("Empresa", n.cliente) + campo("Placa", String(n.placa || "").replace(/[\s-]/g, "")) + (linhas.length ? "\nMateriais:\n" + linhas.join("\n") + "\n" : "") + (total > 0 ? "\nPeso total: " + fmtNum(Math.round(total)) + " kg" : "");
+  try { await navigator.clipboard.writeText(txt); } catch (e) {}
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+  aviso("Aviso para a Veolia aberto no WhatsApp (e copiado)");
+}
 async function pedirNfMtr(n){
   if (!n) return;
   if (!ehAdmin){ aviso("Seu usuário é somente consulta.", true); return; }
