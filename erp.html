@@ -2871,7 +2871,7 @@ function montarViewCerts(){
     <div id="cdErro"></div>
     <div class="toolbar"><select class="input" id="cdCliSel" style="max-width:220px"></select><select class="input" id="cdStSel" style="max-width:190px"><option value="">Todos os status</option><option value="falta">Falta CDF</option><option value="ok">Completo</option><option value="sem">Sem MTR</option></select>
       <input class="input" id="cdQ" placeholder="Buscar MTR, NF ou CDF" style="max-width:220px">
-      <button class="btn sm pri" data-cbtn="pdf" data-cadm="1">Subir PDF do CDF</button><input type="file" id="cdFile" accept=".pdf,application/pdf" class="hide">
+      <button class="btn sm pri" data-cbtn="pdf" data-cadm="1">Subir PDF do CDF</button><input type="file" id="cdFile" accept=".pdf,application/pdf" class="hide" multiple>
       <button class="btn sm" data-cbtn="exportar">Exportar pendências (.xlsx)</button><span class="muted" id="cdInfo"></span></div>
     <h3 style="margin:14px 0 6px">Falta CDF · por cliente</h3><div id="cdPend"></div>
     <h3 style="margin:22px 0 6px">Todos os MTRs</h3>
@@ -2885,7 +2885,7 @@ function montarViewCerts(){
     else if (op === "baixa") run(() => baixaCDF(b.dataset.mtr));
     else if (op === "vermtr"){ const n = expNotas.find(x => x.id === b.dataset.nid); if (n) run(() => abrirArquivos(n, "mtr")); }
   });
-  $("cdFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(() => lerCDFpdf(f)); });
+  $("cdFile").addEventListener("change", e => { const fs = Array.from(e.target.files || []); e.target.value = ""; if (fs.length === 1) run(() => lerCDFpdf(fs[0])); else if (fs.length) run(() => lerCDFpdfs(fs)); });
   $("cdCliSel").addEventListener("change", e => { cdCli = e.target.value; renderCerts(); });
   $("cdStSel").addEventListener("change", e => { cdSt = e.target.value; renderCerts(); });
   $("cdQ").addEventListener("input", e => { cdQ = e.target.value; renderCerts(); });
@@ -2969,6 +2969,32 @@ async function lerCDFpdf(arq){
   const sel = ach.filter((m, i) => r["m" + i]);
   await gravarLote(sel, (b, m) => b.set(doc(db, COL_CDF, m), { mtr: m, cdf: String(r.cdf).trim(), data: r.data || "", origem: "pdf · " + arq.name, baixado_por: (auth.currentUser || {}).email || "", baixado_em: serverTimestamp() }));
   aviso("Baixa gravada em " + fmtNum(sel.length) + " MTR(s) ✔");
+}
+async function lerCDFpdfs(arqs){
+  const sab = new Set(cdfLinhas().filter(l => l.mtr).map(l => l.mtr)), info = {}; cdfLinhas().forEach(l => { if (l.mtr && !info[l.mtr]) info[l.mtr] = l; });
+  const blocos = [], falhas = [], vistos = new Set();
+  for (const a of arqs){
+    try {
+      const t = await textoPDF(a);
+      if (t.replace(/\s/g, "").length < 20){ falhas.push(a.name + " (sem texto, parece escaneado)"); continue; }
+      const f = cdfAchaCampos(t), ach = f.mtrs.filter(m => sab.has(m) && !vistos.has(m));
+      if (!ach.length){ falhas.push(a.name + " (nenhum MTR do sistema)"); continue; }
+      ach.forEach(m => vistos.add(m)); blocos.push({ a, f, ach });
+    } catch (e){ falhas.push(a.name + " (erro ao ler)"); }
+  }
+  if (!blocos.length) throw new Error("Não achei MTR do sistema em nenhum dos " + arqs.length + " PDFs." + (falhas.length ? " " + falhas.join("; ") : ""));
+  const r = await abrirModal({ titulo: "Baixa de CDF · " + blocos.length + " certificado(s)", ok: "Dar baixa em todos",
+    html: `<div class="txt">Confira cada certificado. Desmarque o MTR que não deve receber a baixa.</div>` +
+      blocos.map((b, i) => `<div style="margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><b>${esc(b.a.name)}</b>
+        <label>Número do CDF</label><input class="input" data-mf="c${i}" value="${esc(b.f.cdf || "")}" maxlength="40">
+        <label>Data de emissão</label><input class="input" type="date" data-mf="d${i}" value="${esc(b.f.data || "")}">
+        ${b.ach.map((m, j) => `<label class="ck"><input type="checkbox" data-mf="m${i}_${j}" ${cdfDocs[m] ? "" : "checked"}> ${esc(m)} · ${esc(info[m].cliente)} · NF ${esc(info[m].nf)} · ${fmtIso(info[m].data)}${cdfDocs[m] ? ` <span class="warn">(já tem CDF)</span>` : ""}</label>`).join("")}</div>`).join("") +
+      (falhas.length ? `<div class="txt warn">Não lidos (use “Dar baixa” em cada MTR): ${esc(falhas.join("; "))}</div>` : ""),
+    validar: d => { for (let i = 0; i < blocos.length; i++){ if (blocos[i].ach.some((m, j) => d["m" + i + "_" + j]) && !String(d["c" + i] || "").trim()) return "Informe o número do CDF de " + blocos[i].a.name + "."; } return blocos.some((b, i) => b.ach.some((m, j) => d["m" + i + "_" + j])) ? "" : "Marque pelo menos um MTR."; } });
+  if (!r) return;
+  const itens = []; blocos.forEach((b, i) => b.ach.forEach((m, j) => { if (r["m" + i + "_" + j]) itens.push({ m, cdf: String(r["c" + i]).trim(), data: r["d" + i] || "", arq: b.a.name }); }));
+  await gravarLote(itens, (b, x) => b.set(doc(db, COL_CDF, x.m), { mtr: x.m, cdf: x.cdf, data: x.data, origem: "pdf · " + x.arq, baixado_por: (auth.currentUser || {}).email || "", baixado_em: serverTimestamp() }));
+  aviso("Baixa gravada em " + fmtNum(itens.length) + " MTR(s) de " + fmtNum(blocos.length) + " certificado(s) ✔");
 }
 async function exportarPendCDF(){
   await carregarXLSX();
