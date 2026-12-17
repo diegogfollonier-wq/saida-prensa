@@ -2316,6 +2316,47 @@ function valorEstimado(mats){
   for (const m of mats){ const pr = mapa[chaveMat(m.m)]; if (pr === undefined || m.u !== "kg") return null; total += m.q * pr; }
   return Math.round(total * 100) / 100;
 }
+// Resumo de vendas para o agente: agregado, sem placa/MTR/obs/senha.
+function publicarVendasResumo(){
+  try {
+    const precos = {}; expPrecos.forEach(x => { precos[chaveMat(x.material)] = Number(x.preco || 0); });
+    const notas = expNotas.filter(n => n.status !== "Cancelada");
+    const porMat = {}, porCli = {};
+    let totalValor = 0, totalKg = 0, comValor = 0, semValor = 0, semValorKg = 0, de = "", ate = "";
+    notas.forEach(n => {
+      const kgNota = Number(n.peso || 0), valor = n.valor == null ? null : Number(n.valor);
+      totalKg += kgNota;
+      if (valor == null) { semValor++; semValorKg += kgNota; } else { comValor++; totalValor += valor; }
+      if (n.data) { if (!de || n.data < de) de = n.data; if (!ate || n.data > ate) ate = n.data; }
+      const cli = n.cliente || "Sem cliente";
+      const c = porCli[cli] ||= { cliente: cli, notas: 0, kg: 0, valorRs: 0, notasSemValor: 0 };
+      c.notas++; c.kg += kgNota; if (valor == null) c.notasSemValor++; else c.valorRs += valor;
+      const mats = (n.mats || []).filter(m => m && m.m && m.u === "kg" && Number(m.q) > 0);
+      // Rateio do valor da nota entre materiais: peso x preco atual; nota de 1 material fica inteira nele.
+      let somaPesoPreco = 0;
+      mats.forEach(m => { const pr = precos[chaveMat(m.m)]; if (pr !== undefined) somaPesoPreco += Number(m.q) * pr; });
+      mats.forEach(m => {
+        const k = chaveMat(m.m), kg = Number(m.q), pr = precos[k];
+        const o = porMat[k] ||= { material: m.m, kg: 0, valorRs: 0, notas: 0, precoAtualRsKg: pr === undefined ? null : pr, valorSemRateioKg: 0 };
+        o.kg += kg; o.notas++;
+        if (valor != null) {
+          if (mats.length === 1) o.valorRs += valor;
+          else if (pr !== undefined && somaPesoPreco > 0) o.valorRs += valor * (kg * pr) / somaPesoPreco;
+          else o.valorSemRateioKg += kg;
+        }
+      });
+    });
+    const r2 = v => Math.round(v * 100) / 100;
+    window.VENDAS_RESUMO = {
+      fonte: "notas/coletas carregadas no ERP (expedicao_notas) + tabela de precos",
+      periodo: { de, ate }, notas: notas.length, notasComValor: comValor, notasSemValor: semValor, kgSemValor: Math.round(semValorKg),
+      totalKg: Math.round(totalKg), totalValorRs: r2(totalValor),
+      porMaterial: Object.values(porMat).map(o => ({ material: o.material, kg: Math.round(o.kg), valorRs: r2(o.valorRs), precoMedioRsKg: o.kg > 0 && o.valorRs > 0 ? Math.round((o.valorRs / o.kg) * 10000) / 10000 : null, precoAtualRsKg: o.precoAtualRsKg, notas: o.notas, kgSemRateioValor: Math.round(o.valorSemRateioKg) })).sort((a, b) => b.valorRs - a.valorRs),
+      porCliente: Object.values(porCli).map(c => ({ cliente: c.cliente, notas: c.notas, kg: Math.round(c.kg), valorRs: r2(c.valorRs), notasSemValor: c.notasSemValor })).sort((a, b) => b.valorRs - a.valorRs).slice(0, 40),
+      precosAtuais: expPrecos.map(x => ({ material: x.material, precoRsKg: Number(x.preco || 0) }))
+    };
+  } catch (e) {}
+}
 const CLI_ALIAS = { "Wise": "Wise Plásticos", "MV Plásticos": "MV Indústria" };
 const hhmm = d => d ? hms(d).slice(0, 5) : "";
 const nf6 = v => { const d = String(v || "").replace(/\D/g, ""); return d ? d.padStart(6, "0") : ""; };
@@ -6681,14 +6722,14 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(collection(db, COL_EXP), snap => {
     expNotas = []; expErro = "";
     snap.forEach(dc => expNotas.push(paraLocal(dc.id, dc.data())));
-    try { window.COLETAS_RESUMO = { pronto: true, lista: expNotas.filter(n => n.status !== "Cancelada").map(n => ({ cliente: n.cliente || "", data: n.data || "", placa: n.placa || "", nf: n.nf || "", mtr: n.mtr || "", peso: Number(n.peso || 0), status: n.status || "", materiais: (n.mats || []).map(m => m && m.m ? String(m.m) : "").filter(Boolean).join(", ") })) }; } catch (e) {}
-    syncFlags.exp = true; renderExpTodas(); agendarSync(); autoMateriaisAgendar();
+    try { window.COLETAS_RESUMO = { pronto: true, lista: expNotas.filter(n => n.status !== "Cancelada").map(n => ({ cliente: n.cliente || "", data: n.data || "", placa: n.placa || "", nf: n.nf || "", mtr: n.mtr || "", peso: Number(n.peso || 0), valorRs: n.valor == null ? null : Number(n.valor), status: n.status || "", materiais: (n.mats || []).map(m => m && m.m ? String(m.m) : "").filter(Boolean).join(", ") })) }; } catch (e) {}
+    syncFlags.exp = true; publicarVendasResumo(); renderExpTodas(); agendarSync(); autoMateriaisAgendar();
   }, err => { console.error("Erro " + COL_EXP + ":", err); expErro = err && err.message ? err.message : String(err); renderExpTodas(); }));
 
   unsubs.push(onSnapshot(collection(db, COL_PRECOS), snap => {
     expPrecos = []; expErroPrecos = "";
     snap.forEach(dc => { const d = dc.data(); expPrecos.push({ id: dc.id, material: d.material || dc.id, preco: Number(d.preco || 0), codigo: d.codigo || "", unidade: d.unidade || "kg", obs: d.obs || "" }); });
-    renderPrecos(); agendarSync();
+    publicarVendasResumo(); renderPrecos(); agendarSync();
   }, err => { console.error("Erro " + COL_PRECOS + ":", err); expErroPrecos = err && err.message ? err.message : String(err); renderPrecos(); }));
 
 
@@ -6798,14 +6839,14 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); aplicarPerm(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; window.COLETAS_RESUMO = null; window.MUSE_SESSAO = null; window.MUSE_TOKEN = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; window.COLETAS_RESUMO = null; window.VENDAS_RESUMO = null; window.MUSE_SESSAO = null; window.MUSE_TOKEN = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
 });
 </script>
 
-<!-- pergunte-ao-muse-v15-sem-sugestoes-somente-saldo: backend erp-agente-diego, teto US$6/mes, outros usuarios 4/dia; bloco isolado -->
+<!-- pergunte-ao-muse-v16-limite5-saldo-por-usuario: backend erp-agente-diego, teto US$6/mes, admin ve total, outros usuarios 5/dia e veem so o saldo deles; bloco isolado -->
 <style>
 #museBalao{position:fixed;z-index:9000;display:none;align-items:center;gap:7px;height:44px;padding:4px 5px 4px 6px;border-radius:14px;background:linear-gradient(90deg,#1c2b36,#243847 55%,#2c4457);border:1px solid #7fa3bd55;box-shadow:0 8px 24px rgba(0,0,0,.35);color:#e8f0f6;font-family:inherit;box-sizing:border-box}
 #museBalao .muse-robo{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#a8c4d8;display:flex;align-items:center;justify-content:center}
@@ -7700,6 +7741,7 @@ onAuthStateChanged(auth, user => {
           estoque:cwCardsSeguro(),
           clientes:clientes.slice(0,80),
           coletasRecentes:coletas.slice(0,150),
+          vendas:window.VENDAS_RESUMO||null,
           aprendizadoNesteNavegador:aprendizado()
         };
       }catch(e){return {};}
@@ -7714,8 +7756,10 @@ onAuthStateChanged(auth, user => {
           body:JSON.stringify({pergunta:q,aba:nomeTela(telaAtual()),contexto:contextoAgente()})});
       }).then(function(r){
         return r.json().catch(function(){return {};}).then(function(j){
-          var saldo=String(j.avisoSaldoMes||'');
-          function semSaldo(t){t=String(t||'');if(saldo)t=t.split(saldo).join('');return t.replace(/\n{3,}/g,'\n\n').trim();}
+          var saldo=String(j.saldoQuadro||'');
+          if(!saldo&&j.avisoSaldoMes){var mm=String(j.avisoSaldoMes).match(/(\d+) de (\d+)/);if(mm)saldo=mm[1]+' perguntas de '+mm[2];}
+          if(!saldo&&typeof j.perguntasRestantesHoje==='number'&&j.limiteDiario)saldo=j.perguntasRestantesHoje+' perguntas de '+j.limiteDiario+' hoje';
+          function semSaldo(t){t=String(t||'');[j.avisoSaldoMes,j.avisoLimiteDiario,j.saldoQuadro].forEach(function(x){if(x)t=t.split(String(x)).join('');});return t.replace(/Saldo do mês:[^\n]*/g,'').replace(/Você tem mais \d+ perguntas? hoje\. Amanhã renova\./g,'').replace(/Essa foi sua última pergunta de hoje\. Amanhã renova\./g,'').replace(/\n{3,}/g,'\n\n').trim();}
           if(!r.ok){var err=new Error(semSaldo(j.erro||('erro '+r.status)));err.saldoMes=saldo;throw err;}
           return {texto:semSaldo(j.resposta||'O agente não retornou resposta.'),saldoMes:saldo};
         });
@@ -7736,8 +7780,7 @@ onAuthStateChanged(auth, user => {
         function mostrarSaldo(saldo){
           var caixa=document.getElementById('museSaldoMes');
           if(!caixa||!saldo)return;
-          var m=String(saldo).match(/(\d+) de (\d+)/);
-          caixa.textContent=m?(m[1]+' perguntas de '+m[2]):saldo;
+          caixa.textContent=String(saldo);
           caixa.style.display='block';
         }
         function enviar(q){
