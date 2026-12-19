@@ -6043,22 +6043,25 @@ function renderHoje2(){
   if (P.mtrDup) att.push(["", P.mtrDup + " MTR(s) duplicado(s) em mais de um carregamento", "expNotas"]);
   if (P.recentes) att.push(["w", P.recentes + " divergência(s) recente(s) a conferir", "expNotas"]);
   const abt = (cor, ic, l, v, vv, bd) => `<button class="ac-b" style="--kc:${cor}" data-v="${vv}"${bd ? ` data-bd="${bd}"` : ""}><span class="ic">${ic}</span><span class="tx"><span class="l">${l}</span><b>${v}</b></span></button>`;
+  /* Enquanto os dados não chegam do Firestore, mostrar "carregando…" em vez de número transitório/errado */
+  const carregandoExp = !syncFlags.exp && !expErro, carregandoEst = !ecPronto, CARG = "carregando…";
+  const vExp = x => carregandoExp ? CARG : x;
   const nDiv = P.divergencias != null ? P.divergencias : (P.divs || 0) + (P.diverg || 0), VE = (typeof visaoEstDia === "function") ? visaoEstDia() : null;
   const nEst = VE && VE.tot != null ? Math.round(VE.tot) : estoque.length, kgEst = VE && VE.kg ? VE.kg : estoque.reduce((t, e) => t + (Number(e.peso) || 0), 0);
-  const acaoRapida = abt(P.total ? "#ef5350" : "#34d27b", P.total ? "⚠️" : "✅", "Pendências", P.total, "expNotas", "pend") + abt(aguardandoNf ? "#f5b84a" : "#34d27b", "🧾", "Aguardando NF", aguardandoNf, "expNotas", "pend") + abt(nDiv ? "#ef5350" : "#34d27b", "⚖️", "Divergências", nDiv, "expNotas", "pend") + abt("#5EAAEC", "🚚", "Caminhões hoje", camHoje, "expNotas") + abt("#34d27b", "📤", "Expedido hoje", fmtNum(Math.round(kg)) + " kg", "expNotas") + abt("#5EAAEC", "📦", "Estoque", fmtNum(nEst) + " fardos", "estoque");
+  const acaoRapida = abt(P.total ? "#ef5350" : "#34d27b", P.total ? "⚠️" : "✅", "Pendências", vExp(P.total), "expNotas", "pend") + abt(aguardandoNf ? "#f5b84a" : "#34d27b", "🧾", "Aguardando NF", vExp(aguardandoNf), "expNotas", "pend") + abt(nDiv ? "#ef5350" : "#34d27b", "⚖️", "Divergências", vExp(nDiv), "expNotas", "pend") + abt("#5EAAEC", "🚚", "Caminhões hoje", vExp(camHoje), "expNotas") + abt("#34d27b", "📤", "Expedido hoje", vExp(fmtNum(Math.round(kg)) + " kg"), "expNotas") + abt("#5EAAEC", "📦", "Estoque", carregandoEst ? CARG : fmtNum(nEst) + " fardos", "estoque");
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
   <div class="hj-sec">Hoje · ${esc(dt)}</div>
   <div class="hj-k"><button class="hj-kb" data-v="log"><span>Sistema</span><b style="color:${off ? "var(--err)" : "var(--ok)"}">${off ? "Sem conexão" : "Conectado"}</b><span>${esc(live)}</span></button>
-   <button class="hj-kb" data-v="expNotas"><span>Caminhões hoje</span><b>${camHoje}</b><span>na Base Diária</span></button>
-   <button class="hj-kb" data-v="expNotas"><span>Expedido hoje</span><b>${fmtNum(Math.round(kg))} kg</b><span>na Base Diária</span></button>
-   <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${P.total}</b><span>${P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
+   <button class="hj-kb" data-v="expNotas"><span>Caminhões hoje</span><b>${vExp(camHoje)}</b><span>na Base Diária</span></button>
+   <button class="hj-kb" data-v="expNotas"><span>Expedido hoje</span><b>${vExp(fmtNum(Math.round(kg)) + " kg")}</b><span>na Base Diária</span></button>
+   <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${vExp(P.total)}</b><span>${carregandoExp ? "buscando os dados" : P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
   <div class="hj-acao">${acaoRapida}</div>
   <div class="hj-sec">Áreas</div>
-  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
+  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total && !carregandoExp ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
   <div class="hj-sec">Caminhões do dia</div>
-  ${camLista.length ? `<div class="hj-t">${camLista.map(n => `<button class="hj-truck ${n.nf ? "o" : "e"}" data-v="expNotas"><b>${esc(n.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(n.placa) || "sem placa")} · ${fmtNum(Math.round(Number(n.peso) || 0))} kg</small><small>${n.nf ? "NF " + esc(n.nf) : "aguardando NF"}${n.ent ? " · entrada " + esc(n.ent) : ""}</small></button>`).join("")}</div>` : `<div class="muted">Nenhum caminhão hoje na Base Diária ainda.</div>`}
+  ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : camLista.length ? `<div class="hj-t">${camLista.map(n => `<button class="hj-truck ${n.nf ? "o" : "e"}" data-v="expNotas"><b>${esc(n.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(n.placa) || "sem placa")} · ${fmtNum(Math.round(Number(n.peso) || 0))} kg</small><small>${n.nf ? "NF " + esc(n.nf) : "aguardando NF"}${n.ent ? " · entrada " + esc(n.ent) : ""}</small></button>`).join("")}</div>` : `<div class="muted">Nenhum caminhão hoje na Base Diária ainda.</div>`}
   <div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
-  ${att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div>`;
+  ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div>`;
 }
 const ORG = (() => {
 const sp = t => String(t || "").replace(/\s+/g, " ").trim();
@@ -6870,8 +6873,8 @@ function iniciarListeners(){
   unsubs.push(onSnapshot(collection(db, COL_EC), snap => {
     estContagens = []; estErro = ""; ecPronto = true;
     snap.forEach(dc => { const d = dc.data(), og = d.origem || "", dt = d.data || dc.id; if (/DADOS_COLETAS/i.test(og) || dt > diaKey(new Date())) return; /* ignora o que veio da planilha de vendas e datas futuras */ estContagens.push({ id: dc.id, data: dt, v: d.v || [], origem: og }); });
-    renderXC();
-  }, err => { console.error("Erro " + COL_EC + ":", err); estErro = err && err.message ? err.message : String(err); renderXC(); }));
+    renderXC(); try { renderHoje(); } catch (e) {}
+  }, err => { console.error("Erro " + COL_EC + ":", err); estErro = err && err.message ? err.message : String(err); ecPronto = true; renderXC(); try { renderHoje(); } catch (e) {} }));
 
   unsubs.push(onSnapshot(query(collection(db, "logs_bloqueios"), orderBy("criado_em", "desc"), limit(500)), snap => {
     logs = [];
@@ -6979,7 +6982,7 @@ onAuthStateChanged(auth, user => {
     iniciarListeners(); aplicarPerm(); irPara(viewAtual);
   } else {
     unsubs.forEach(u => u()); unsubs = [];
-    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; window.COLETAS_RESUMO = null; window.VENDAS_RESUMO = null; window.MUSE_SESSAO = null; window.MUSE_TOKEN = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false;
+    estoque = []; estoqueMapa = {}; movs = []; logs = []; confs = []; cargasMovs = []; prensaMovs = []; infoCargas = {}; expNotas = []; expPrecos = []; pvDocs = []; pesDocs = []; balEv = []; balApr = {}; balCarga = {}; carEstado = null; carHist = []; portalCli = []; portalPub = {}; portalPed = []; estContagens = []; cdfDocs = {}; cdfPronto = false; try { window.CDF_RESUMO = null; window.COLETAS_RESUMO = null; window.VENDAS_RESUMO = null; window.MUSE_SESSAO = null; window.MUSE_TOKEN = null; } catch (e) {} mtrDocs = {}; edLim = {}; progs = []; syncFlags.car = syncFlags.info = syncFlags.exp = false; ecPronto = false;
     $("telaErp").style.display = "none"; $("telaLogin").style.display = "flex";
     $("senhaInput").value = "";
   }
