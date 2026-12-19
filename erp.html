@@ -2031,9 +2031,34 @@ function grupoInfo(n){
   const vs = [n].concat(f).map(x => x.veolia).filter(v => v != null), soma = vs.reduce((a, b) => a + b, 0);
   return { f, soma, temV: vs.length > 0, falta: n.peso ? n.peso - soma : 0 };
 }
+/* MTR duplicado (Crítico 19/12/2026): mesmo número de MTR em mais de um carregamento ativo.
+   Viagens ligadas à mesma NF (principal/filha) e a mesma NF repetida não contam como duplicidade.
+   Só sinaliza na tela; nenhum dado é alterado. */
+function mtrsDuplicados(){
+  const mapa = new Map();
+  expNotas.forEach(n => {
+    if (n.status === "Cancelada") return;
+    Array.from(new Set(String(n.mtr || "").match(/\d{8,}/g) || [])).forEach(m => {
+      if (!mapa.has(m)) mapa.set(m, []);
+      mapa.get(m).push(n);
+    });
+  });
+  const out = [];
+  mapa.forEach((ns, m) => {
+    if (ns.length < 2) return;
+    const grupos = new Set(ns.map(n => { const pr = principalDe(n); return pr ? pr.id : n.id; }));
+    if (grupos.size < 2) return;
+    const nfs = new Set(ns.map(n => String(n.nf || "")).filter(Boolean));
+    if (nfs.size === 1 && ns.every(n => n.nf)) return;
+    out.push({ mtr: m, notas: ns.slice().sort((a, b) => String(a.data || "") < String(b.data || "") ? -1 : 1) });
+  });
+  return out.sort((a, b) => String(a.notas[a.notas.length - 1].data || "") < String(b.notas[b.notas.length - 1].data || "") ? 1 : -1);
+}
+const mtrDupDe = n => mtrsDuplicados().filter(g => g.notas.some(x => x.id === n.id));
 function pendNota(n){
   const p = [];
   if (n.status === "Cancelada") return p;
+  mtrDupDe(n).forEach(() => p.push(["e", "MTR duplicado", ""]));
   const pr = principalDe(n), gi = grupoInfo(n);
   if (gi && n.parcial && gi.temV && n.peso && gi.falta > n.peso * 0.015) p.push(["w", "Parcial · faltam " + fmtNum(Math.round(gi.falta)) + " kg", ""]);
   if (pr && pr.nf){
@@ -2068,10 +2093,10 @@ function expLinhasNotas(l){
     const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span></div>`;
     const linhas = ln.map((n, idx) => { const alt = idx % 2 ? " bd-alt" : "";
       const pd = pendNota(n), dif = (n.veolia != null && n.peso) ? n.veolia - n.peso : null, difPct = dif != null && n.peso ? Math.abs(dif) / n.peso * 100 : 0;
-      const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="Clique para carregar o documento que falta">${x[1]} ＋</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
+      const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="${x[1] === "MTR duplicado" ? "Mesmo MTR em mais de um carregamento. Confira na aba Pendências" : "Clique para carregar o documento que falta"}">${x[1]}${x[2] ? " ＋" : ""}</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
-      return `<tr class="bd-acoes${alt}"><td colspan="13"><div class="bd-acoes-linha">${exAcBtns("notas", n)}</div></td></tr><tr class="${n.status === "Cancelada" ? "dim" : ""}${alt}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono">${esc(n.mtr) || "—"}</td><td>${(() => { const pr = principalDe(n), gi = grupoInfo(n); return pr ? `<span class="muted" title="Mesma NF de outra viagem">↳</span> ${nfLink(pr.nf)}<div class="muted" style="font-size:11px">viagem da NF</div>` : nfLink(n.nf) + (gi && gi.f.length ? `<div class="muted" style="font-size:11px">${gi.f.length + 1} viagens</div>` : "") + (n.compl || []).map((c, i) => `<div class="muted" style="font-size:11px" title="NF complementar">+ <button class="lnk mono" data-nf="${esc(c.nf)}">${esc(c.nf)}</button> ${fmtNum(c.peso)} kg <button class="lnk" data-act="compl-del" data-id="${esc(n.id)}" data-idx="${i}" title="Remover esta NF complementar" style="color:var(--err)">✕</button></div>`).join(""); })()}</td>
+      return `<tr class="bd-acoes${alt}"><td colspan="13"><div class="bd-acoes-linha">${exAcBtns("notas", n)}</div></td></tr><tr class="${n.status === "Cancelada" ? "dim" : ""}${alt}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono"${pd.some(x => x[1] === "MTR duplicado") ? ' style="color:var(--err);font-weight:700" title="MTR duplicado: mesmo número em mais de um carregamento"' : ""}>${esc(n.mtr) || "—"}</td><td>${(() => { const pr = principalDe(n), gi = grupoInfo(n); return pr ? `<span class="muted" title="Mesma NF de outra viagem">↳</span> ${nfLink(pr.nf)}<div class="muted" style="font-size:11px">viagem da NF</div>` : nfLink(n.nf) + (gi && gi.f.length ? `<div class="muted" style="font-size:11px">${gi.f.length + 1} viagens</div>` : "") + (n.compl || []).map((c, i) => `<div class="muted" style="font-size:11px" title="NF complementar">+ <button class="lnk mono" data-nf="${esc(c.nf)}">${esc(c.nf)}</button> ${fmtNum(c.peso)} kg <button class="lnk" data-act="compl-del" data-id="${esc(n.id)}" data-idx="${i}" title="Remover esta NF complementar" style="color:var(--err)">✕</button></div>`).join(""); })()}</td>
         <td class="num"><b>${principalDe(n) ? "—" : fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}${(() => { const gi = grupoInfo(n); return gi && gi.f.length && gi.temV ? `<div class="muted" style="font-size:11px" title="Soma das viagens ligadas">soma ${fmtNum(gi.soma)}</div>` : ""; })()}</td><td class="num" style="${difG(n).pct > 1.5 ? "color:var(--err)" : ""}">${difG(n).d != null ? (difG(n).d > 0 ? "+" : "") + fmtNum(difG(n).d) : "—"}${(() => { const c = confPesos(n); return c.alerta ? `<div style="font-size:11px;color:var(--err);font-weight:700" title="NF, ticket, app e RFID diferem em mais de ${CONF_PESO_KG} kg. Abra a nota para ver.">⚠ ${fmtNum(Math.round(c.spread))} kg</div>` : ""; })()}</td><td class="num">${brl(n.valor)}</td>
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
         <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td></tr>`;
@@ -2484,8 +2509,20 @@ function renderPend(){
   const nfSemCarga = primeira ? expNotas.filter(n => n.status !== "Cancelada" && n.data >= primeira && !n.carga_id && !ligadas.has(n.id)).sort((a, b) => a.data < b.data ? 1 : -1) : [];
   const diverg = expNotas.filter(n => n.status !== "Cancelada" && n.pesoRfid != null && n.peso > 0 && Math.abs(n.peso - n.pesoRfid) / n.peso > 0.03);
   const pendEmi = expNotas.filter(n => n.status !== "Cancelada" && !n.nf).sort((a, b) => a.data < b.data ? 1 : -1);
-  const divs = divsAtivas(), total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length;
-  try { const camH = caminhoesHojeBase(); window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, aguardandoNf: pendEmi.length, nfSemCarga: nfSemCarga.length, diverg: diverg.length, divergencias: divs.length + diverg.length, caminhoesHoje: camH.length, expedidoHojeKg: camH.reduce((t, n) => t + (Number(n.peso) || 0), 0) }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
+  const divs = divsAtivas();
+  /* Crítico 19/12/2026: Pendências também cobrem o mês corrente/recente (últimos 60 dias),
+     não só as divergências antigas com a planilha. MTR duplicado entra como divergência. */
+  const mtrDup = mtrsDuplicados();
+  const jaContadas = new Set([].concat(divs.map(it => it.n.id), nfSemCarga.map(n => n.id), diverg.map(n => n.id), pendEmi.map(n => n.id), mtrDup.flatMap(g => g.notas.map(n => n.id))));
+  const hjPend = diaKey(new Date()), desdePend = addDiasIso(hjPend, -60);
+  const recentes = expNotas.filter(n => n.status !== "Cancelada" && n.data && n.data >= desdePend && n.data <= hjPend && !jaContadas.has(n.id)).map(n => {
+    const motivos = [];
+    if (!n.mtr && !principalDe(n)) motivos.push("Sem MTR");
+    try { const c = confPesos(n); if (c.alerta) motivos.push("pesos diferem " + fmtNum(Math.round(c.spread)) + " kg (NF × ticket/app/RFID)"); } catch (e) {}
+    return { n, motivos };
+  }).filter(x => x.motivos.length).sort((a, b) => a.n.data < b.n.data ? 1 : -1);
+  const total = semNf.length + nfSemCarga.length + diverg.length + pendEmi.length + divs.length + mtrDup.length + recentes.length;
+  try { const camH = caminhoesHojeBase(); window.PEND_RESUMO = { total, semNf: semNf.length, divs: divs.length, pendEmi: pendEmi.length, aguardandoNf: pendEmi.length, nfSemCarga: nfSemCarga.length, diverg: diverg.length, mtrDup: mtrDup.length, recentes: recentes.length, divergencias: divs.length + diverg.length + mtrDup.length + recentes.length, caminhoesHoje: camH.length, expedidoHojeKg: camH.reduce((t, n) => t + (Number(n.peso) || 0), 0) }; if (typeof renderHoje === "function") renderHoje(); } catch (e) { console.warn("resumo:", e); }
   const bn = $("bdPendN"); if (bn){ bn.textContent = total; bn.classList.toggle("hide", !total); }
   const nb = $("navPend"); if (nb){ nb.textContent = total; nb.classList.toggle("hide", !total); }
   const redHtml = divs.length ? `<div class="panel" style="border-color:var(--err);margin-bottom:14px"><b style="color:var(--err)">Divergências a conferir com a planilha (${divs.length})</b><div class="muted" style="font-size:12.5px;margin:2px 0 6px">Cada item pede a senha para alterar. Escolha: alterar à mão, usar o valor da planilha ou ignorar (pede justificativa e a linha deixa de ficar vermelha).</div>`
@@ -2498,6 +2535,8 @@ function renderPend(){
   const bloco = (titulo, dica, linhas) => linhas.length ? `<div style="margin-top:10px"><b>${titulo}</b> <span class="badge b-warn">${linhas.length}</span><div class="muted" style="font-size:12.5px;margin:2px 0 6px">${dica}</div>${linhas.slice(0, 12).join("")}${linhas.length > 12 ? `<div class="muted">… e mais ${linhas.length - 12}</div>` : ""}</div>` : "";
   const lin = (txt, btn) => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${txt}</span>${btn || ""}</div>`;
   box.innerHTML = redHtml + ignHtml + (total > divs.length ? `<div class="panel" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">Pendências (${total - divs.length})</b>` : "<div>")
+    + bloco("MTR duplicado", "Mesmo número de MTR ligado a mais de um carregamento. Confira qual nota está com o MTR errado; o sistema só sinaliza, não altera o dado.", mtrDup.map(g => lin(`<span style="color:var(--err);font-weight:700">MTR ${esc(g.mtr)}</span> em ${g.notas.length} carregamentos: ` + g.notas.map(n => `${fmtCurto(n.data)} · NF ${esc(n.nf || "—")} · ${esc(n.cliente)}`).join(" &nbsp;|&nbsp; "))))
+    + bloco("Divergências recentes (últimos 60 dias)", "Inclui o mês corrente: nota sem MTR e pesos que diferem entre NF, ticket, app de carregamento e RFID.", recentes.map(x => lin(`${fmtCurto(x.n.data)} · NF ${esc(x.n.nf || "—")} · ${esc(x.n.cliente)} · <span style="color:var(--err)">${esc(x.motivos.join("; "))}</span>`)))
     + bloco("Pendente de emissão de NF", "Coletas já lançadas na planilha, com MTR, que ainda não têm número de NF. Quando a NF for lançada na planilha, a nota é completada na próxima importação.", pendEmi.map(n => lin(`${fmtCurto(n.data)} · ${esc(n.cliente)} · ${esc(fmtPlaca(n.placa) || "sem placa")} · MTR ${esc(n.mtr || "—")} · ${fmtNum(n.peso)} kg`)))
     + bloco("Carregamentos sem NF", "Informe o número da NF na aba Carregamentos, no campo NF, e a nota será criada sozinha.", semNf.map(c => { const dc = dadosCarga(c.id).salvo; return lin(`${fmtDiaKey(c.dia)} · ${fmtHora(c.ini)} · ${esc(dc.cliente || "sem cliente")} · ${esc(fmtPlaca(dc.placa) || "sem placa")} · ${fmtNum(c.qtd)} fardos · ${fmtNum(c.peso)} kg`, `<button class="btn xs" data-gocar="${c.dia}">Abrir carregamento</button>`); }))
     + bloco("Notas sem carregamento", "Notas lançadas depois do início do RFID que ainda não foram ligadas a um carregamento.", nfSemCarga.map(n => lin(`${fmtCurto(n.data)} · NF ${esc(n.nf)} · ${esc(n.cliente)} · ${fmtNum(n.peso)} kg`)))
@@ -2925,6 +2964,8 @@ function cdfLinhas(){
     if (!ids.length) out.push({ nid: n.id, mtr: "", nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: null, st: "sem" });
     else ids.forEach(m => { const d = cdfDocs[m] || null; out.push({ nid: n.id, mtr: m, nf: n.nf, cliente: n.cliente || "", data: n.data || "", cdf: d, st: d ? "ok" : "falta", pdf: mtrDocs[m] || ((n.arq && n.arq.mtr > 0) ? { qtd_kg: 0, base: true } : null) }); });
   });
+  const dupMtrs = new Set(mtrsDuplicados().map(g => g.mtr));
+  out.forEach(l => { l.dup = !!(l.mtr && dupMtrs.has(l.mtr)); });
   return out.sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : (a.nf < b.nf ? 1 : -1));
 }
 function publicarCdfResumo(){
@@ -2982,7 +3023,7 @@ function renderCerts(){
   const passa = l => (!cdCli || l.cliente === cdCli) && (!q || pvNorm(l.mtr + " " + l.nf + " " + (l.cdf ? l.cdf.cdf : "")).includes(q));
   const cont = s => todas.filter(l => l.st === s).length;
   { const nb = $("navCdf"); if (nb){ nb.textContent = cont("falta"); nb.classList.toggle("hide", !cont("falta")); } }
-  $("cdInfo").textContent = fmtNum(cont("falta")) + " sem CDF · " + fmtNum(cont("ok")) + " completos · " + fmtNum(cont("sem")) + " sem MTR · " + fmtNum(todas.filter(l => l.mtr && !l.pdf).length) + " MTR(s) sem PDF";
+  $("cdInfo").textContent = fmtNum(cont("falta")) + " sem CDF · " + fmtNum(cont("ok")) + " completos · " + fmtNum(cont("sem")) + " sem MTR · " + fmtNum(todas.filter(l => l.mtr && !l.pdf).length) + " MTR(s) sem PDF" + (todas.some(l => l.dup) ? " · " + fmtNum(new Set(todas.filter(l => l.dup).map(l => l.mtr)).size) + " MTR(s) duplicado(s)" : "");
   const falta = todas.filter(l => l.st === "falta" && passa(l)), grupos = {};
   falta.forEach(l => { (grupos[l.cliente] ||= []).push(l); });
   const nomes = Object.keys(grupos).sort((a, b) => grupos[b].length - grupos[a].length);
@@ -2991,7 +3032,7 @@ function renderCerts(){
     : `<div class="muted">Nenhum MTR pendente${cdCli || cdQ ? " neste filtro" : ""}.</div>`;
   const lista = todas.filter(l => passa(l) && (!cdSt || l.st === cdSt));
   const rot = { ok: "Completo", falta: "Falta CDF", sem: "Sem MTR" }, cor = { ok: "var(--ok)", falta: "var(--warn)", sem: "var(--bad)" };
-  $("cdTodos").innerHTML = lista.length ? lista.map(l => `<tr><td>${fmtIso(l.data)}</td><td>${esc(l.cliente)}</td><td class="mono">${l.nf ? esc(l.nf) : "pend. NF"}</td><td class="mono">${esc(l.mtr || "—")}${l.mtr ? (l.pdf ? ` <span class="muted" title="Confirmado pelo PDF do MTR">· PDF</span>` : ` <span class="warn" title="Número digitado na nota; ainda sem PDF">· digitado</span>`) : ""}</td><td class="num">${l.pdf && l.pdf.qtd_kg ? fmtNum(l.pdf.qtd_kg) : "—"}</td><td class="mono">${l.cdf ? esc(l.cdf.cdf) : "—"}</td><td>${l.cdf && l.cdf.data ? fmtIso(l.cdf.data) : "—"}</td><td style="color:${cor[l.st]}">${rot[l.st]}</td><td class="ac" style="white-space:nowrap">${l.mtr ? `<button class="btn xs" data-cbtn="vermtr" data-nid="${esc(l.nid)}" title="Abrir o MTR carregado nesta nota">Ver MTR</button> <button class="btn xs" data-cbtn="baixa" data-cadm="1" data-mtr="${esc(l.mtr)}">${l.cdf ? "Editar" : "Dar baixa"}</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">Nada para mostrar.</td></tr>`;
+  $("cdTodos").innerHTML = lista.length ? lista.map(l => `<tr><td>${fmtIso(l.data)}</td><td>${esc(l.cliente)}</td><td class="mono">${l.nf ? esc(l.nf) : "pend. NF"}</td><td class="mono">${esc(l.mtr || "—")}${l.mtr ? (l.pdf ? ` <span class="muted" title="Confirmado pelo PDF do MTR">· PDF</span>` : ` <span class="warn" title="Número digitado na nota; ainda sem PDF">· digitado</span>`) : ""}</td><td class="num">${l.pdf && l.pdf.qtd_kg ? fmtNum(l.pdf.qtd_kg) : "—"}</td><td class="mono">${l.cdf ? esc(l.cdf.cdf) : "—"}</td><td>${l.cdf && l.cdf.data ? fmtIso(l.cdf.data) : "—"}</td><td style="color:${cor[l.st]}">${rot[l.st]}${l.dup ? `<div style="color:var(--err);font-weight:700" title="Mesmo MTR em mais de um carregamento">⚠ MTR duplicado</div>` : ""}</td><td class="ac" style="white-space:nowrap">${l.mtr ? `<button class="btn xs" data-cbtn="vermtr" data-nid="${esc(l.nid)}" title="Abrir o MTR carregado nesta nota">Ver MTR</button> <button class="btn xs" data-cbtn="baixa" data-cadm="1" data-mtr="${esc(l.mtr)}">${l.cdf ? "Editar" : "Dar baixa"}</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">Nada para mostrar.</td></tr>`;
 }
 async function baixaCDF(mtr){
   const at = cdfDocs[mtr] || null;
@@ -5999,8 +6040,10 @@ function renderHoje2(){
   if (aguardandoNf) att.push(["", aguardandoNf + " coleta(s) aguardando emissão de NF", "expNotas"]);
   if (P.divs) att.push(["", P.divs + " divergência(s) com a planilha, a conferir", "expNotas"]);
   if (P.diverg) att.push(["w", P.diverg + " nota(s) com peso diferente do RFID (mais de 3%)", "expNotas"]);
+  if (P.mtrDup) att.push(["", P.mtrDup + " MTR(s) duplicado(s) em mais de um carregamento", "expNotas"]);
+  if (P.recentes) att.push(["w", P.recentes + " divergência(s) recente(s) a conferir", "expNotas"]);
   const abt = (cor, ic, l, v, vv, bd) => `<button class="ac-b" style="--kc:${cor}" data-v="${vv}"${bd ? ` data-bd="${bd}"` : ""}><span class="ic">${ic}</span><span class="tx"><span class="l">${l}</span><b>${v}</b></span></button>`;
-  const nDiv = (P.divs || 0) + (P.diverg || 0), VE = (typeof visaoEstDia === "function") ? visaoEstDia() : null;
+  const nDiv = P.divergencias != null ? P.divergencias : (P.divs || 0) + (P.diverg || 0), VE = (typeof visaoEstDia === "function") ? visaoEstDia() : null;
   const nEst = VE && VE.tot != null ? Math.round(VE.tot) : estoque.length, kgEst = VE && VE.kg ? VE.kg : estoque.reduce((t, e) => t + (Number(e.peso) || 0), 0);
   const acaoRapida = abt(P.total ? "#ef5350" : "#34d27b", P.total ? "⚠️" : "✅", "Pendências", P.total, "expNotas", "pend") + abt(aguardandoNf ? "#f5b84a" : "#34d27b", "🧾", "Aguardando NF", aguardandoNf, "expNotas", "pend") + abt(nDiv ? "#ef5350" : "#34d27b", "⚖️", "Divergências", nDiv, "expNotas", "pend") + abt("#5EAAEC", "🚚", "Caminhões hoje", camHoje, "expNotas") + abt("#34d27b", "📤", "Expedido hoje", fmtNum(Math.round(kg)) + " kg", "expNotas") + abt("#5EAAEC", "📦", "Estoque", fmtNum(nEst) + " fardos", "estoque");
   sec.innerHTML = `<div class="hero"><div class="hero-s">SISTEMA ERP</div><h1 class="hero-t">Logística <span>Ecotriagem</span></h1><div class="hero-l"></div></div>
@@ -6986,12 +7029,14 @@ onAuthStateChanged(auth, user => {
     function pend(){try{var p=window.PEND_RESUMO;if(p&&typeof p.total==='number')return p;}catch(e){}return null;}
     function respPend(){
       var p=pend();if(!p)return 'Ainda não encontrei o resumo de pendências carregado nesta página, então não vou chutar um número.';
-      var resto=p.total-(p.semNf||0)-(p.pendEmi||0)-(p.divs||0)-(p.diverg||0);
+      var resto=p.total-(p.semNf||0)-(p.pendEmi||0)-(p.divs||0)-(p.diverg||0)-(p.mtrDup||0)-(p.recentes||0);
       var linhas=['Pendências agora: '+p.total+'.'];
       if(p.pendEmi)linhas.push('• '+p.pendEmi+' coleta(s) aguardando emissão de NF.');
       if(p.semNf)linhas.push('• '+p.semNf+' carregamento(s) sem NF.');
       if(p.divs)linhas.push('• '+p.divs+' divergência(s) com a planilha.');
       if(p.diverg)linhas.push('• '+p.diverg+' nota(s) com peso diferente do RFID (mais de 3%).');
+      if(p.mtrDup)linhas.push('• '+p.mtrDup+' MTR(s) duplicado(s) em mais de um carregamento.');
+      if(p.recentes)linhas.push('• '+p.recentes+' divergência(s) recente(s), incluindo o mês corrente.');
       if(resto>0)linhas.push('• '+resto+' outra(s) pendência(s), como nota sem carregamento.');
       if(!p.total)linhas.push('Nada pendente no resumo carregado nesta página.');
       
