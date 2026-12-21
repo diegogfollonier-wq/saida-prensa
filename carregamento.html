@@ -294,15 +294,19 @@ function enviarFila(){
   for (const it of fila.slice()) {
     if (voando[it.id]) continue;
     voando[it.id] = true;
+    const v = it.v || 0;   // versao enviada: se o operador mudar algo enquanto envia, manda de novo
+    let reenviar = false;
     setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }))
       .then(() => {
         erroEnvio = "";
         if (cancelados[it.id]) { delete cancelados[it.id]; deleteDoc(doc(db, COL, it.id)).catch(() => {}); }
+        const atual = fila.find(x => x.id === it.id);
+        if (atual && (atual.v || 0) !== v) { reenviar = true; return; }   // mudou durante o envio (desfazer, alterar, fardos): fica na fila
         fila = fila.filter(x => x.id !== it.id); ls.set("cgFila", fila);
         const h = hist.find(x => x.id === it.id); if (h && h.st === "fila") h.st = "ok"; ls.set("cgHist", hist); pinta();
       })
       .catch(e => { erroEnvio = e && e.code ? e.code : (e && e.message) || "erro"; })
-      .finally(() => { delete voando[it.id]; });
+      .finally(() => { delete voando[it.id]; if (reenviar) enviarFila(); });
   }
 }
 async function desfazer(){
@@ -330,7 +334,7 @@ const rid = () => Math.floor(Math.random() * 1296).toString(36);
 function atualizarEntrada(id, patch, hpatch){
   const h = hist.find(x => x.id === id); if (h && hpatch) Object.assign(h, hpatch); ls.set("cgHist", hist);
   const q = fila.find(x => x.id === id);
-  if (q) { Object.assign(q.d, patch); ls.set("cgFila", fila); } else guardaAud(COL, id, patch, true);
+  if (q) { Object.assign(q.d, patch); q.v = (q.v || 0) + 1; ls.set("cgFila", fila); } else guardaAud(COL, id, patch, true);
   pinta();
 }
 function auditoria(tipo, h, antes, depois, motivo, auto){
