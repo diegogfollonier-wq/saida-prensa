@@ -85,6 +85,46 @@ async function atualizar(){
 }
 atualizar(); setInterval(atualizar, 15000);
 
+/* XLSX real (OOXML) gerado no navegador, sem biblioteca externa:
+   monta o ZIP (metodo stored) com as partes XML da planilha. */
+const CRC_TABELA = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes){ let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABELA[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStored(arquivos){
+  const enc = new TextEncoder(), partes = [], central = []; let offset = 0;
+  for (const [nome, texto] of arquivos) {
+    const nomeB = enc.encode(nome), dados = enc.encode(texto), crc = crc32(dados);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+    local.setUint32(14, crc, true); local.setUint32(18, dados.length, true); local.setUint32(22, dados.length, true);
+    local.setUint16(26, nomeB.length, true);
+    partes.push(new Uint8Array(local.buffer), nomeB, dados);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, dados.length, true); cen.setUint32(24, dados.length, true);
+    cen.setUint16(28, nomeB.length, true); cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nomeB);
+    offset += 30 + nomeB.length + dados.length;
+  }
+  const centralTam = central.reduce((s, p) => s + p.length, 0);
+  const fim = new DataView(new ArrayBuffer(22));
+  fim.setUint32(0, 0x06054b50, true); fim.setUint16(8, arquivos.length, true); fim.setUint16(10, arquivos.length, true);
+  fim.setUint32(12, centralTam, true); fim.setUint32(16, offset, true);
+  return new Blob([...partes, ...central, new Uint8Array(fim.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function gerarXlsx(L){
+  const celTexto = (ref, v) => `<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
+  const linhasXml = [`<row r="1">${["Data","Hora","Material","Peso (kg)","OK"].map((h, i) => celTexto("ABCDE"[i] + "1", h)).join("")}</row>`]
+    .concat(L.map((l, i) => { const r = i + 2; return `<row r="${r}">${celTexto("A" + r, fmtData(l.data))}${celTexto("B" + r, l.hora)}${celTexto("C" + r, l.material)}<c r="D${r}"><v>${Number(l.peso) || 0}</v></c>${celTexto("E" + r, "OK")}</row>`; })).join("");
+  const planilha = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="12"/><col min="2" max="2" width="10"/><col min="3" max="3" width="24"/><col min="4" max="4" width="12"/><col min="5" max="5" width="8"/></cols><sheetData>${linhasXml}</sheetData><autoFilter ref="A1:E${L.length + 1}"/></worksheet>`;
+  return zipStored([
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Conferência" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+    ["xl/worksheets/sheet1.xml", planilha]
+  ]);
+}
+
 /* Exportacao: pergunta o periodo e busca so aquele periodo no endpoint. */
 let formato = "csv";
 const dlg = document.getElementById("dlg"), deEl = document.getElementById("de"), ateEl = document.getElementById("ate"), info = document.getElementById("expInfo");
@@ -119,8 +159,7 @@ document.getElementById("baixar").addEventListener("click", async () => {
       const txt = "\ufeffData;Hora;Material;Peso (kg);OK\n" + L.map(l => [fmtData(l.data), l.hora, l.material, String(l.peso).replace(".",","), "OK"].join(";")).join("\n");
       blob = new Blob([txt], { type: "text/csv;charset=utf-8" }); arquivo = nome + ".csv";
     } else {
-      const txt = "<table><tr><th>Data</th><th>Hora</th><th>Material</th><th>Peso (kg)</th><th>OK</th></tr>" + L.map(l => `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td>${esc(l.material)}</td><td>${l.peso}</td><td>OK</td></tr>`).join("") + "</table>";
-      blob = new Blob(["\ufeff" + txt], { type: "application/vnd.ms-excel;charset=utf-8" }); arquivo = nome + ".xls";
+      blob = gerarXlsx(L); arquivo = nome + ".xlsx";
     }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arquivo; a.click(); URL.revokeObjectURL(a.href);
     dlg.close();
