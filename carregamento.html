@@ -64,6 +64,12 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .res b{color:var(--txt)}
 .carga{width:100%;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-size:18px;padding:0 12px;margin:6px 0 10px}
 .okQ{font-size:30px;font-weight:800;margin:4px 0}
+.dest{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 10px}
+.dest button{min-height:84px;border-radius:18px;background:var(--card2);border:4px solid transparent;font-size:26px;font-weight:900;color:#fff;opacity:.6}
+.dest button small{display:block;font-size:13px;font-weight:700;color:var(--txt2)}
+.dest button.on{opacity:1}.dest button[data-d=caminhao].on{border-color:var(--blue);background:#1b4f72}.dest button[data-d=patio].on{border-color:var(--warn);background:#5a4316}
+.okDest{font-size:30px;font-weight:900;margin-top:6px}
+.emUso{margin:10px 0;background:var(--warn);color:#2a1a00;border-radius:16px;padding:16px 10px;text-align:center;font-size:28px;font-weight:900}.emUso small{display:block;font-size:17px;font-weight:700;margin-top:4px}
 </style>
 </head>
 <body>
@@ -94,14 +100,17 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <div id="vPeso" class="hide">
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
     <div class="alertaQ hide" id="alertaQ">⚠ ESCOLHA 1, 2 OU 3 FARDOS<small>O peso está na balança e ainda não foi gravado</small></div>
+    <div class="emUso hide" id="emUso">⛔ BALANÇA EM USO<small id="emUsoTxt"></small></div>
     <div class="matG"><b id="matNome"></b></div>
+    <div class="dest" id="dest"><button data-d="caminhao">🚚 CAMINHÃO<small>vai no carregamento</small></button><button data-d="patio">📦 PÁTIO<small>saída da prensa</small></button></div>
     <div class="qtd" id="qtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div>
     <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
     <div class="res" id="res"></div>
   </div>
   <div id="vOk" class="hide">
-    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okTxt">GRAVADO</div><div class="okProx">Próximo fardo</div></div>
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okQ" id="okQ"></div><div class="okKg" id="okKg"></div><div class="okDest" id="okDest"></div><div class="okTxt">GRAVADO</div><div class="okProx">Próximo fardo</div></div>
     <div id="okQtdBox" class="hide"><div class="alertaQ" style="animation:none">QUANTOS FARDOS FORAM?</div><div class="qtd" id="okQtd"><button data-q="1">1<small>fardo</small></button><button data-q="2">2<small>fardos</small></button><button data-q="3">3<small>fardos</small></button></div></div>
+    <div class="dest" id="okDestB"><button data-d="caminhao">🚚 CAMINHÃO<small>vai no carregamento</small></button><button data-d="patio">📦 PÁTIO<small>saída da prensa</small></button></div>
     <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
     <button class="volta" id="bOkVolta">← Voltar</button>
   </div>
@@ -130,6 +139,7 @@ const app = initializeApp({
 const db = getFirestore(app);
 const COL_K = "teste_carregamentos";
 const COL = "teste_pesagens";            // TESTE: area aberta e separada da producao; nao entra no estoque
+const COL_PRENSA = "pesagens_operador";  // fardo que vai para o PATIO = Saida da Prensa (o ERP le aqui, como o app do operador)
 const OPERADORES = [];
 
 const MATS = [
@@ -140,7 +150,7 @@ const MATS = [
   ["PEAD colorido", "PEAD Cor", "#c084fc"], ["Latas", "Latas", "#34d27b"],
   ["Flexíveis", "Filme", "#fb7185"], ["Alum. bag", "Bag Alumínio", "#94a3b8"], ["Aero. bag", "Bag Aerossol", "#94a3b8"]
 ];
-const MIN_KG = 100, VAZIA_KG = 20, TOL = 2, CONF_MS = 2500, DESFAZ_MS = 10000, VIVO_MS = 75000;
+const MIN_KG = 100, VAZIA_KG = 20, TOL = 2, CONF_MS = 2500, DESFAZ_MS = 10000, VIVO_MS = 75000, SEM_FARDO_MS = 30000;
 const BAGS = ["Alum. bag", "Aero. bag"], MIN_BAG = 50;
 const minKg = () => (typeof material !== "undefined" && BAGS.indexOf(material) >= 0) ? MIN_BAG : MIN_KG;
 
@@ -157,10 +167,11 @@ const ls = {
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remove("hide"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add("hide"), 4000); }
 
 let operador = ls.get("cgNome", ""), material = "", carga = ls.get("cgCarga", ""), qtd = 0, tela = "mat";
-let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0);
+let semQtd = false, ultVibQ = 0, encMs = ls.get("cgEnc", 0), vaziaPeso = 0;
 let bal = null, trava = ls.get("cgTrava", false), estKg = 0, estIni = 0, vazioDesde = 0, ult = null, ultT = 0, erroEnvio = "", placa = null, erroLeitura = "";
 let fila = ls.get("cgFila", []), hist = ls.get("cgHist", []), okId = "", okTimer = null;
 let ativo = null, kFotoData = "", residuo = ls.get("cgResid", 0);
+let destino = "caminhao", travaKg = ls.get("cgTravaKg", 0), naPrensa = ls.get("cgPrensa", {});   // naPrensa: ids ja gravados na Saida da Prensa
 
 
 /* ---------- iniciar / finalizar carregamento ---------- */
@@ -196,7 +207,7 @@ async function finalizarK(){
 }
 pintaK();
 function mostra(v){
-  tela = v;
+  tela = v; vaziaPeso = 0;
   $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
   pinta();
 }
@@ -213,7 +224,8 @@ $("carga").value = carga; $("carga").oninput = e => { carga = e.target.value.tri
 
 /* ---------- material (fica ate o operador trocar) ---------- */
 $("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
-$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("cgMat", material); qtd = BAGS.indexOf(material) >= 0 ? 1 : 0; vibra(30); mostra("peso"); };
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; ls.set("cgMat", material); qtd = BAGS.indexOf(material) >= 0 ? 1 : 0; destino = "caminhao"; vibra(30); mostra("peso"); };
+$("dest").onclick = e => { const b = e.target.closest("[data-d]"); if (!b) return; destino = b.dataset.d; vibra(25); pinta(); };
 $("bVolta").onclick = () => { material = ""; ls.set("cgMat", ""); qtd = 0; mostra("mat"); };
 $("qtd").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; qtd = Number(b.dataset.q); vibra(25); pinta(); };
 
@@ -237,9 +249,54 @@ try { onSnapshot(doc(db, "teste_balanca", "encerrado"), s => {
 try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
 const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
 
+/* ---------- reserva da balanca: so um celular grava por vez (Realtime Database, sem custo por leitura) ----------
+   Quem escolhe o material reserva a balanca; o outro celular mostra "Balanca em uso" e nao grava o mesmo peso.
+   Fica reservada enquanto o celular esta na tela de peso ou o fardo gravado ainda esta na balanca.
+   Expira sozinha em 30 s se o celular sumir. Sem internet, ou se a reserva nao funcionar, nada fica bloqueado. */
+const RES_APP = "carregamento", RES_EXP = 30000, RES_RENOVA = 8000;
+const PID = (() => { let p = ls.get("appId", ""); if (!p){ p = Math.random().toString(36).slice(2, 8); ls.set("appId", p); } return p; })();
+const resv = { m: null, ref: null, con: false, off: 0, node: null, falhou: false, tent: 0, voo: false, segura: 0 };
+try { import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js").then(m => {
+  const r = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); resv.m = m; resv.ref = m.ref(r, "balanca/reserva");
+  m.onValue(m.ref(r, ".info/connected"), s => { resv.con = s.val() === true; }, () => {});
+  m.onValue(m.ref(r, ".info/serverTimeOffset"), s => { resv.off = Number(s.val()) || 0; }, () => {});
+  m.onValue(resv.ref, s => { resv.node = s.val(); }, () => { resv.falhou = true; });
+}).catch(() => {}); } catch (e) {}
+const resViva = n => !!n && !!n.id && Date.now() + resv.off - (Number(n.ms) || 0) < RES_EXP;
+const resUsa = () => !!resv.m && resv.con && !resv.falhou;
+const resOutro = () => (resUsa() && resViva(resv.node) && resv.node.id !== PID) ? resv.node : null;
+const podeGravar = () => !resUsa() || (resViva(resv.node) && resv.node.id === PID);
+function resTick(quero, tkg){
+  if (!resUsa() || resv.voo) return;
+  const agora = Date.now(), n = resv.node, minha = resViva(n) && n.id === PID; let pegar;
+  if (quero){
+    if (resOutro()) return;
+    if (minha && agora - resv.tent < RES_RENOVA && (Number(n.trava) || 0) === (tkg || 0)) return;
+    if (!minha && agora - resv.tent < 1500) return;
+    pegar = true;
+  } else {
+    if (!(n && n.id === PID) || agora - resv.tent < 1500) return;
+    pegar = false;
+  }
+  resv.tent = agora; resv.voo = true; let ant = null; const m = resv.m;
+  m.runTransaction(resv.ref, cur => {
+    if (pegar){ if (resViva(cur) && cur.id !== PID) return; ant = cur; return { id: PID, operador: operador || "", app: RES_APP, ms: m.serverTimestamp(), trava: tkg || 0 }; }
+    if (cur && cur.id === PID) return null;
+    return;
+  }, { applyLocally: false })
+    .then(r => { if (pegar && r.committed && ant && ant.id !== PID && Number(ant.trava) > 0) resHerda(Number(ant.trava)); })
+    .catch(e => { if (/permission/i.test(String((e && (e.code || e.message)) || ""))) resv.falhou = true; })
+    .finally(() => { resv.voo = false; });
+}
+/* o outro celular sumiu com um fardo ja gravado na balanca: nao grava o mesmo fardo de novo */
+function resHerda(kg){ if (vivo() && bal.kg >= VAZIA_KG && Math.abs(bal.kg - kg) <= 5){ trava = true; ls.set("cgTrava", true); travaKg = kg; ls.set("cgTravaKg", kg); } }
+function resSolta(){ if (!resUsa() || trava || !(resv.node && resv.node.id === PID)) return; resv.m.runTransaction(resv.ref, cur => (cur && cur.id === PID) ? null : undefined, { applyLocally: false }).catch(() => {}); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") resSolta(); });
+window.addEventListener("pagehide", resSolta);
+
 /* ---------- captura ---------- */
 function tick(){
-  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"]; semQtd = false;
+  const agora = Date.now(), outro = resOutro(); let hint = "", pct = 0, sin = ["", "w"]; semQtd = false;
   if (!vivo()){
     sin = ["Sem sinal da balança", "er"]; estIni = 0; $("kg").innerHTML = "—<small>kg</small>";
     const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
@@ -247,15 +304,18 @@ function tick(){
   } else {
     sin = ["Balança conectada", "ok"]; const kg = bal.kg;
     $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
+    if (kg >= VAZIA_KG) vaziaPeso = 0;
     if (kg < VAZIA_KG){
       const rz = kg > 0 ? Math.round(kg * 10) / 10 : 0; if (rz !== residuo) { residuo = rz; ls.set("cgResid", rz); }
       if (!vazioDesde) vazioDesde = agora;
-      if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("cgTrava", false); }
+      if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("cgTrava", false); travaKg = 0; ls.set("cgTravaKg", 0); }
       estIni = 0; hint = tela === "mat" ? "Balança vazia · escolha o material" : (qtd ? "Balança vazia · pode pesar " + qtd + (qtd > 1 ? " fardos" : " fardo") : "Balança vazia · pode pesar (1, 2 ou 3 fardos)");
+      if (tela === "peso"){ if (!vaziaPeso) vaziaPeso = agora; const f = Math.ceil((SEM_FARDO_MS - (agora - vaziaPeso)) / 1000); if (f <= 0){ material = ""; ls.set("cgMat", ""); qtd = 0; mostra("mat"); return; } hint += " · volta em " + f + " s"; }
     }
     else if (trava){ vazioDesde = 0; estIni = 0; hint = "Tire os fardos para pesar de novo"; }
     else if (!bal.est){ vazioDesde = 0; estIni = 0; hint = "Aguarde estabilizar…"; }
     else if (kg < minKg()){ vazioDesde = 0; estIni = 0; hint = "Peso baixo (mínimo " + minKg() + " kg)"; }
+    else if (tela === "peso" && !podeGravar()){ vazioDesde = 0; estIni = 0; hint = outro ? "Aguarde: balança em uso" : "Reservando a balança…"; }
     else {
       vazioDesde = 0;
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
@@ -267,36 +327,61 @@ function tick(){
   }
   $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
   $("alertaQ").classList.add("hide");
-  const avisa = tela === "mat" && vivo() && bal.kg >= MIN_KG && bal.est && !trava;
+  $("emUso").classList.toggle("hide", !(tela === "peso" && outro));
+  if (outro) $("emUsoTxt").textContent = "por " + (outro.operador || "outro celular") + " · aguarde";
+  const avisa = tela === "mat" && vivo() && bal.kg >= MIN_KG && bal.est && !trava && !outro;
   $("avisoPeso").classList.toggle("hide", !avisa);
   if (avisa){ $("avisoPesoTxt").textContent = fmt(bal.kg) + " kg · escolha o material abaixo"; if (agora - ultVibQ > 2500){ ultVibQ = agora; vibra([300, 120, 300]); } }
-  $("qtd").classList.toggle("pisca", !qtd && vivo() && !!bal && bal.kg >= MIN_KG && !trava);
+  $("qtd").classList.toggle("pisca", !qtd && vivo() && !!bal && bal.kg >= MIN_KG && !trava && !outro);
   const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
   if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
   else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
+  resTick(tela === "peso" || trava || agora < resv.segura, trava ? travaKg : 0);
 }
 function capturar(kg){
-  const desc = residuo > 0 ? residuo : 0, n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
-  trava = true; ls.set("cgTrava", true); estIni = 0; vazioDesde = 0; qtd = 0;
+  const desc = residuo > 0 ? residuo : 0, n = qtd, agora = Date.now(), id = "C" + agora + "_" + Math.floor(Math.random() * 1296).toString(36), dst = destino;
+  trava = true; ls.set("cgTrava", true); travaKg = kg; ls.set("cgTravaKg", kg); estIni = 0; vazioDesde = 0; qtd = 0;
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round((kg - desc) * 10) / 10,
-    peso_lido_kg: kg, desconto_kg: desc, fardos: n, fardos_pendente: n === 0, leitura: "carregamento", evento: "", carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+    peso_lido_kg: kg, desconto_kg: desc, fardos: n, fardos_pendente: n === 0, leitura: "carregamento", evento: "", destino: dst, carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", operador: operador, origem: "app carregamento", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("cgFila", fila);
-  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, cid: d.carregamento_id, st: "fila" }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
+  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, fardos: n, carga: carga, cid: d.carregamento_id, st: "fila", dest: dst, d: Object.assign({}, d) }); hist.length = Math.min(hist.length, 400); ls.set("cgHist", hist);
   ult = { id: id }; ultT = agora; okId = id;
-  $("ult").classList.remove("hide"); $("uTxt").textContent = (n ? n + (n > 1 ? " fardos · " : " fardo · ") : "") + fmt(d.peso_kg) + " kg";
+  $("ult").classList.remove("hide"); $("uTxt").textContent = (n ? n + (n > 1 ? " fardos · " : " fardo · ") : "") + fmt(d.peso_kg) + " kg" + (dst === "patio" ? " · PÁTIO" : "");
+  pintaOkDest(dst);
   $("okMat").textContent = rotulo(material); $("okQ").textContent = n ? n + (n > 1 ? " fardos" : " fardo") : ""; $("okKg").textContent = fmt(d.peso_kg) + " kg";
   $("okQtdBox").classList.toggle("hide", n > 0);
   material = ""; ls.set("cgMat", "");   // depois de gravar volta para escolher o material
   vibra([80, 40, 80]); mostra("ok"); clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, n ? 3500 : 20000); enviarFila();
 }
 const voando = {}, cancelados = {};
+/* fardo para o PATIO: grava na Saida da Prensa no mesmo formato do app do operador (o ERP le como producao, nao entra no caminhao) */
+function docPrensa(d){
+  const n = d.fardos || 0;
+  return { data: d.data, hora: d.hora, criado_ms: d.criado_ms, material: d.material, material_rotulo: d.material_rotulo, peso_kg: d.peso_kg,
+    peso_lido_kg: d.peso_lido_kg, leitura: "balanca", evento: "", operador: d.operador, origem: "app carregamento · pátio" + (n ? " · " + n + (n > 1 ? " fardos" : " fardo") : ""),
+    aparelho: d.aparelho, criado_em: serverTimestamp() };
+}
+function marcaPrensa(id, on){ if (on) naPrensa[id] = Date.now(); else delete naPrensa[id]; const k = Object.keys(naPrensa); if (k.length > 300) k.sort((a, b) => naPrensa[a] - naPrensa[b]).slice(0, k.length - 300).forEach(x => delete naPrensa[x]); ls.set("cgPrensa", naPrensa); }
+function enviarItem(it){
+  const d = JSON.parse(JSON.stringify(it.d)), id = it.id, ts = { criado_em: serverTimestamp() };
+  if (d.destino === "patio"){
+    let p = Promise.resolve();
+    // na Saida da Prensa o app so cria e apaga (como o app do operador): para mudar, apaga e grava de novo
+    if (naPrensa[id]) p = p.then(() => deleteDoc(doc(db, COL_PRENSA, id))).then(() => marcaPrensa(id, false));
+    if (!d.eliminada) p = p.then(() => setDoc(doc(db, COL_PRENSA, id), docPrensa(d))).then(() => marcaPrensa(id, true));
+    // se ja foi como caminhao: fica registrado no carregamento como eliminado (nao conta)
+    if (it.limpar) p = p.then(() => setDoc(doc(db, COL, id), Object.assign({}, d, ts, d.eliminada ? {} : { eliminada: true, eliminada_motivo: "Foi para o pátio (Saída da Prensa)", eliminada_ms: Date.now(), eliminada_por: d.operador || "" })));
+    return p;
+  }
+  return setDoc(doc(db, COL, id), Object.assign({}, d, ts)).then(() => { if (naPrensa[id]) return deleteDoc(doc(db, COL_PRENSA, id)).then(() => marcaPrensa(id, false)); });
+}
 function enviarFila(){
   for (const it of fila.slice()) {
     if (voando[it.id]) continue;
     voando[it.id] = true;
     const v = it.v || 0;   // versao enviada: se o operador mudar algo enquanto envia, manda de novo
     let reenviar = false;
-    setDoc(doc(db, COL, it.id), Object.assign({}, it.d, { criado_em: serverTimestamp() }))
+    enviarItem(it)
       .then(() => {
         erroEnvio = "";
         if (cancelados[it.id]) { delete cancelados[it.id]; deleteDoc(doc(db, COL, it.id)).catch(() => {}); }
@@ -310,7 +395,7 @@ function enviarFila(){
   }
 }
 async function desfazer(){
-  if (!ult) return; const id = ult.id; $("ult").classList.add("hide"); ult = null; trava = false; ls.set("cgTrava", false);
+  if (!ult) return; const id = ult.id; $("ult").classList.add("hide"); ult = null; trava = false; ls.set("cgTrava", false); travaKg = 0; ls.set("cgTravaKg", 0); resv.segura = Date.now() + 20000;
   eliminarEntrada(id, "Desfeito pelo operador logo após gravar (botão DESFAZER)", true); toast("Desfeito (fica registrado, não conta no carregamento)");
 }
 $("bDesf").onclick = desfazer;
@@ -332,10 +417,20 @@ function guardaAud(col, id, d, merge){ audFila.push({ qid: "q" + Date.now() + Ma
 setInterval(enviarAud, 8000); window.addEventListener("online", enviarAud);
 const rid = () => Math.floor(Math.random() * 1296).toString(36);
 function atualizarEntrada(id, patch, hpatch){
-  const h = hist.find(x => x.id === id); if (h && hpatch) Object.assign(h, hpatch); ls.set("cgHist", hist);
+  const h = hist.find(x => x.id === id); if (h && hpatch) Object.assign(h, hpatch); if (h && h.d) Object.assign(h.d, patch); ls.set("cgHist", hist);
   const q = fila.find(x => x.id === id);
-  if (q) { Object.assign(q.d, patch); q.v = (q.v || 0) + 1; ls.set("cgFila", fila); } else guardaAud(COL, id, patch, true);
+  if (q) { Object.assign(q.d, patch); if (h && h.limpar) q.limpar = true; q.v = (q.v || 0) + 1; ls.set("cgFila", fila); }
+  else if (h && h.d && (h.d.destino === "patio" || "destino" in patch)) { fila.push({ id: id, d: Object.assign({}, h.d), limpar: !!h.limpar }); ls.set("cgFila", fila); enviarFila(); }   // patio (ou troca de destino): manda o registro inteiro de novo
+  else guardaAud(COL, id, patch, true);
   pinta();
+}
+function mudarDestino(id, dst){
+  const h = hist.find(x => x.id === id); if (!h || !h.d || (h.dest || "caminhao") === dst) return false;
+  atualizarEntrada(id, { destino: dst }, { dest: dst, limpar: !!h.limpar || dst === "patio" }); return true;
+}
+function pintaOkDest(dst){
+  $("okDest").textContent = dst === "patio" ? "📦 PÁTIO" : "🚚 CAMINHÃO";
+  document.querySelectorAll("#okDestB [data-d]").forEach(b => b.classList.toggle("on", b.dataset.d === dst));
 }
 function auditoria(tipo, h, antes, depois, motivo, auto){
   const agora = Date.now();
@@ -352,14 +447,15 @@ function fechaModal(){ $("mod").classList.add("hide"); $("mod").innerHTML = ""; 
 const ultimasDuas = () => hist.filter(h => h.st !== "desf" && h.st !== "elim").slice(0, 2);
 function abreCorr(){
   const L = ultimasDuas();
-  modal('<h2 style="margin:4px 0 12px">Corrigir últimas entradas</h2>' + (L.length ? L.map(h => '<div class="res" style="margin-bottom:10px;color:var(--txt)"><b>' + horaBR(h.ms) + " · " + rotulo(h.material) + "</b><br>" + (h.fardos ? h.fardos + " fardo(s)" : "fardos: não informado") + " · " + fmt(h.kg) + ' kg<div style="display:flex;gap:8px;margin-top:8px"><button class="op" style="flex:1;min-height:52px" data-alt="' + h.id + '">ALTERAR</button><button class="desf" style="flex:1" data-eli="' + h.id + '">ELIMINAR</button></div></div>').join("") : '<div class="res">Nenhuma entrada para corrigir.</div>') + '<button class="volta" data-fecha="1">Fechar</button>');
+  modal('<h2 style="margin:4px 0 12px">Corrigir últimas entradas</h2>' + (L.length ? L.map(h => '<div class="res" style="margin-bottom:10px;color:var(--txt)"><b>' + horaBR(h.ms) + " · " + rotulo(h.material) + "</b><br>" + (h.fardos ? h.fardos + " fardo(s)" : "fardos: não informado") + " · " + fmt(h.kg) + " kg" + (h.dest === "patio" ? " · 📦 PÁTIO" : "") + '<div style="display:flex;gap:8px;margin-top:8px"><button class="op" style="flex:1;min-height:52px" data-alt="' + h.id + '">ALTERAR</button><button class="desf" style="flex:1" data-eli="' + h.id + '">ELIMINAR</button></div></div>').join("") : '<div class="res">Nenhuma entrada para corrigir.</div>') + '<button class="volta" data-fecha="1">Fechar</button>');
 }
 let fAlt = null;
 function formAlt(id){
-  const h = hist.find(x => x.id === id); if (!h) return; fAlt = { id: id, mat: h.material, q: h.fardos || 0 };
+  const h = hist.find(x => x.id === id); if (!h) return; fAlt = { id: id, mat: h.material, q: h.fardos || 0, dst: h.dest || "caminhao" };
   modal('<h2 style="margin:4px 0 8px">Alterar entrada</h2><div class="mat">Material</div><div class="grid" id="fMats">' + MATS.map(m => '<button class="tl' + (m[0] === h.material ? " on" : "") + '" data-fm="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("") +
     '</div><div class="mat">Fardos</div><div class="qtd" id="fQtd">' + [1, 2, 3].map(q => '<button data-fq="' + q + '"' + (q === fAlt.q ? ' class="on"' : "") + ">" + q + "<small>" + (q > 1 ? "fardos" : "fardo") + "</small></button>").join("") +
-    '</div><div class="mat">Peso (kg)</div><input class="carga" id="fKg" inputmode="decimal" value="' + h.kg + '"><div class="mat" style="color:var(--warn)">Motivo da alteração (obrigatório)</div><input class="carga" id="fMot" maxlength="120" placeholder="Ex.: escolhi o material errado" autocomplete="off">' +
+    '</div>' + (h.d ? '<div class="mat">Destino</div><div class="dest" id="fDest"><button data-fd="caminhao"' + (fAlt.dst === "caminhao" ? ' class="on"' : "") + '>🚚 CAMINHÃO</button><button data-fd="patio"' + (fAlt.dst === "patio" ? ' class="on"' : "") + '>📦 PÁTIO</button></div>' : "") +
+    '<div class="mat">Peso (kg)</div><input class="carga" id="fKg" inputmode="decimal" value="' + h.kg + '"><div class="mat" style="color:var(--warn)">Motivo da alteração (obrigatório)</div><input class="carga" id="fMot" maxlength="120" placeholder="Ex.: escolhi o material errado" autocomplete="off">' +
     '<button class="volta" id="fOk" style="background:var(--ok);color:#042a14">SALVAR ALTERAÇÃO</button><button class="volta" data-fecha="1">Cancelar</button>');
 }
 function formEli(id){
@@ -373,14 +469,17 @@ $("mod").onclick = e => {
   if (t.dataset.alt) return formAlt(t.dataset.alt);
   if (t.dataset.eli) return formEli(t.dataset.eli);
   if (t.dataset.fm){ fAlt.mat = t.dataset.fm; document.querySelectorAll("#fMats .tl").forEach(b => b.classList.toggle("on", b.dataset.fm === fAlt.mat)); return; }
+  if (t.dataset.fd){ fAlt.dst = t.dataset.fd; document.querySelectorAll("#fDest button").forEach(b => b.classList.toggle("on", b.dataset.fd === fAlt.dst)); return; }
   if (t.dataset.fq){ fAlt.q = Number(t.dataset.fq); document.querySelectorAll("#fQtd button").forEach(b => b.classList.toggle("on", Number(b.dataset.fq) === fAlt.q)); return; }
   if (t.id === "fOk"){
     const mot = ($("fMot").value || "").trim(), kg = parseFloat(String($("fKg").value).replace(",", "."));
     if (mot.length < 3){ toast("Escreva o motivo da alteração"); $("fMot").focus(); return; }
     if (!(kg > 0)){ toast("Digite o peso em kg"); return; }
     const h = hist.find(x => x.id === fAlt.id); if (!h) return fechaModal();
-    const antes = { material: h.material, fardos: h.fardos || 0, kg: h.kg }, depois = { material: fAlt.mat, fardos: fAlt.q, kg: Math.round(kg * 10) / 10 };
-    atualizarEntrada(h.id, { material: depois.material, material_rotulo: rotulo(depois.material), fardos: depois.fardos, fardos_pendente: !depois.fardos, peso_kg: depois.kg, alterada: true, alterada_motivo: mot, alterada_ms: Date.now(), alterada_por: operador || "" }, { material: depois.material, fardos: depois.fardos, kg: depois.kg });
+    const antes = { material: h.material, fardos: h.fardos || 0, kg: h.kg, destino: h.dest || "caminhao" }, depois = { material: fAlt.mat, fardos: fAlt.q, kg: Math.round(kg * 10) / 10, destino: h.d ? fAlt.dst : antes.destino };
+    const patch = { material: depois.material, material_rotulo: rotulo(depois.material), fardos: depois.fardos, fardos_pendente: !depois.fardos, peso_kg: depois.kg, alterada: true, alterada_motivo: mot, alterada_ms: Date.now(), alterada_por: operador || "" }, hp = { material: depois.material, fardos: depois.fardos, kg: depois.kg };
+    if (depois.destino !== antes.destino){ patch.destino = depois.destino; hp.dest = depois.destino; hp.limpar = !!h.limpar || depois.destino === "patio"; }
+    atualizarEntrada(h.id, patch, hp);
     auditoria("alterar", h, antes, depois, mot, false); fechaModal(); toast("Alteração registrada"); return;
   }
   if (t.id === "fEli"){
@@ -389,7 +488,7 @@ $("mod").onclick = e => {
   }
   if (t.id === "tOk"){
     const n = parseInt($("tCont").value, 10); if (!(n >= 0)){ toast("Digite quantos fardos há no caminhão"); return; }
-    const L = hist.filter(h => h.st !== "desf" && h.st !== "elim" && h.dia === hojeBR() && h.ms > encMs && (ativo ? h.cid === ativo.id : (!carga || h.carga === carga)));
+    const L = hist.filter(h => h.st !== "desf" && h.st !== "elim" && h.dest !== "patio" && h.dia === hojeBR() && h.ms > encMs && (ativo ? h.cid === ativo.id : (!carga || h.carga === carga)));
     const lanc = L.reduce((t2, h) => t2 + (h.fardos || 0), 0), agora = Date.now();
     guardaAud(COL_FIM, "F" + agora + "_" + rid(), { contagem_fardos: n, lancados_fardos: lanc, lancados_kg: Math.round(L.reduce((t2, h) => t2 + h.kg, 0) * 10) / 10, lancamentos: L.length, sem_quantidade: L.filter(h => !h.fardos).length, diferenca: n - lanc, operador: operador, carga: ativo ? ativo.nome : carga, carregamento_id: ativo ? ativo.id : "", ms: agora, data: hojeBR(), hora: horaBR(agora) });
     modal('<h2 style="margin:30px 0 10px;text-align:center">Contagem enviada</h2><div class="res" style="text-align:center;font-size:20px;color:var(--txt)">' + n + ' fardo(s) no caminhão.<br>Obrigado!</div><button class="volta" data-fecha="1">Fechar</button>'); return;
@@ -404,14 +503,23 @@ $("okQtd").onclick = e => {
   clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, 1500);
 };
 
+$("okDestB").onclick = e => {
+  const b = e.target.closest("[data-d]"); if (!b || !okId) return;
+  if (mudarDestino(okId, b.dataset.d)){ vibra(25); const h = hist.find(x => x.id === okId); if (h && ult && ult.id === okId) $("uTxt").textContent = (h.fardos ? h.fardos + (h.fardos > 1 ? " fardos · " : " fardo · ") : "") + fmt(h.kg) + " kg" + (h.dest === "patio" ? " · PÁTIO" : ""); }
+  pintaOkDest((hist.find(x => x.id === okId) || {}).dest || "caminhao");
+  if ($("okQtdBox").classList.contains("hide")){ clearTimeout(okTimer); okTimer = setTimeout(() => { if (tela === "ok") mostra("mat"); }, 2500); }
+};
+
 /* ---------- tela ---------- */
 function pinta(){
   $("matNome").textContent = material ? rotulo(material) : "";
   $("qtd").classList.toggle("hide", BAGS.indexOf(material) >= 0);
+  document.querySelectorAll("#dest [data-d]").forEach(b => b.classList.toggle("on", b.dataset.d === destino));
   document.querySelectorAll("#qtd [data-q]").forEach(b => b.classList.toggle("on", Number(b.dataset.q) === qtd));
-  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.st !== "elim" && h.ms > encMs && (!carga || h.carga === carga));
+  const hj = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.st !== "elim" && h.dest !== "patio" && h.ms > encMs && (!carga || h.carga === carga));
+  const pt = hist.filter(h => h.dia === hojeBR() && h.st !== "desf" && h.st !== "elim" && h.dest === "patio");
   const dest = hj.filter(h => h.material === material), soma = a => a.reduce((t, h) => t + h.kg, 0), fd = a => a.reduce((t, h) => t + (h.fardos || 1), 0);
-  $("res").innerHTML = "<b>" + (material ? rotulo(material) : "") + ":</b> " + dest.length + " pesada(s) · " + fd(dest) + " fardo(s) · <b>" + fmt(soma(dest)) + " kg</b><br>Carga toda: " + hj.length + " pesada(s) · " + fd(hj) + " fardo(s) · <b>" + fmt(soma(hj)) + " kg</b>" + (carga ? " (" + carga + ")" : "");
+  $("res").innerHTML = "<b>" + (material ? rotulo(material) : "") + ":</b> " + dest.length + " pesada(s) · " + fd(dest) + " fardo(s) · <b>" + fmt(soma(dest)) + " kg</b><br>Carga toda: " + hj.length + " pesada(s) · " + fd(hj) + " fardo(s) · <b>" + fmt(soma(hj)) + " kg</b>" + (carga ? " (" + carga + ")" : "") + (pt.length ? "<br>Pátio hoje: " + pt.length + " pesada(s) · <b>" + fmt(soma(pt)) + " kg</b>" : "");
 }
 setInterval(tick, 300);
 setInterval(enviarFila, 8000);
@@ -442,7 +550,7 @@ pinta(); enviarFila();
 
 /* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */
 (function(){
-  const APP = "carregamento"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
+  const APP = "carregamento", pid = PID;
   let ultSig = "", ultW = 0, vooP = false, vooT = 0;
   /* presenca pelo Realtime Database (sem custo por leitura); se nao carregar, usa o Firestore como antes */
   let rdbPres = null;
@@ -451,7 +559,7 @@ pinta(); enviarFila();
     const h = (typeof hist !== "undefined" && hist.find(x => x.st !== "desf" && x.st !== "elim")) || null;
     return { app: APP, id: pid, operador: operador || "", tela: fechado ? "fechado" : tela, material: material ? rotulo(material) : "",
       qtd: (typeof qtd !== "undefined" ? qtd : 0) || 0, carga: (typeof carga !== "undefined" ? carga : "") || "",
-      semqtd: !!semQtd, sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
+      semqtd: !!semQtd, destino: tela === "peso" ? destino : "", sinal: vivo() ? "ok" : "sem", kg: vivo() ? Math.round(bal.kg * 10) / 10 : null, est: vivo() ? !!bal.est : false, trava: !!trava,
       fila: (typeof fila !== "undefined" ? fila.length : 0), net: (typeof semNet !== "undefined" ? !semNet : navigator.onLine !== false),
       ult_kg: h ? h.kg : 0, ult_mat: h ? rotulo(h.material) : "", ult_ms: h ? h.ms : 0, ult_fardos: h && h.fardos ? h.fardos : 0, ms: Date.now() };
   }

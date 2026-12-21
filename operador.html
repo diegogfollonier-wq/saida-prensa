@@ -53,6 +53,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
 #kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
 #bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
+.emUso{margin:10px 0;background:var(--warn);color:#2a1a00;border-radius:16px;padding:16px 10px;text-align:center;font-size:28px;font-weight:900}.emUso small{display:block;font-size:17px;font-weight:700;margin-top:4px}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
 </style>
 </head>
@@ -73,6 +74,7 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   </div>
   <div id="vPeso" class="hide">
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
+    <div class="emUso hide" id="emUso">⛔ BALANÇA EM USO<small id="emUsoTxt"></small></div>
     <div class="matG"><b id="matNome"></b></div>
     <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
     <div id="manual" class="hide"><div class="mTit">Sem internet. Digite o peso do fardo:</div><input id="kgMan" type="text" inputmode="decimal" placeholder="kg" autocomplete="off"><button id="bMan">GRAVAR</button><div class="mSub">Fica guardado no celular e é enviado quando a internet voltar.</div></div>
@@ -133,7 +135,7 @@ function toast(t){ const el = $("toast"); el.textContent = t; el.classList.remov
 
 let operador = ls.get("opNome", "") || ls.get("cgNome", ""), material = "", tela = "mat";
 let vazioDesde = 0, vaziaPeso = 0;
-let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
+let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0, travaKg = ls.get("opTravaKg", 0);
 let erroEnvio = "";
 let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
 
@@ -171,6 +173,51 @@ let placa = null, erroLeitura = "";
 try { onSnapshot(doc(db, "teste_balanca", "placa"), s => { placa = s.data() || null; }, () => {}); } catch (e) {}
 const vivo = () => !!bal && Date.now() - (bal.ms || bal.rec) < VIVO_MS;
 
+/* ---------- reserva da balanca: so um celular grava por vez (Realtime Database, sem custo por leitura) ----------
+   Quem escolhe o material reserva a balanca; o outro celular mostra "Balanca em uso" e nao grava o mesmo peso.
+   Fica reservada enquanto o celular esta na tela de peso ou o fardo gravado ainda esta na balanca.
+   Expira sozinha em 30 s se o celular sumir. Sem internet, ou se a reserva nao funcionar, nada fica bloqueado. */
+const RES_APP = "operador", RES_EXP = 30000, RES_RENOVA = 8000;
+const PID = (() => { let p = ls.get("appId", ""); if (!p){ p = Math.random().toString(36).slice(2, 8); ls.set("appId", p); } return p; })();
+const resv = { m: null, ref: null, con: false, off: 0, node: null, falhou: false, tent: 0, voo: false, segura: 0 };
+try { import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js").then(m => {
+  const r = m.getDatabase(app, "https://controle-fardos-rfid-default-rtdb.firebaseio.com"); resv.m = m; resv.ref = m.ref(r, "balanca/reserva");
+  m.onValue(m.ref(r, ".info/connected"), s => { resv.con = s.val() === true; }, () => {});
+  m.onValue(m.ref(r, ".info/serverTimeOffset"), s => { resv.off = Number(s.val()) || 0; }, () => {});
+  m.onValue(resv.ref, s => { resv.node = s.val(); }, () => { resv.falhou = true; });
+}).catch(() => {}); } catch (e) {}
+const resViva = n => !!n && !!n.id && Date.now() + resv.off - (Number(n.ms) || 0) < RES_EXP;
+const resUsa = () => !!resv.m && resv.con && !resv.falhou;
+const resOutro = () => (resUsa() && resViva(resv.node) && resv.node.id !== PID) ? resv.node : null;
+const podeGravar = () => !resUsa() || (resViva(resv.node) && resv.node.id === PID);
+function resTick(quero, tkg){
+  if (!resUsa() || resv.voo) return;
+  const agora = Date.now(), n = resv.node, minha = resViva(n) && n.id === PID; let pegar;
+  if (quero){
+    if (resOutro()) return;
+    if (minha && agora - resv.tent < RES_RENOVA && (Number(n.trava) || 0) === (tkg || 0)) return;
+    if (!minha && agora - resv.tent < 1500) return;
+    pegar = true;
+  } else {
+    if (!(n && n.id === PID) || agora - resv.tent < 1500) return;
+    pegar = false;
+  }
+  resv.tent = agora; resv.voo = true; let ant = null; const m = resv.m;
+  m.runTransaction(resv.ref, cur => {
+    if (pegar){ if (resViva(cur) && cur.id !== PID) return; ant = cur; return { id: PID, operador: operador || "", app: RES_APP, ms: m.serverTimestamp(), trava: tkg || 0 }; }
+    if (cur && cur.id === PID) return null;
+    return;
+  }, { applyLocally: false })
+    .then(r => { if (pegar && r.committed && ant && ant.id !== PID && Number(ant.trava) > 0) resHerda(Number(ant.trava)); })
+    .catch(e => { if (/permission/i.test(String((e && (e.code || e.message)) || ""))) resv.falhou = true; })
+    .finally(() => { resv.voo = false; });
+}
+/* o outro celular sumiu com um fardo ja gravado na balanca: nao grava o mesmo fardo de novo */
+function resHerda(kg){ if (vivo() && bal.kg >= VAZIA_KG && Math.abs(bal.kg - kg) <= 5){ trava = true; ls.set("opTrava", true); travaKg = kg; ls.set("opTravaKg", kg); } }
+function resSolta(){ if (!resUsa() || trava || !(resv.node && resv.node.id === PID)) return; resv.m.runTransaction(resv.ref, cur => (cur && cur.id === PID) ? null : undefined, { applyLocally: false }).catch(() => {}); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") resSolta(); });
+window.addEventListener("pagehide", resSolta);
+
 /* ---------- internet (so para liberar a digitacao do peso) ---------- */
 let semNet = false;
 function checaNet(){
@@ -188,14 +235,14 @@ $("bMan").onclick = () => {
 };
 /* ---------- captura automática ---------- */
 function tick(){
-  const agora = Date.now(); let hint = "", pct = 0, sin = ["", "w"];
+  const agora = Date.now(), outro = resOutro(); let hint = "", pct = 0, sin = ["", "w"];
   if (!vivo()){ trava = trava; sin = ["Sem sinal da balança", "er"];
     const pi = placa && placa.ms ? (agora - placa.ms) / 1000 : null;
     hint = erroLeitura ? "Celular sem acesso aos dados (" + erroLeitura + ")" : (pi != null && pi < 90 ? "Placa ligada, mas a balança não manda dados" : "Placa desligada ou sem Wi-Fi"); estIni = 0; $("kg").innerHTML = "—<small>kg</small>"; }
   else {
     sin = ["Balança conectada", "ok"]; const kg = bal.kg; if (kg >= VAZIA_KG) vaziaPeso = 0;
     $("kg").innerHTML = fmt(kg) + "<small>kg</small>";
-    if (kg < VAZIA_KG){ if (!vazioDesde) vazioDesde = agora; if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("opTrava", false); } estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material";
+    if (kg < VAZIA_KG){ if (!vazioDesde) vazioDesde = agora; if (trava && agora - vazioDesde > 2500){ trava = false; ls.set("opTrava", false); travaKg = 0; ls.set("opTravaKg", 0); } estIni = 0; hint = material ? "Balança vazia · pode pesar" : "Balança vazia · escolha o material";
       if (tela === "peso"){ if (!vaziaPeso) vaziaPeso = agora; const f = Math.ceil((SEM_FARDO_MS - (agora - vaziaPeso)) / 1000); if (f <= 0){ mostra("mat"); return; } hint += " · volta em " + f + " s"; } }
     else if (trava){ vaziaPeso = 0; vazioDesde = 0; estIni = 0; hint = "Tire o fardo para pesar o próximo"; }
     else if (!bal.est){ estIni = 0; hint = "Aguarde estabilizar…"; }
@@ -204,18 +251,22 @@ function tick(){
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
       pct = Math.min(1, (agora - estIni) / CONF_MS);
       if (!material){ hint = "ESCOLHA O MATERIAL"; }
+      else if (!podeGravar()){ estIni = 0; pct = 0; hint = outro ? "Aguarde: balança em uso" : "Reservando a balança…"; }
       else if (pct < 1){ hint = "Estabilizando…"; }
       else { capturar(kg); hint = ""; pct = 1; }
     }
   }
   $("manual").classList.toggle("hide", !(tela === "peso" && semNet && !vivo()));
+  $("emUso").classList.toggle("hide", !(tela === "peso" && outro));
+  if (outro) $("emUsoTxt").textContent = "por " + (outro.operador || "outro celular") + " · aguarde";
   $("hint").textContent = hint; $("bar").style.width = Math.round(pct * 100) + "%";
   const s = $("sinal"); s.textContent = sin[0]; s.className = "sinal " + sin[1];
   if (ult && agora - ultT > DESFAZ_MS) { $("ult").classList.add("hide"); ult = null; }
   else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
+  resTick(tela === "peso" || trava || agora < resv.segura, trava ? travaKg : 0);
 }
 function capturar(kg, manual){
-  trava = !manual; ls.set("opTrava", !manual); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  trava = !manual; ls.set("opTrava", !manual); travaKg = manual ? 0 : kg; ls.set("opTravaKg", travaKg); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
     peso_lido_kg: kg, leitura: manual ? "manual" : "balanca", evento: manual ? "" : (bal && bal.evento || ""), operador: operador, origem: "app operador", aparelho: String(navigator.userAgent || "").slice(0, 120) };
   fila.push({ id: id, d: d }); ls.set("opFila", fila);
@@ -242,7 +293,7 @@ function enviarFila(){
   }
 }
 $("bDesf").onclick = async () => {
-  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
+  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); travaKg = 0; ls.set("opTravaKg", 0); resv.segura = Date.now() + 20000; const id = ult.id; $("ult").classList.add("hide"); ult = null;
   const h = hist.find(x => x.id === id);
   if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
   try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
@@ -285,7 +336,7 @@ pinta(); enviarFila();
 
 /* ---------- presenca: avisa o ERP que este celular esta conectado e o que esta fazendo ---------- */
 (function(){
-  const APP = "operador"; let pid = ls.get("appId", ""); if (!pid){ pid = Math.random().toString(36).slice(2, 8); ls.set("appId", pid); }
+  const APP = "operador", pid = PID;
   let ultSig = "", ultW = 0, vooP = false, vooT = 0;
   /* presenca pelo Realtime Database (sem custo por leitura); se nao carregar, usa o Firestore como antes */
   let rdbPres = null;
