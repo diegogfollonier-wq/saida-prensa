@@ -17,6 +17,7 @@ th{font-size:13px;letter-spacing:.6px;color:#4a5a50;background:#fbfcfb}
 td.peso{font-weight:800}
 .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600}
 .ok{background:#dff2e3;color:#0b6e3f}.so{background:#f3e8cf;color:#7a5b12}
+.mat-ok{color:#0b6e3f;font-weight:800}.mat-nao{color:#9aa79d}
 #login{max-width:380px;margin:8vh auto;background:#fff;border:1px solid #dde5dc;border-radius:14px;padding:26px}
 #login h1{font-size:24px}
 #login label{display:block;font-weight:700;margin:14px 0 6px}
@@ -51,7 +52,7 @@ dialog .acoes{margin-top:20px;display:flex;gap:10px;justify-content:flex-end}
   <button class="btn" id="expXls">Exportar Excel</button>
   <h2>Balança · acima de 100 kg</h2>
   <table>
-    <thead><tr><th>DATA</th><th>HORA</th><th>PESO (KG)</th><th>SITUAÇÃO</th></tr></thead>
+    <thead><tr><th>DATA</th><th>HORA</th><th>PESO (KG)</th><th>SITUAÇÃO</th><th>MATERIAL</th></tr></thead>
     <tbody id="lista"></tbody>
   </table>
 </main>
@@ -105,15 +106,21 @@ function montarLinhas(ev, apr, pT, pO){
   const out = [], usados = new Set();
   ev.forEach(e => { const p = porEv[e.id]; if (p) usados.add(p.id); out.push({ k:e.id, data:e.data, hora:e.hora, ms:e.ms, kg:e.kg, p, desc:e.desc }); });
   pesDocs.forEach(p => { if (usados.has(p.id) || (p.leitura !== "balanca" && !(p.leitura === "manual" && pO.includes(p)))) return; out.push({ k:p.id, data:p.data, hora:p.hora, ms:p.ms, kg:p.peso, p }); });
-  out.forEach(l => { l.conferida = !l.desc && (!!l.p || !!apr[l.k] || (l.p && !!apr[l.p.id])); });
+  out.forEach(l => { l.conferida = !l.desc && (!!l.p || !!apr[l.k] || (l.p && !!apr[l.p.id]));
+    const ap = apr[l.k] || (l.p && apr[l.p.id]) || {};
+    l.material = (!l.desc && ((l.p && (l.p.rot || pesRot(l.p.material))) || ap.material_rotulo || pesRot(ap.material) || "")) || "";
+    if (l.material === "—") l.material = ""; });
   return out.filter(l => l.kg > 100).sort((a,b) => b.ms - a.ms);
 }
+const PES_ROT = { "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "PP natural": "PP Natural", "PP colorido": "PP Cor", "PET misto": "PET Misto/Cor" };
+const pesRot = m => PES_ROT[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : "");
+const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtData = d => d ? d.split("-").reverse().join("/") : "";
 const fmtKg = kg => Number.isInteger(kg) ? String(kg) : kg.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 function render(){
   linhas = montarLinhas(balEv, balApr, pesT, pesO);
   document.getElementById("lista").innerHTML = linhas.map(l =>
-    `<tr><td>${fmtData(l.data)}</td><td>${l.hora || ""}</td><td class="peso">${fmtKg(l.kg)}</td><td><span class="badge ${l.conferida ? "ok" : "so"}">${l.conferida ? "conferida" : "só pesou"}</span></td></tr>`
+    `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td class="peso">${fmtKg(l.kg)}</td><td><span class="badge ${l.conferida ? "ok" : "so"}">${l.conferida ? "conferida" : "só pesou"}</span></td><td>${l.material ? `<span class="mat-ok">${esc(l.material)} ✓ OK</span>` : `<span class="mat-nao">—</span>`}</td></tr>`
   ).join("");
 }
 function assinar(){
@@ -125,10 +132,10 @@ function assinar(){
     balApr = {}; snap.forEach(dc => { balApr[dc.id] = dc.data(); }); render();
   }, err => console.error(err)));
   unsubs.push(onSnapshot(query(collection(db, "teste_pesagens"), orderBy("criado_ms","desc"), limit(500)), snap => {
-    pesT = []; snap.forEach(dc => { const d = dc.data(); if (d.eliminada) return; pesT.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); }); render();
+    pesT = []; snap.forEach(dc => { const d = dc.data(); if (d.eliminada) return; pesT.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"", material:d.material||"", rot:d.material_rotulo||"" }); }); render();
   }, err => console.error(err)));
   unsubs.push(onSnapshot(query(collection(db, "pesagens_operador"), orderBy("criado_ms","desc"), limit(500)), snap => {
-    pesO = []; snap.forEach(dc => { const d = dc.data(); pesO.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); }); render();
+    pesO = []; snap.forEach(dc => { const d = dc.data(); pesO.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"", material:d.material||"", rot:d.material_rotulo||"" }); }); render();
   }, err => console.error(err)));
 }
 onAuthStateChanged(auth, user => {
@@ -173,8 +180,8 @@ async function buscarPeriodo(de, ate){
     getDocs(collection(db, "pesagens_aprovadas"))
   ]);
   const ev = []; sev.forEach(dc => { const d = dc.data(); ev.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.ms||0, kg:Number(d.kg)||0, desc:d.descartado===true }); });
-  const pT = []; st.forEach(dc => { const d = dc.data(); if (!d.eliminada) pT.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); });
-  const pO = []; so.forEach(dc => { const d = dc.data(); pO.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); });
+  const pT = []; st.forEach(dc => { const d = dc.data(); if (!d.eliminada) pT.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"", material:d.material||"", rot:d.material_rotulo||"" }); });
+  const pO = []; so.forEach(dc => { const d = dc.data(); pO.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"", material:d.material||"", rot:d.material_rotulo||"" }); });
   const apr = {}; sapr.forEach(dc => { apr[dc.id] = dc.data(); });
   return montarLinhas(ev, apr, pT, pO).filter(l => l.data >= de && l.data <= ate);
 }
@@ -187,10 +194,10 @@ document.getElementById("baixar").addEventListener("click", async () => {
     const nome = "conferencia-balanca-" + deEl.value + "-a-" + ateEl.value;
     let blob, arquivo;
     if (formato === "csv") {
-      const txt = "﻿Data;Hora;Peso (kg);Situação\n" + L.map(l => [fmtData(l.data), l.hora, String(l.kg).replace(".",","), l.conferida ? "conferida" : "só pesou"].join(";")).join("\n");
+      const txt = "﻿Data;Hora;Peso (kg);Situação;Material;OK\n" + L.map(l => [fmtData(l.data), l.hora, String(l.kg).replace(".",","), l.conferida ? "conferida" : "só pesou", l.material || "", l.material ? "OK" : ""].join(";")).join("\n");
       blob = new Blob([txt], { type: "text/csv;charset=utf-8" }); arquivo = nome + ".csv";
     } else {
-      const txt = "<table><tr><th>Data</th><th>Hora</th><th>Peso (kg)</th><th>Situação</th></tr>" + L.map(l => `<tr><td>${fmtData(l.data)}</td><td>${l.hora}</td><td>${l.kg}</td><td>${l.conferida ? "conferida" : "só pesou"}</td></tr>`).join("") + "</table>";
+      const txt = "<table><tr><th>Data</th><th>Hora</th><th>Peso (kg)</th><th>Situação</th><th>Material</th><th>OK</th></tr>" + L.map(l => `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td>${l.kg}</td><td>${l.conferida ? "conferida" : "só pesou"}</td><td>${esc(l.material)}</td><td>${l.material ? "OK" : ""}</td></tr>`).join("") + "</table>";
       blob = new Blob(["﻿" + txt], { type: "application/vnd.ms-excel;charset=utf-8" }); arquivo = nome + ".xls";
     }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arquivo; a.click(); URL.revokeObjectURL(a.href);
