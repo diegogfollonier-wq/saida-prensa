@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conferência Saída da Prensa da Balança</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f3;color:#14201a}
+main{max-width:980px;margin:0 auto;padding:22px 16px 40px}
+h1{font-size:clamp(24px,4.5vw,38px);margin:0 0 16px;letter-spacing:-.5px}
+h2{font-size:clamp(19px,3.4vw,26px);margin:26px 0 12px}
+.btn{background:#0b6e3f;color:#fff;border:0;border-radius:10px;padding:13px 20px;font-size:16px;font-weight:700;cursor:pointer;margin-right:10px}
+.btn:active{transform:scale(.98)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #dde5dc;border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #e7ede7;font-size:16px;white-space:nowrap}
+th{font-size:13px;letter-spacing:.6px;color:#4a5a50;background:#fbfcfb}
+td.peso{font-weight:800}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.ok{background:#dff2e3;color:#0b6e3f}.so{background:#f3e8cf;color:#7a5b12}
+#login{max-width:380px;margin:8vh auto;background:#fff;border:1px solid #dde5dc;border-radius:14px;padding:26px}
+#login h1{font-size:24px}
+#login label{display:block;font-weight:700;margin:14px 0 6px}
+#login input{width:100%;padding:12px;border:1px solid #c9d4c9;border-radius:9px;font-size:16px}
+#login .btn{width:100%;margin:20px 0 0}
+#erro{color:#b3261e;font-weight:600;margin-top:12px;min-height:20px}
+dialog{border:1px solid #dde5dc;border-radius:14px;padding:24px;max-width:92vw}
+dialog h3{margin:0 0 14px;font-size:20px}
+dialog label{display:block;font-weight:700;margin:12px 0 6px}
+dialog input{width:100%;padding:11px;border:1px solid #c9d4c9;border-radius:9px;font-size:16px}
+dialog .acoes{margin-top:20px;display:flex;gap:10px;justify-content:flex-end}
+.btn2{background:#e8eee8;color:#14201a;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer}
+#expInfo{margin-top:12px;color:#4a5a50;font-weight:600}
+@media(max-width:560px){th,td{padding:11px 8px;font-size:14.5px}.badge{font-size:13px;padding:3px 9px}}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>Conferência Saída da Prensa da Balança</h1>
+  <form id="formLogin">
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Entrar</button>
+    <div id="erro"></div>
+  </form>
+</div>
+<main id="app" hidden>
+  <h1>Conferência Saída da Prensa da Balança</h1>
+  <button class="btn" id="expCsv">Exportar CSV</button>
+  <button class="btn" id="expXls">Exportar Excel</button>
+  <h2>Balança · acima de 100 kg</h2>
+  <table>
+    <thead><tr><th>DATA</th><th>HORA</th><th>PESO (KG)</th><th>SITUAÇÃO</th></tr></thead>
+    <tbody id="lista"></tbody>
+  </table>
+</main>
+<dialog id="dlg">
+  <h3 id="dlgTitulo">Exportar</h3>
+  <label for="de">De</label><input id="de" type="date">
+  <label for="ate">Até</label><input id="ate" type="date">
+  <div id="expInfo"></div>
+  <div class="acoes">
+    <button class="btn2" id="cancelar">Cancelar</button>
+    <button class="btn" id="baixar">Baixar</button>
+  </div>
+</dialog>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, orderBy, limit, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
+  authDomain: "controle-fardos-rfid.firebaseapp.com",
+  projectId: "controle-fardos-rfid",
+  storageBucket: "controle-fardos-rfid.firebasestorage.app",
+  messagingSenderId: "811246572619",
+  appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+/* Somente leitura: replica a lista "Pesos estáveis" do ERP (balanca_eventos),
+   cruzando com o material gravado (teste_pesagens / pesagens_operador) e
+   pesagens_aprovadas para a situação. Nenhuma escrita é feita nesta página. */
+let balEv = [], balApr = {}, pesT = [], pesO = [], linhas = [], unsubs = [];
+
+function ligaOperador(ev, pesDocs, pesDocsO){
+  const usados = new Set(); pesDocsTIds(pesDocs).forEach(p => { if (p.evento) usados.add(p.evento); });
+  const livres = ev.filter(e => !e.desc && !usados.has(e.id));
+  pesDocsO.slice().sort((a,b) => a.ms - b.ms).forEach(p => {
+    p.evento = ""; let melhor = null, dm = 15*60000 + 1;
+    livres.forEach(e => { if (e.usado) return; const d = Math.abs(e.ms - p.ms); if (Math.abs(e.kg - p.peso) <= 3 && d < dm) { dm = d; melhor = e; } });
+    if (melhor) { melhor.usado = true; p.evento = melhor.id; }
+  });
+  livres.forEach(e => { delete e.usado; });
+}
+function pesDocsTIds(pesDocs){ return pesDocs; }
+function montarLinhas(ev, apr, pT, pO){
+  const pesDocs = pT.concat(pO);
+  ligaOperador(ev, pT, pO);
+  const porEv = {}; pesDocs.forEach(p => { if (p.evento) porEv[p.evento] = p; });
+  const out = [], usados = new Set();
+  ev.forEach(e => { const p = porEv[e.id]; if (p) usados.add(p.id); out.push({ k:e.id, data:e.data, hora:e.hora, ms:e.ms, kg:e.kg, p, desc:e.desc }); });
+  pesDocs.forEach(p => { if (usados.has(p.id) || (p.leitura !== "balanca" && !(p.leitura === "manual" && pO.includes(p)))) return; out.push({ k:p.id, data:p.data, hora:p.hora, ms:p.ms, kg:p.peso, p }); });
+  out.forEach(l => { l.conferida = !l.desc && (!!l.p || !!apr[l.k] || (l.p && !!apr[l.p.id])); });
+  return out.filter(l => l.kg > 100).sort((a,b) => b.ms - a.ms);
+}
+const fmtData = d => d ? d.split("-").reverse().join("/") : "";
+const fmtKg = kg => Number.isInteger(kg) ? String(kg) : kg.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+function render(){
+  linhas = montarLinhas(balEv, balApr, pesT, pesO);
+  document.getElementById("lista").innerHTML = linhas.map(l =>
+    `<tr><td>${fmtData(l.data)}</td><td>${l.hora || ""}</td><td class="peso">${fmtKg(l.kg)}</td><td><span class="badge ${l.conferida ? "ok" : "so"}">${l.conferida ? "conferida" : "só pesou"}</span></td></tr>`
+  ).join("");
+}
+function assinar(){
+  if (unsubs.length) return;
+  unsubs.push(onSnapshot(query(collection(db, "balanca_eventos"), orderBy("ms","desc"), limit(1000)), snap => {
+    balEv = []; snap.forEach(dc => { const d = dc.data(); balEv.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.ms||0, kg:Number(d.kg)||0, desc:d.descartado===true }); }); render();
+  }, err => console.error(err)));
+  unsubs.push(onSnapshot(collection(db, "pesagens_aprovadas"), snap => {
+    balApr = {}; snap.forEach(dc => { balApr[dc.id] = dc.data(); }); render();
+  }, err => console.error(err)));
+  unsubs.push(onSnapshot(query(collection(db, "teste_pesagens"), orderBy("criado_ms","desc"), limit(500)), snap => {
+    pesT = []; snap.forEach(dc => { const d = dc.data(); if (d.eliminada) return; pesT.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); }); render();
+  }, err => console.error(err)));
+  unsubs.push(onSnapshot(query(collection(db, "pesagens_operador"), orderBy("criado_ms","desc"), limit(500)), snap => {
+    pesO = []; snap.forEach(dc => { const d = dc.data(); pesO.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); }); render();
+  }, err => console.error(err)));
+}
+onAuthStateChanged(auth, user => {
+  document.getElementById("login").hidden = !!user;
+  document.getElementById("app").hidden = !user;
+  if (user) assinar();
+});
+document.getElementById("formLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  const erro = document.getElementById("erro"); erro.textContent = "";
+  try { await signInWithEmailAndPassword(auth, document.getElementById("email").value.trim(), document.getElementById("senha").value); }
+  catch (err) { erro.textContent = "E-mail ou senha não conferem."; }
+});
+
+/* Exportação: pergunta o período e busca só aquele período no Firestore (leitura). */
+let formato = "csv";
+const dlg = document.getElementById("dlg"), deEl = document.getElementById("de"), ateEl = document.getElementById("ate"), info = document.getElementById("expInfo");
+function hoje(){ return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
+function abrir(fmt){
+  formato = fmt;
+  document.getElementById("dlgTitulo").textContent = fmt === "csv" ? "Exportar CSV" : "Exportar Excel";
+  if (!deEl.value) deEl.value = hoje();
+  if (!ateEl.value) ateEl.value = hoje();
+  atualizarInfo(); dlg.showModal();
+}
+function periodoValido(){ return deEl.value && ateEl.value && deEl.value <= ateEl.value; }
+function atualizarInfo(){
+  if (!periodoValido()) { info.textContent = "Escolha as datas (De menor ou igual a Até)."; return; }
+  const n = linhas.filter(l => l.data >= deEl.value && l.data <= ateEl.value).length;
+  info.textContent = n + " registro(s) acima de 100 kg no período (na lista atual).";
+}
+deEl.addEventListener("change", atualizarInfo); ateEl.addEventListener("change", atualizarInfo);
+document.getElementById("expCsv").addEventListener("click", () => abrir("csv"));
+document.getElementById("expXls").addEventListener("click", () => abrir("xls"));
+document.getElementById("cancelar").addEventListener("click", () => dlg.close());
+async function buscarPeriodo(de, ate){
+  const ini = Date.parse(de + "T00:00:00-03:00"), fim = Date.parse(ate + "T00:00:00-03:00") + 86400000;
+  const [sev, st, so, sapr] = await Promise.all([
+    getDocs(query(collection(db, "balanca_eventos"), where("ms",">=",ini), where("ms","<",fim), orderBy("ms","desc"))),
+    getDocs(query(collection(db, "teste_pesagens"), where("criado_ms",">=",ini-900000), where("criado_ms","<",fim+900000), orderBy("criado_ms","desc"))),
+    getDocs(query(collection(db, "pesagens_operador"), where("criado_ms",">=",ini-900000), where("criado_ms","<",fim+900000), orderBy("criado_ms","desc"))),
+    getDocs(collection(db, "pesagens_aprovadas"))
+  ]);
+  const ev = []; sev.forEach(dc => { const d = dc.data(); ev.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.ms||0, kg:Number(d.kg)||0, desc:d.descartado===true }); });
+  const pT = []; st.forEach(dc => { const d = dc.data(); if (!d.eliminada) pT.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); });
+  const pO = []; so.forEach(dc => { const d = dc.data(); pO.push({ id:dc.id, data:d.data||"", hora:d.hora||"", ms:d.criado_ms||0, peso:Number(d.peso_kg)||0, leitura:d.leitura||"", evento:d.evento||"" }); });
+  const apr = {}; sapr.forEach(dc => { apr[dc.id] = dc.data(); });
+  return montarLinhas(ev, apr, pT, pO).filter(l => l.data >= de && l.data <= ate);
+}
+document.getElementById("baixar").addEventListener("click", async () => {
+  if (!periodoValido()) { atualizarInfo(); return; }
+  info.textContent = "Preparando…";
+  try {
+    const L = await buscarPeriodo(deEl.value, ateEl.value);
+    if (!L.length) { info.textContent = "Nenhum registro acima de 100 kg nesse período."; return; }
+    const nome = "conferencia-balanca-" + deEl.value + "-a-" + ateEl.value;
+    let blob, arquivo;
+    if (formato === "csv") {
+      const txt = "﻿Data;Hora;Peso (kg);Situação\n" + L.map(l => [fmtData(l.data), l.hora, String(l.kg).replace(".",","), l.conferida ? "conferida" : "só pesou"].join(";")).join("\n");
+      blob = new Blob([txt], { type: "text/csv;charset=utf-8" }); arquivo = nome + ".csv";
+    } else {
+      const txt = "<table><tr><th>Data</th><th>Hora</th><th>Peso (kg)</th><th>Situação</th></tr>" + L.map(l => `<tr><td>${fmtData(l.data)}</td><td>${l.hora}</td><td>${l.kg}</td><td>${l.conferida ? "conferida" : "só pesou"}</td></tr>`).join("") + "</table>";
+      blob = new Blob(["﻿" + txt], { type: "application/vnd.ms-excel;charset=utf-8" }); arquivo = nome + ".xls";
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arquivo; a.click(); URL.revokeObjectURL(a.href);
+    dlg.close();
+  } catch (err) { info.textContent = "Não consegui exportar: " + (err.code || err.message || err); }
+});
+</script>
+</body>
+</html>
