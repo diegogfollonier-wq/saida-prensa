@@ -4864,7 +4864,7 @@ function renderCarTopo(){
     <div class="muted" style="margin-top:8px;text-align:left">${Object.keys(gm).map(m => `<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,#2a3f4f);padding:4px 0"><span>${esc(m)}</span><b>${gm[m].f} fardo(s) · ${fmtNum(Math.round(gm[m].kg))} kg</b></div>`).join("")}</div></div>`
     + (!fim ? "" : `<div class="panel" style="margin:12px 0 0;text-align:center">` + (fim
       ? `<span class="badge b-ok">Carregamento encerrado</span><div class="muted" style="margin:8px 0">${esc(fim.cliente || "")} · placa ${esc(fim.placa || "")}${fim.motorista ? " · " + esc(fim.motorista) : ""}</div>
-         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button><button class="btn pri" data-penv="veolia">Enviar para Veolia</button></div>
+         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-penv="nf">Enviar pedido de NF</button><button class="btn pri" data-penv="mtr">Enviar pedido de MTR</button><button class="btn pri" data-penv="veolia">Enviar para Veolia</button><button class="btn pri" data-penv="fardos">Copiar lista de fardos</button></div>
          ${ehAdmin ? `<div style="margin-top:8px"><button class="btn sm" data-topfim="1">Reabrir</button></div>` : ""}`
       : "") + `</div>`);
 }
@@ -5060,6 +5060,18 @@ function carMontarPedidos(L, r){
 async function carEnviarPedido(tipo, nome, seg){
   const n = normCarga(nome), L = carRecsApp(n, seg), h = carDadosSeg(n, seg);
   if (!L.length || !h){ aviso("Encerre o carregamento primeiro.", true); return; }
+  if (tipo === "fardos"){
+    const asc = L.slice().sort((a, b) => a.ms - b.ms), hm = ms => new Date(ms).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+    const tk = asc.reduce((t, p) => t + p.peso, 0), tf = asc.reduce((t, p) => t + (p.fardos || 1), 0);
+    const txt = "*Fardos pesados no carregamento – Ecotriagem*\n"
+      + (h.cliente ? "Cliente: " + h.cliente + "\n" : "") + (h.placa ? "Placa: " + String(h.placa).replace(/[\s-]/g, "") + "\n" : "") + (h.motorista ? "Motorista: " + h.motorista + "\n" : "")
+      + "Data: " + fmtDiaKey(diaKey(new Date(asc[0].ms))) + "\n\n"
+      + asc.map((p, i) => (i + 1) + ". " + (p.hora || hm(p.ms)) + " · " + (p.rot || p.material || "Material a definir") + " · " + (p.fardos || 1) + ((p.fardos || 1) > 1 ? " fardos" : " fardo") + " · " + fmtNum(Math.round(p.peso)) + " kg").join("\n")
+      + "\n\n*Total: " + fmtNum(tf) + " fardo(s) · " + fmtNum(Math.round(tk)) + " kg*";
+    await copiarTexto(txt);
+    aviso("Lista de fardos copiada ✔ — cole no WhatsApp");
+    return;
+  }
   const t = carMontarPedidos(L, h), txt = tipo === "mtr" ? t.mtr : tipo === "veolia" ? t.veolia : t.nf;
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   try { await navigator.clipboard.writeText(txt); } catch (e) {}
