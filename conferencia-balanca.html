@@ -19,12 +19,6 @@ td.peso{font-weight:800}
 .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600}
 .ok{background:#dff2e3;color:#0b6e3f}.so{background:#f3e8cf;color:#7a5b12}
 .mat-ok{color:#0b6e3f;font-weight:800}.mat-nao{color:#9aa79d}
-#login{max-width:380px;margin:8vh auto;background:#fff;border:1px solid #dde5dc;border-radius:14px;padding:26px}
-#login h1{font-size:24px}
-#login label{display:block;font-weight:700;margin:14px 0 6px}
-#login input{width:100%;padding:12px;border:1px solid #c9d4c9;border-radius:9px;font-size:16px}
-#login .btn{width:100%;margin:20px 0 0}
-#erro{color:#b3261e;font-weight:600;margin-top:12px;min-height:20px}
 dialog{border:1px solid #dde5dc;border-radius:14px;padding:24px;max-width:92vw}
 dialog h3{margin:0 0 14px;font-size:20px}
 dialog label{display:block;font-weight:700;margin:12px 0 6px}
@@ -36,19 +30,7 @@ dialog .acoes{margin-top:20px;display:flex;gap:10px;justify-content:flex-end}
 </style>
 </head>
 <body>
-<div id="login" hidden>
-  <div class="topo"><div class="marca">ECOTRIAGEM</div><div class="relogio" data-relogio></div></div>
-  <h1>Conferência Saída da Prensa da Balança</h1>
-  <form id="formLogin">
-    <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="username" required>
-    <label for="senha">Senha</label>
-    <input id="senha" type="password" autocomplete="current-password" required>
-    <button class="btn" type="submit">Entrar</button>
-    <div id="erro"></div>
-  </form>
-</div>
-<main id="app" hidden>
+<main id="app">
   <div class="topo"><div class="marca">ECOTRIAGEM</div><div class="relogio" data-relogio></div></div>
   <h1>Conferência Saída da Prensa da Balança</h1>
   <button class="btn" id="expCsv">Exportar CSV</button>
@@ -78,77 +60,32 @@ dialog .acoes{margin-top:20px;display:flex;gap:10px;justify-content:flex-end}
   tick(); setInterval(tick, 1000);
 })();
 </script>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, orderBy, limit, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyC0un-r4Qi-zpkvmkJitmYfVg4FFSuBhUA",
-  authDomain: "controle-fardos-rfid.firebaseapp.com",
-  projectId: "controle-fardos-rfid",
-  storageBucket: "controle-fardos-rfid.firebasestorage.app",
-  messagingSenderId: "811246572619",
-  appId: "1:811246572619:web:ee9fc742ea183bc84d29ce"
-};
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-
-/* Somente leitura. Regra (Diego, 21/12/2026): começa em 21/12/2026
-   somente com o que sair da prensa e for registrado com nome de material
-   pelo app Saída da Prensa (operador.html -> coleção pesagens_operador);
-   o que não for registrado não entra. Como base, entra somente o
-   carregamento já registrado em 21/12/2026 com material
-   (teste_pesagens, leitura "carregamento"); carregamento de outro dia
-   não entra. Nenhuma escrita é feita nesta página. */
-const INICIO = "2026-12-21", BASE_CARGA = "2026-12-21";
-const msDia = d => Date.parse(d + "T00:00:00-03:00");
-let linhas = [], linhasOp = [], linhasCar = [], unsubs = [];
-const PES_ROT = { "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "PP natural": "PP Natural", "PP colorido": "PP Cor", "PET misto": "PET Misto/Cor" };
-const pesRot = m => PES_ROT[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : "");
+<script>
+/* Link publico somente leitura, separado do ERP: consome apenas o endpoint
+   que devolve data, hora, material, peso e ok. Sem login, sem Firebase. */
+const ENDPOINT = "https://conferencia-balanca-leitura.diegofollonier.workers.dev/dados";
+let linhas = [];
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtData = d => d ? d.split("-").reverse().join("/") : "";
-const fmtKg = kg => Number.isInteger(kg) ? String(kg) : kg.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-function linhaDe(dc, fonte){
-  const d = dc.data();
-  if (d.eliminada) return null;
-  const material = d.material_rotulo || pesRot(d.material || "");
-  if (!material) return null;
-  if (fonte === "carregamento" && (d.leitura !== "carregamento" || d.data !== BASE_CARGA)) return null;
-  if (fonte === "operador" && (!d.data || d.data < INICIO)) return null;
-  return { id: fonte + ":" + dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, kg: Number(d.peso_kg) || 0, material };
-}
-function juntar(){ linhas = linhasOp.concat(linhasCar).sort((a,b) => b.ms - a.ms); render(); }
+const fmtKg = kg => Number.isInteger(kg) ? String(kg) : Number(kg).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 function render(){
   document.getElementById("lista").innerHTML = linhas.map(l =>
-    `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td><span class="mat-ok">${esc(l.material)} \u2713 OK</span></td><td class="peso">${fmtKg(l.kg)}</td></tr>`
+    `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td><span class="mat-ok">${esc(l.material)} \u2713 OK</span></td><td class="peso">${fmtKg(l.peso)}</td></tr>`
   ).join("");
 }
-function assinar(){
-  if (unsubs.length) return;
-  unsubs.push(onSnapshot(query(collection(db, "pesagens_operador"), where("criado_ms",">=",msDia(INICIO)), orderBy("criado_ms","desc"), limit(500)), snap => {
-    linhasOp = []; snap.forEach(dc => { const l = linhaDe(dc, "operador"); if (l) linhasOp.push(l); });
-    juntar();
-  }, err => console.error(err)));
-  unsubs.push(onSnapshot(query(collection(db, "teste_pesagens"), where("criado_ms",">=",msDia(BASE_CARGA)), where("criado_ms","<",msDia(BASE_CARGA)+86400000), orderBy("criado_ms","desc"), limit(500)), snap => {
-    linhasCar = []; snap.forEach(dc => { const l = linhaDe(dc, "carregamento"); if (l) linhasCar.push(l); });
-    juntar();
-  }, err => console.error(err)));
+async function buscar(de, ate){
+  const qs = de && ate ? "?de=" + de + "&ate=" + ate : "";
+  const r = await fetch(ENDPOINT + qs, { cache: "no-store" });
+  if (!r.ok) throw new Error("endpoint " + r.status);
+  const j = await r.json();
+  return j.registros || [];
 }
-onAuthStateChanged(auth, user => {
-  document.getElementById("login").hidden = !!user;
-  document.getElementById("app").hidden = !user;
-  if (user) assinar();
-});
-document.getElementById("formLogin").addEventListener("submit", async e => {
-  e.preventDefault();
-  const erro = document.getElementById("erro"); erro.textContent = "";
-  try { await signInWithEmailAndPassword(auth, document.getElementById("email").value.trim(), document.getElementById("senha").value); }
-  catch (err) { erro.textContent = "E-mail ou senha não conferem."; }
-});
+async function atualizar(){
+  try { linhas = await buscar(); render(); atualizarInfo(); } catch (e) { /* mantem ultima lista */ }
+}
+atualizar(); setInterval(atualizar, 15000);
 
-/* Exportação: pergunta o período e busca só aquele período no Firestore (leitura). */
+/* Exportacao: pergunta o periodo e busca so aquele periodo no endpoint. */
 let formato = "csv";
 const dlg = document.getElementById("dlg"), deEl = document.getElementById("de"), ateEl = document.getElementById("ate"), info = document.getElementById("expInfo");
 function hoje(){ return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
@@ -161,6 +98,7 @@ function abrir(fmt){
 }
 function periodoValido(){ return deEl.value && ateEl.value && deEl.value <= ateEl.value; }
 function atualizarInfo(){
+  if (!dlg.open) return;
   if (!periodoValido()) { info.textContent = "Escolha as datas (De menor ou igual a Até)."; return; }
   const n = linhas.filter(l => l.data >= deEl.value && l.data <= ateEl.value).length;
   info.textContent = n + " registro(s) no período (na lista atual).";
@@ -169,36 +107,24 @@ deEl.addEventListener("change", atualizarInfo); ateEl.addEventListener("change",
 document.getElementById("expCsv").addEventListener("click", () => abrir("csv"));
 document.getElementById("expXls").addEventListener("click", () => abrir("xls"));
 document.getElementById("cancelar").addEventListener("click", () => dlg.close());
-async function buscarPeriodo(de, ate){
-  if (ate < INICIO) return [];
-  const de2 = de < INICIO ? INICIO : de;
-  const ini = msDia(de2), fim = msDia(ate) + 86400000, out = [];
-  const snapOp = await getDocs(query(collection(db, "pesagens_operador"), where("criado_ms",">=",ini), where("criado_ms","<",fim), orderBy("criado_ms","desc")));
-  snapOp.forEach(dc => { const l = linhaDe(dc, "operador"); if (l && l.data >= de2 && l.data <= ate) out.push(l); });
-  if (de2 <= BASE_CARGA && ate >= BASE_CARGA) {
-    const snapCar = await getDocs(query(collection(db, "teste_pesagens"), where("criado_ms",">=",msDia(BASE_CARGA)), where("criado_ms","<",msDia(BASE_CARGA)+86400000), orderBy("criado_ms","desc")));
-    snapCar.forEach(dc => { const l = linhaDe(dc, "carregamento"); if (l) out.push(l); });
-  }
-  return out.sort((a,b) => b.ms - a.ms);
-}
 document.getElementById("baixar").addEventListener("click", async () => {
   if (!periodoValido()) { atualizarInfo(); return; }
   info.textContent = "Preparando…";
   try {
-    const L = await buscarPeriodo(deEl.value, ateEl.value);
+    const L = await buscar(deEl.value, ateEl.value);
     if (!L.length) { info.textContent = "Nenhum registro nesse período."; return; }
     const nome = "conferencia-balanca-" + deEl.value + "-a-" + ateEl.value;
     let blob, arquivo;
     if (formato === "csv") {
-      const txt = "\ufeffData;Hora;Material;Peso (kg);OK\n" + L.map(l => [fmtData(l.data), l.hora, l.material, String(l.kg).replace(".",","), "OK"].join(";")).join("\n");
+      const txt = "\ufeffData;Hora;Material;Peso (kg);OK\n" + L.map(l => [fmtData(l.data), l.hora, l.material, String(l.peso).replace(".",","), "OK"].join(";")).join("\n");
       blob = new Blob([txt], { type: "text/csv;charset=utf-8" }); arquivo = nome + ".csv";
     } else {
-      const txt = "<table><tr><th>Data</th><th>Hora</th><th>Material</th><th>Peso (kg)</th><th>OK</th></tr>" + L.map(l => `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td>${esc(l.material)}</td><td>${l.kg}</td><td>OK</td></tr>`).join("") + "</table>";
-      blob = new Blob(["﻿" + txt], { type: "application/vnd.ms-excel;charset=utf-8" }); arquivo = nome + ".xls";
+      const txt = "<table><tr><th>Data</th><th>Hora</th><th>Material</th><th>Peso (kg)</th><th>OK</th></tr>" + L.map(l => `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td>${esc(l.material)}</td><td>${l.peso}</td><td>OK</td></tr>`).join("") + "</table>";
+      blob = new Blob(["\ufeff" + txt], { type: "application/vnd.ms-excel;charset=utf-8" }); arquivo = nome + ".xls";
     }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arquivo; a.click(); URL.revokeObjectURL(a.href);
     dlg.close();
-  } catch (err) { info.textContent = "Não consegui exportar: " + (err.code || err.message || err); }
+  } catch (err) { info.textContent = "Não consegui exportar agora. Tente de novo."; }
 });
 </script>
 </body>
