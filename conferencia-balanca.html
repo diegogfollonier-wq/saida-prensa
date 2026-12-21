@@ -12,13 +12,17 @@ h1{font-size:clamp(24px,4.5vw,38px);margin:0 0 16px;letter-spacing:-.5px}
 h2{font-size:clamp(19px,3.4vw,26px);margin:26px 0 12px}
 .btn{background:#0b6e3f;color:#fff;border:0;border-radius:10px;padding:13px 20px;font-size:16px;font-weight:700;cursor:pointer;margin-right:10px}
 .btn:active{transform:scale(.98)}
-table{margin-top:22px;width:100%;border-collapse:collapse;background:#fff;border:1px solid #dde5dc;border-radius:12px;overflow:hidden}
+.estado{margin:16px 0 0;font-weight:700;color:#33463a}.resumo{margin:6px 0 0;font-weight:800;color:#0b6e3f}
+.tabela-wrap{margin-top:22px;overflow-x:auto;background:#fff;border:1px solid #dde5dc;border-radius:12px}
+table{width:100%;border-collapse:collapse;background:#fff}
+caption{text-align:left;padding:12px 14px;font-weight:800;color:#33463a}
 th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #e7ede7;font-size:16px;white-space:nowrap}
+td.material{white-space:normal;overflow-wrap:anywhere;min-width:130px}
 th{font-size:13px;letter-spacing:.6px;color:#4a5a50;background:#fbfcfb}
 td.peso{font-weight:800}
 .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:14px;font-weight:600}
 .ok{background:#dff2e3;color:#0b6e3f}.so{background:#f3e8cf;color:#7a5b12}
-.mat-ok{color:#0b6e3f;font-weight:800}.mat-nao{color:#9aa79d}
+.mat-ok{color:#0b6e3f;font-weight:800}.mat-nao{color:#7a5b12;font-weight:700}
 dialog{border:1px solid #dde5dc;border-radius:14px;padding:24px;max-width:92vw}
 dialog h3{margin:0 0 14px;font-size:20px}
 dialog label{display:block;font-weight:700;margin:12px 0 6px}
@@ -35,16 +39,21 @@ dialog .acoes{margin-top:20px;display:flex;gap:10px;justify-content:flex-end}
   <h1>Conferência Saída da Prensa da Balança</h1>
   <button class="btn" id="expCsv">Exportar CSV</button>
   <button class="btn" id="expXls">Exportar Excel</button>
+  <p class="estado" id="estado" aria-live="polite">Carregando…</p>
+  <p class="resumo" id="resumo" aria-live="polite"></p>
+  <div class="tabela-wrap">
   <table>
-    <thead><tr><th>DATA</th><th>HORA</th><th>MATERIAL</th><th>PESO (KG)</th></tr></thead>
+    <caption>Pesagens registradas com material</caption>
+    <thead><tr><th scope="col">DATA</th><th scope="col">HORA</th><th scope="col">MATERIAL</th><th scope="col">PESO (KG)</th></tr></thead>
     <tbody id="lista"></tbody>
   </table>
+  </div>
 </main>
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlgTitulo">
   <h3 id="dlgTitulo">Exportar</h3>
   <label for="de">De</label><input id="de" type="date">
   <label for="ate">Até</label><input id="ate" type="date">
-  <div id="expInfo"></div>
+  <div id="expInfo" aria-live="polite"></div>
   <div class="acoes">
     <button class="btn2" id="cancelar">Cancelar</button>
     <button class="btn" id="baixar">Baixar</button>
@@ -70,7 +79,7 @@ const fmtData = d => d ? d.split("-").reverse().join("/") : "";
 const fmtKg = kg => Number.isInteger(kg) ? String(kg) : Number(kg).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 function render(){
   document.getElementById("lista").innerHTML = linhas.map(l =>
-    `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td><span class="mat-ok">${esc(l.material)} \u2713 OK</span></td><td class="peso">${fmtKg(l.peso)}</td></tr>`
+    `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td class="material"><span class="${l.ok ? "mat-ok" : "mat-nao"}">${esc(l.material)} ${l.ok ? "\u2713 OK" : "sem OK"}</span></td><td class="peso">${fmtKg(l.peso)}</td></tr>`
   ).join("");
 }
 async function buscar(de, ate){
@@ -78,13 +87,33 @@ async function buscar(de, ate){
   const r = await fetch(ENDPOINT + qs, { cache: "no-store" });
   if (!r.ok) throw new Error("endpoint " + r.status);
   const j = await r.json();
-  return j.registros || [];
+  return { registros: j.registros || [], atualizado_em: j.atualizado_em || null, fonte: j.fonte || "atual", truncado: !!j.truncado, limite: j.limite || 1000 };
+}
+let ultimaOk = null, carregou = false;
+const estadoEl = document.getElementById("estado"), resumoEl = document.getElementById("resumo");
+function horaDe(iso){ if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour12: false }); }
+function frescor(j){
+  const h = horaDe(j.atualizado_em);
+  if (j.fonte === "base") return "Mostrando a base guardada de 21/12/2026; pode não incluir pesagem nova.";
+  if (j.fonte === "guardado") return "Não consegui atualizar agora; mostrando dados guardados" + (h ? " de " + h : "") + ".";
+  if (j.fonte === "cache") return "Dados guardados" + (h ? " de " + h : "") + "; a lista renova em até 5 minutos.";
+  return "Dados atualizados" + (h ? " às " + h : "") + ".";
 }
 async function atualizar(){
-  try { linhas = await buscar(); render(); atualizarInfo(); } catch (e) { /* mantem ultima lista */ }
+  try {
+    const j = await buscar();
+    linhas = j.registros; carregou = true; ultimaOk = j.atualizado_em || new Date().toISOString();
+    render();
+    const total = linhas.reduce((soma, l) => soma + (Number(l.peso) || 0), 0);
+    estadoEl.textContent = (linhas.length ? frescor(j) : "Nenhum registro ainda. " + frescor(j)) + (j.truncado ? " Lista limitada aos " + j.limite + " registros mais recentes." : "");
+    resumoEl.textContent = linhas.length ? linhas.length + " registro(s) · Total " + total.toLocaleString("pt-BR") + " kg" : "";
+    atualizarInfo();
+  } catch (e) {
+    estadoEl.textContent = carregou
+      ? "Não consegui atualizar; mostrando a última lista" + (ultimaOk ? " de " + horaDe(ultimaOk) : "") + "."
+      : "Não consegui carregar a lista agora. Tentando de novo…";
+  }
 }
-atualizar(); setInterval(atualizar, 15000);
-
 /* XLSX real (OOXML) gerado no navegador, sem biblioteca externa:
    monta o ZIP (metodo stored) com as partes XML da planilha. */
 const CRC_TABELA = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -114,7 +143,7 @@ function zipStored(arquivos){
 function gerarXlsx(L){
   const celTexto = (ref, v) => `<c r="${ref}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
   const linhasXml = [`<row r="1">${["Data","Hora","Material","Peso (kg)","OK"].map((h, i) => celTexto("ABCDE"[i] + "1", h)).join("")}</row>`]
-    .concat(L.map((l, i) => { const r = i + 2; return `<row r="${r}">${celTexto("A" + r, fmtData(l.data))}${celTexto("B" + r, l.hora)}${celTexto("C" + r, l.material)}<c r="D${r}"><v>${Number(l.peso) || 0}</v></c>${celTexto("E" + r, "OK")}</row>`; })).join("");
+    .concat(L.map((l, i) => { const r = i + 2; return `<row r="${r}">${celTexto("A" + r, fmtData(l.data))}${celTexto("B" + r, l.hora)}${celTexto("C" + r, l.material)}<c r="D${r}"><v>${Number(l.peso) || 0}</v></c>${celTexto("E" + r, l.ok ? "OK" : "SEM OK")}</row>`; })).join("");
   const planilha = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="12"/><col min="2" max="2" width="10"/><col min="3" max="3" width="24"/><col min="4" max="4" width="12"/><col min="5" max="5" width="8"/></cols><sheetData>${linhasXml}</sheetData><autoFilter ref="A1:E${L.length + 1}"/></worksheet>`;
   return zipStored([
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
@@ -126,45 +155,69 @@ function gerarXlsx(L){
 }
 
 /* Exportacao: pergunta o periodo e busca so aquele periodo no endpoint. */
-let formato = "csv";
-const dlg = document.getElementById("dlg"), deEl = document.getElementById("de"), ateEl = document.getElementById("ate"), info = document.getElementById("expInfo");
+let formato = "csv", previa = null, previaChave = "", previaTimer = null;
+const dlg = document.getElementById("dlg"), deEl = document.getElementById("de"), ateEl = document.getElementById("ate"), info = document.getElementById("expInfo"), baixarEl = document.getElementById("baixar");
 function hoje(){ return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
 function abrir(fmt){
   formato = fmt;
   document.getElementById("dlgTitulo").textContent = fmt === "csv" ? "Exportar CSV" : "Exportar Excel";
-  if (!deEl.value) deEl.value = hoje();
-  if (!ateEl.value) ateEl.value = hoje();
-  atualizarInfo(); dlg.showModal();
+  deEl.max = hoje(); ateEl.max = hoje();
+  if (!deEl.value || deEl.value > hoje()) deEl.value = hoje();
+  if (!ateEl.value || ateEl.value > hoje()) ateEl.value = hoje();
+  dlg.showModal(); atualizarInfo();
 }
-function periodoValido(){ return deEl.value && ateEl.value && deEl.value <= ateEl.value; }
-function atualizarInfo(){
+function periodoValido(){ return deEl.value && ateEl.value && deEl.value <= ateEl.value && ateEl.value <= hoje(); }
+async function atualizarInfo(){
   if (!dlg.open) return;
-  if (!periodoValido()) { info.textContent = "Escolha as datas (De menor ou igual a Até)."; return; }
-  const n = linhas.filter(l => l.data >= deEl.value && l.data <= ateEl.value).length;
-  info.textContent = n + " registro(s) no período (na lista atual).";
+  deEl.max = ateEl.value || hoje(); ateEl.min = deEl.value || ""; ateEl.max = hoje();
+  if (!periodoValido()) { previa = null; baixarEl.disabled = true; info.textContent = "Escolha as datas (De menor ou igual a Até, sem data futura)."; return; }
+  const chave = deEl.value + "|" + ateEl.value;
+  if (previa && previaChave === chave) { mostrarPrevia(); return; }
+  info.textContent = "Conferindo o período…"; baixarEl.disabled = true;
+  try {
+    const j = await buscar(deEl.value, ateEl.value);
+    if (!dlg.open || chave !== deEl.value + "|" + ateEl.value) return;
+    previa = j; previaChave = chave; mostrarPrevia();
+  } catch (e) { previa = null; info.textContent = "Não consegui conferir esse período agora. Tente de novo."; }
 }
-deEl.addEventListener("change", atualizarInfo); ateEl.addEventListener("change", atualizarInfo);
+function mostrarPrevia(){
+  const L = previa.registros, total = L.reduce((soma, l) => soma + (Number(l.peso) || 0), 0);
+  baixarEl.disabled = !L.length;
+  info.textContent = L.length
+    ? L.length + " registro(s) nesse período · Total " + total.toLocaleString("pt-BR") + " kg." + (previa.truncado ? " Atenção: são só os " + previa.limite + " mais recentes; escolha um período menor para baixar tudo." : "")
+    : "Nenhum registro nesse período.";
+}
+function agendarInfo(){ clearTimeout(previaTimer); previaTimer = setTimeout(atualizarInfo, 250); }
+deEl.addEventListener("change", agendarInfo); ateEl.addEventListener("change", agendarInfo);
 document.getElementById("expCsv").addEventListener("click", () => abrir("csv"));
 document.getElementById("expXls").addEventListener("click", () => abrir("xls"));
 document.getElementById("cancelar").addEventListener("click", () => dlg.close());
-document.getElementById("baixar").addEventListener("click", async () => {
+function csvCampo(v){
+  let t = String(v == null ? "" : v);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+baixarEl.addEventListener("click", async () => {
   if (!periodoValido()) { atualizarInfo(); return; }
-  info.textContent = "Preparando…";
+  info.textContent = "Preparando…"; baixarEl.disabled = true;
   try {
-    const L = await buscar(deEl.value, ateEl.value);
+    const j = (previa && previaChave === deEl.value + "|" + ateEl.value) ? previa : await buscar(deEl.value, ateEl.value);
+    const L = j.registros;
     if (!L.length) { info.textContent = "Nenhum registro nesse período."; return; }
     const nome = "conferencia-balanca-" + deEl.value + "-a-" + ateEl.value;
     let blob, arquivo;
     if (formato === "csv") {
-      const txt = "\ufeffData;Hora;Material;Peso (kg);OK\n" + L.map(l => [fmtData(l.data), l.hora, l.material, String(l.peso).replace(".",","), "OK"].join(";")).join("\n");
+      const txt = "\ufeffData;Hora;Material;Peso (kg);OK\n" + L.map(l => [csvCampo(fmtData(l.data)), csvCampo(l.hora), csvCampo(l.material), String(l.peso).replace(".",","), csvCampo(l.ok ? "OK" : "SEM OK")].join(";")).join("\n");
       blob = new Blob([txt], { type: "text/csv;charset=utf-8" }); arquivo = nome + ".csv";
     } else {
       blob = gerarXlsx(L); arquivo = nome + ".xlsx";
     }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arquivo; a.click(); URL.revokeObjectURL(a.href);
-    dlg.close();
-  } catch (err) { info.textContent = "Não consegui exportar agora. Tente de novo."; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = arquivo; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (j.truncado) { info.textContent = "Baixado com os " + j.limite + " registros mais recentes. Para baixar tudo, escolha um período menor."; baixarEl.disabled = false; }
+    else dlg.close();
+  } catch (err) { info.textContent = "Não consegui exportar agora. Tente de novo."; baixarEl.disabled = false; }
 });
+atualizar(); setInterval(atualizar, 15000);
 </script>
 </body>
 </html>
