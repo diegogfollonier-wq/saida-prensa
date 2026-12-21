@@ -2058,7 +2058,7 @@ const mtrDupDe = n => mtrsDuplicados().filter(g => g.notas.some(x => x.id === n.
 function pendNota(n){
   const p = [];
   if (n.status === "Cancelada") return p;
-  mtrDupDe(n).forEach(() => p.push(["e", "MTR duplicado", ""]));
+  mtrDupDe(n).forEach(g => p.push(["e", "MTR duplicado", "", "MTR " + g.mtr + " também em " + g.notas.filter(x => x.id !== n.id).map(x => x.cliente + " NF " + (x.nf || "—") + " " + fmtCurto(x.data)).join(", ") + ". Se corrigiu, apague esse número antigo do campo MTR; o aviso sai na rechecagem ao salvar/recarregar."]));
   const pr = principalDe(n), gi = grupoInfo(n);
   if (gi && n.parcial && gi.temV && n.peso && gi.falta > n.peso * 0.015) p.push(["w", "Parcial · faltam " + fmtNum(Math.round(gi.falta)) + " kg", ""]);
   if (pr && pr.nf){
@@ -2093,7 +2093,7 @@ function expLinhasNotas(l){
     const cab = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:14px 0 6px"><b style="font-size:16px;text-transform:capitalize">${wd} · ${fmtCurto(d)}</b><span class="muted">${fmtNum(at.length)} caminhão(ões) · ${fmtNum(at.reduce((t, n) => t + n.peso, 0))} kg · ${brl(at.reduce((t, n) => t + (n.valor || 0), 0))}</span></div>`;
     const linhas = ln.map((n, idx) => { const alt = idx % 2 ? " bd-alt" : "";
       const pd = pendNota(n), dif = (n.veolia != null && n.peso) ? n.veolia - n.peso : null, difPct = dif != null && n.peso ? Math.abs(dif) / n.peso * 100 : 0;
-      const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="${x[1] === "MTR duplicado" ? "Mesmo MTR em mais de um carregamento. Confira na aba Pendências" : "Clique para carregar o documento que falta"}">${x[1]}${x[2] ? " ＋" : ""}</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
+      const sit = pd.length ? pd.map(x => `<span class="badge pendbtn ${x[0] === "e" ? "b-err" : "b-warn"}" data-pend="${x[2] || ""}" data-id="${esc(n.id)}" title="${esc(x[3] || (x[1] === "MTR duplicado" ? "Mesmo MTR em mais de um carregamento. Confira na aba Pendências" : "Clique para carregar o documento que falta"))}">${x[1]}${x[2] ? " ＋" : ""}</span>`).join(" ") : (n.status === "Cancelada" ? '<span class="badge b-err">Cancelada</span>' : '<span class="badge b-ok">Completa</span>');
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
       return `<tr class="bd-acoes${alt}"><td colspan="13"><div class="bd-acoes-linha">${exAcBtns("notas", n)}</div></td></tr><tr class="${n.status === "Cancelada" ? "dim" : ""}${alt}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono"${pd.some(x => x[1] === "MTR duplicado") ? ' style="color:var(--err);font-weight:700" title="MTR duplicado: mesmo número em mais de um carregamento"' : ""}>${esc(n.mtr) || "—"}</td><td>${(() => { const pr = principalDe(n), gi = grupoInfo(n); return pr ? `<span class="muted" title="Mesma NF de outra viagem">↳</span> ${nfLink(pr.nf)}<div class="muted" style="font-size:11px">viagem da NF</div>` : nfLink(n.nf) + (gi && gi.f.length ? `<div class="muted" style="font-size:11px">${gi.f.length + 1} viagens</div>` : "") + (n.compl || []).map((c, i) => `<div class="muted" style="font-size:11px" title="NF complementar">+ <button class="lnk mono" data-nf="${esc(c.nf)}">${esc(c.nf)}</button> ${fmtNum(c.peso)} kg <button class="lnk" data-act="compl-del" data-id="${esc(n.id)}" data-idx="${i}" title="Remover esta NF complementar" style="color:var(--err)">✕</button></div>`).join(""); })()}</td>
@@ -2250,11 +2250,13 @@ async function editarExp(n, kind){
       if (n.autoSync && mudou) dados.auto_sync = false;
       if ((n.valor == null ? null : n.valor) !== dados.valor) dados.valor_auto = false;
       dados.atualizado_por = (auth.currentUser || {}).email || ""; dados.atualizado_em = serverTimestamp(); await updateDoc(doc(db, COL_EXP, n.id), dados);
+      n.mtr = dados.mtr; n.nf = dados.nf; n.cliente = dados.cliente; n.data = dados.data; /* rechecagem local imediata do MTR duplicado */
     }
   } else {
     const m = { patio: { entrada_patio: r.ent, saida_patio: r.sai }, fat: { pedido_nf: r.ped, nf_emitida: r.emi }, carga: { hr_inicio: r.hi, hr_final: r.hf } }[kind];
     await updateDoc(doc(db, COL_EXP, n.id), m);
   }
+  renderExpTodas(); /* rechecagem imediata (ex.: MTR duplicado sai ao salvar se não houver duplicidade real) */
   aviso(novo ? "Nota lançada ✔" : "Alteração gravada ✔");
 }
 
