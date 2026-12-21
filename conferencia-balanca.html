@@ -82,24 +82,31 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-/* Somente leitura: somente o que foi cadastrado no sistema pelo app
-   Saída da Prensa (operador.html -> coleção pesagens_operador, produção),
-   com material identificado. Não mostra pesagem da balança sem cadastro
-   nem registros do app de carregamento/teste (teste_pesagens).
-   Nenhuma escrita é feita nesta página. */
-let linhas = [], unsubs = [];
+/* Somente leitura. Regra (Diego, 21/12/2026): começa em 21/12/2026
+   somente com o que sair da prensa e for registrado com nome de material
+   pelo app Saída da Prensa (operador.html -> coleção pesagens_operador);
+   o que não for registrado não entra. Como base, entra somente o
+   carregamento já registrado em 21/12/2026 com material
+   (teste_pesagens, leitura "carregamento"); carregamento de outro dia
+   não entra. Nenhuma escrita é feita nesta página. */
+const INICIO = "2026-12-21", BASE_CARGA = "2026-12-21";
+const msDia = d => Date.parse(d + "T00:00:00-03:00");
+let linhas = [], linhasOp = [], linhasCar = [], unsubs = [];
 const PES_ROT = { "PEAD natural": "PEAD Branco", "PEAD colorido": "PEAD Cor", "PP natural": "PP Natural", "PP colorido": "PP Cor", "PET misto": "PET Misto/Cor" };
 const pesRot = m => PES_ROT[m] || (m ? m.charAt(0).toUpperCase() + m.slice(1) : "");
 const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtData = d => d ? d.split("-").reverse().join("/") : "";
 const fmtKg = kg => Number.isInteger(kg) ? String(kg) : kg.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-function linhaDe(dc){
+function linhaDe(dc, fonte){
   const d = dc.data();
   if (d.eliminada) return null;
   const material = d.material_rotulo || pesRot(d.material || "");
   if (!material) return null;
-  return { id: dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, kg: Number(d.peso_kg) || 0, material };
+  if (fonte === "carregamento" && (d.leitura !== "carregamento" || d.data !== BASE_CARGA)) return null;
+  if (fonte === "operador" && (!d.data || d.data < INICIO)) return null;
+  return { id: fonte + ":" + dc.id, data: d.data || "", hora: d.hora || "", ms: d.criado_ms || 0, kg: Number(d.peso_kg) || 0, material };
 }
+function juntar(){ linhas = linhasOp.concat(linhasCar).sort((a,b) => b.ms - a.ms); render(); }
 function render(){
   document.getElementById("lista").innerHTML = linhas.map(l =>
     `<tr><td>${fmtData(l.data)}</td><td>${esc(l.hora)}</td><td><span class="mat-ok">${esc(l.material)} \u2713 OK</span></td><td class="peso">${fmtKg(l.kg)}</td></tr>`
@@ -107,9 +114,13 @@ function render(){
 }
 function assinar(){
   if (unsubs.length) return;
-  unsubs.push(onSnapshot(query(collection(db, "pesagens_operador"), orderBy("criado_ms","desc"), limit(500)), snap => {
-    linhas = []; snap.forEach(dc => { const l = linhaDe(dc); if (l) linhas.push(l); });
-    linhas.sort((a,b) => b.ms - a.ms); render();
+  unsubs.push(onSnapshot(query(collection(db, "pesagens_operador"), where("criado_ms",">=",msDia(INICIO)), orderBy("criado_ms","desc"), limit(500)), snap => {
+    linhasOp = []; snap.forEach(dc => { const l = linhaDe(dc, "operador"); if (l) linhasOp.push(l); });
+    juntar();
+  }, err => console.error(err)));
+  unsubs.push(onSnapshot(query(collection(db, "teste_pesagens"), where("criado_ms",">=",msDia(BASE_CARGA)), where("criado_ms","<",msDia(BASE_CARGA)+86400000), orderBy("criado_ms","desc"), limit(500)), snap => {
+    linhasCar = []; snap.forEach(dc => { const l = linhaDe(dc, "carregamento"); if (l) linhasCar.push(l); });
+    juntar();
   }, err => console.error(err)));
 }
 onAuthStateChanged(auth, user => {
@@ -146,9 +157,15 @@ document.getElementById("expCsv").addEventListener("click", () => abrir("csv"));
 document.getElementById("expXls").addEventListener("click", () => abrir("xls"));
 document.getElementById("cancelar").addEventListener("click", () => dlg.close());
 async function buscarPeriodo(de, ate){
-  const ini = Date.parse(de + "T00:00:00-03:00"), fim = Date.parse(ate + "T00:00:00-03:00") + 86400000;
-  const snap = await getDocs(query(collection(db, "pesagens_operador"), where("criado_ms",">=",ini), where("criado_ms","<",fim), orderBy("criado_ms","desc")));
-  const out = []; snap.forEach(dc => { const l = linhaDe(dc); if (l && l.data >= de && l.data <= ate) out.push(l); });
+  if (ate < INICIO) return [];
+  const de2 = de < INICIO ? INICIO : de;
+  const ini = msDia(de2), fim = msDia(ate) + 86400000, out = [];
+  const snapOp = await getDocs(query(collection(db, "pesagens_operador"), where("criado_ms",">=",ini), where("criado_ms","<",fim), orderBy("criado_ms","desc")));
+  snapOp.forEach(dc => { const l = linhaDe(dc, "operador"); if (l && l.data >= de2 && l.data <= ate) out.push(l); });
+  if (de2 <= BASE_CARGA && ate >= BASE_CARGA) {
+    const snapCar = await getDocs(query(collection(db, "teste_pesagens"), where("criado_ms",">=",msDia(BASE_CARGA)), where("criado_ms","<",msDia(BASE_CARGA)+86400000), orderBy("criado_ms","desc")));
+    snapCar.forEach(dc => { const l = linhaDe(dc, "carregamento"); if (l) out.push(l); });
+  }
   return out.sort((a,b) => b.ms - a.ms);
 }
 document.getElementById("baixar").addEventListener("click", async () => {
