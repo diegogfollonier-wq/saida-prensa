@@ -6125,7 +6125,7 @@ function kpiSlide(num, titulo, corpo, fonte){
     + `<div class="kpi-foot"><span>Ciclare &nbsp;·&nbsp; Ecoparque Brusque</span><span>${num}</span></div></div>`;
 }
 const KPI_MATS = ["Ferrosos", "PET", "PEAD", "PP", "Latas", "Aerossol", "Papelão", "PEBD Cristal", "PEBD Cor", "Fluffy", "Eletrônicos"];
-const KPI_MAT_CORES = ["#1B2D4F", "#1B2D4F", "#293B5B", "#384968", "#546480", "#7E8CA3", "#8CA0B8", "#9DB0C4", "#AAB7CA", "#AAB7CA", "#B9C4D4"];
+const KPI_MAT_CORES = KPI_MATS.map(() => KPI_NAVY); /* Diego 22/12: todas as barras de material no mesmo azul escuro, inclusive Fluffy */
 function kpiCatMat(m){
   const t = String(m || "").toLowerCase();
   if (/fluffy/.test(t)) return "Fluffy";
