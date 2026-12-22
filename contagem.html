@@ -54,6 +54,19 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 .bt button:active{filter:brightness(1.3)}
 .bt button:disabled{opacity:.35}
 .rodt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#dual{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.bagbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.bagtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bagnome{font-size:21px;font-weight:800}
+.bagnum{font-size:54px;font-weight:800;line-height:1;color:var(--ok)}
+.bagnum.vz{color:var(--line)}
+.bagref{font-size:13px;color:var(--txt2)}
+.bagbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;flex:1;min-height:54px}
+.bagbtns button{border-radius:9px;font-size:24px;font-weight:800;border:1px solid rgba(0,0,0,.4)}
+.bagbtns .mais{background:#2fbf71;color:#06240f}
+.bagbtns .menos{background:#ef5350;color:#2a0606}
+.bagacoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bagacoes button{padding:10px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-weight:700}
 /* resumo */
 #lista{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
 #lista .cab{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
@@ -97,13 +110,14 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 <div id="t2" class="tela hide">
   <div class="nomebox" id="nm"></div>
   <button class="trocar" id="bTroca">← Trocar Material</button>
-  <div class="cont"><div class="num" id="nu">0</div><div class="un" id="un">Fardos</div></div>
+  <div class="cont" id="contSingle"><div class="num" id="nu">0</div><div class="un" id="un">Fardos</div></div>
   <div class="ref2" id="rf"></div>
-  <div class="lab">Somar</div>
+  <div class="lab" id="labS">Somar</div>
   <div class="bt s" id="bs"></div>
-  <div class="lab">Subtrair</div>
+  <div class="lab" id="labR">Subtrair</div>
   <div class="bt r" id="br"></div>
-  <div class="rodt"><button class="btn" id="bDes">↶ Desfazer</button><button class="btn" id="bZero">Não tem (0)</button></div>
+  <div id="dual" class="hide"></div>
+  <div class="rodt" id="rodt"><button class="btn" id="bDes">↶ Desfazer</button><button class="btn" id="bZero">Não tem (0)</button></div>
 </div>
 
 <div id="lista" class="hide">
@@ -198,9 +212,15 @@ function desenharGrade(){
   $("grade").innerHTML = L.map((x, i) => "<button class=\"tl" + (tem(x.k) ? " f" : "") + "\" data-i=\"" + i + "\" style=\"--g:" + x.c + "\"><span class=\"n\">" + x.r + "</span>" + (tem(x.k) ? "<span class=\"v\">" + fn(val[x.k]) + "</span>" : "") + "</button>").join("");
 }
 /* tela 2: contador do material */
+const BAGS_DUPLA = ["Alum. bag", "Aero. bag"];
+const ehBagDupla = m => BAGS_DUPLA.indexOf(m.k) >= 0;
 function abrirMat(i){
   atual = i; mostrar("t2");
   const m = L[i];
+  const dupla = ehBagDupla(m);
+  ["contSingle", "rf", "labS", "bs", "labR", "br", "rodt"].forEach(id => $(id).classList.toggle("hide", dupla));
+  $("dual").classList.toggle("hide", !dupla);
+  if (dupla){ abrirBags(); return; }
   $("nm").textContent = m.r; $("un").textContent = unTit(m.u);
   const passos = m.u === "t" ? [0.1, 1] : [1, 2, 3];
   const grid = "grid-template-columns:repeat(" + passos.length + ",1fr)";
@@ -210,6 +230,38 @@ function abrirMat(i){
   const u = ultima && ultima.v[m.k] != null ? ultima.v[m.k] : null;
   $("rf").innerHTML = u != null ? "Última contagem (" + fd(ultima.data) + "): <b>" + fn(u) + " " + unTxt(m.u, u) + "</b>" : "Sem contagem anterior";
   pintarCont();
+}
+
+function abrirBags(){
+  $("nm").textContent = "Bags Alumínio e Aerosol";
+  $("dual").innerHTML = BAGS_DUPLA.map(k => {
+    const m = L.find(x => x.k === k), i = L.indexOf(m);
+    const u = ultima && ultima.v[k] != null ? ultima.v[k] : null;
+    return `<section class="bagbox">
+      <div class="bagtop"><div><div class="bagnome">${m.r}</div><div class="bagref">${u != null ? "Última (" + fd(ultima.data) + "): " + fn(u) + " bags" : "Sem contagem anterior"}</div></div><div class="bagnum" id="bagNu${i}">0</div></div>
+      <div class="bagbtns">${[-3,-2,-1,1,2,3].map(p => `<button class="${p < 0 ? "menos" : "mais"}" data-bag="${i}" data-p="${p}">${p > 0 ? "+" : "−"}${Math.abs(p)}</button>`).join("")}</div>
+      <div class="bagacoes"><button data-bagdes="${i}">↶ Desfazer</button><button data-bagzero="${i}">Não tem (0)</button></div>
+    </section>`;
+  }).join("");
+  pintarBags();
+}
+function pintarBags(){
+  BAGS_DUPLA.forEach(k => {
+    const m = L.find(x => x.k === k), i = L.indexOf(m), el = $("bagNu" + i);
+    if (!el) return;
+    el.textContent = fn(tem(k) ? val[k] : 0);
+    el.className = "bagnum" + (tem(k) ? "" : " vz");
+  });
+  salvarRasc();
+}
+function tocarBag(i, p){
+  const m = L[i]; if (p < 0 && !tem(m.k)) return;
+  (hist[m.k] = hist[m.k] || []).push(val[m.k] == null ? null : val[m.k]);
+  val[m.k] = Math.max(0, arred((val[m.k] || 0) + p, m.u)); delete anomOk[m.k]; pintarBags();
+}
+function desfazerBag(i){
+  const m = L[i], h = hist[m.k]; if (!h || !h.length) return;
+  const v = h.pop(); if (v == null) delete val[m.k]; else val[m.k] = v; delete anomOk[m.k]; pintarBags();
 }
 function pintarCont(){
   const m = L[atual], t = tem(m.k);
@@ -234,7 +286,8 @@ function anormal(m, t){
   return null;
 }
 async function trocar(){
-  const m = L[atual];
+  const materiais = ehBagDupla(L[atual]) ? BAGS_DUPLA.map(k => L.find(x => x.k === k)) : [L[atual]];
+  for (const m of materiais){
   if (tem(m.k)){
     const u = anormal(m, val[m.k]);
     if (u != null && anomOk[m.k] !== val[m.k]){
@@ -242,6 +295,7 @@ async function trocar(){
       if (!ok) return;
       anomOk[m.k] = val[m.k];
     }
+  }
   }
   salvarRasc(); desenharGrade();
 }
@@ -330,7 +384,12 @@ $("lb").onclick = async () => {
 };
 $("ls").addEventListener("keydown", e => { if (e.key === "Enter") $("lb").click(); });
 $("grade").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) abrirMat(Number(b.dataset.i)); });
-$("t2").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) tocar(Number(b.dataset.p)); });
+$("t2").addEventListener("click", e => {
+  const bb = e.target.closest("button[data-bag]"); if (bb){ tocarBag(Number(bb.dataset.bag), Number(bb.dataset.p)); return; }
+  const bd = e.target.closest("button[data-bagdes]"); if (bd){ desfazerBag(Number(bd.dataset.bagdes)); return; }
+  const bz = e.target.closest("button[data-bagzero]"); if (bz){ const m = L[Number(bz.dataset.bagzero)]; (hist[m.k] = hist[m.k] || []).push(val[m.k] == null ? null : val[m.k]); val[m.k] = 0; delete anomOk[m.k]; pintarBags(); return; }
+  const b = e.target.closest("button[data-p]"); if (b) tocar(Number(b.dataset.p));
+});
 $("bTroca").onclick = trocar;
 $("bDes").onclick = desfazer;
 $("bZero").onclick = () => { const m = L[atual]; (hist[m.k] = hist[m.k] || []).push(null); val[m.k] = 0; pintarCont(); };
