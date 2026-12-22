@@ -53,6 +53,18 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
 #kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
 #bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
+.qrCard{margin:10px 0;background:rgba(245,184,74,.13);border:2px solid var(--warn);border-radius:18px;padding:12px;text-align:center}
+.qrTit{font-size:15px;font-weight:900;color:var(--warn);letter-spacing:.04em}
+.qrCod{font-size:22px;font-weight:900;word-break:break-all;margin:6px 0}
+.qrSub{font-size:14px;color:var(--txt2);font-weight:700}
+.qrBtn{width:100%;min-height:66px;margin-top:10px;border-radius:15px;background:var(--warn);color:#2a1a00;font-size:24px;font-weight:900}
+.qrLimpa{width:100%;min-height:48px;margin-top:8px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-size:17px;font-weight:800}
+#qrModal{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+#qrVideo{width:100%;flex:1;min-height:0;object-fit:cover;border-radius:18px;background:#111}
+.qrMira{position:absolute;left:50%;top:46%;width:min(72vw,340px);aspect-ratio:1;transform:translate(-50%,-50%);border:5px solid var(--ok);border-radius:24px;box-shadow:0 0 0 999px rgba(0,0,0,.28);pointer-events:none}
+#qrMsg{text-align:center;font-size:20px;font-weight:800;padding:12px 4px}
+#qrFecha{width:100%;min-height:64px;border-radius:15px;background:var(--err);color:#fff;font-size:23px;font-weight:900}
+.okQr{font-size:19px;font-weight:800;color:var(--warn);word-break:break-all;margin-top:10px}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--card2);border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-weight:700}
 </style>
 </head>
@@ -67,6 +79,13 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 <div id="sMain" class="tela hide">
   <div id="vMat">
     <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button></div>
+    <div class="qrCard">
+      <div class="qrTit">TESTE · QR CODE NO LUGAR DO RFID</div>
+      <div class="qrCod" data-qr-cod>Nenhum QR lido</div>
+      <div class="qrSub" data-qr-sub>Leia a etiqueta do fardo antes de pesar.</div>
+      <button class="qrBtn" data-qr-ler>📷 Ler QR Code (teste)</button>
+      <button class="qrLimpa hide" data-qr-limpar>Limpar QR lido</button>
+    </div>
     <div class="mat">Escolha o material</div>
     <div class="grid" id="tiles"></div>
     <div class="hoje"><h3>Produzido hoje · enviado ao ERP</h3><div id="lista"></div><div class="res-tot" id="tot"></div></div>
@@ -74,16 +93,28 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
   <div id="vPeso" class="hide">
     <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
     <div class="matG"><b id="matNome"></b></div>
+    <div class="qrCard" style="margin-top:0">
+      <div class="qrTit">TESTE · QR CODE DO FARDO</div>
+      <div class="qrCod" data-qr-cod>Nenhum QR lido</div>
+      <button class="qrBtn" data-qr-ler>📷 Ler QR Code (teste)</button>
+      <button class="qrLimpa hide" data-qr-limpar>Limpar QR lido</button>
+    </div>
     <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
     <div id="manual" class="hide"><div class="mTit">Sem internet. Digite o peso do fardo:</div><input id="kgMan" type="text" inputmode="decimal" placeholder="kg" autocomplete="off"><button id="bMan">GRAVAR</button><div class="mSub">Fica guardado no celular e é enviado quando a internet voltar.</div></div>
   </div>
   <div id="vOk" class="hide">
-    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div></div>
+    <div class="okBox"><div class="okMat" id="okMat"></div><div class="okKg" id="okKg"></div><div class="okTxt">Gravado</div><div class="okQr" id="okQr"></div></div>
     <button class="desf" id="bDesf2" style="width:100%;margin-top:14px">DESFAZER</button>
     <button class="volta" id="bOkVolta">← Voltar</button>
   </div>
     <div class="ult hide" id="ult"><div><b id="uTxt"></b><span id="uSub"></span></div><button class="desf" id="bDesf">DESFAZER</button></div>
 </div>
+<div id="qrModal" class="hide">
+  <video id="qrVideo" playsinline muted></video><div class="qrMira"></div>
+  <div id="qrMsg">Aponte a câmera para o QR Code da etiqueta</div>
+  <button id="qrFecha">PARAR CÂMERA</button>
+</div>
+<canvas id="qrCanvas" class="hide"></canvas>
 <div id="toast" class="hide"></div>
 
 <script type="module">
@@ -136,6 +167,7 @@ let vazioDesde = 0, vaziaPeso = 0;
 let bal = null, trava = ls.get("opTrava", false), estKg = 0, estIni = 0, ult = null, ultT = 0;
 let erroEnvio = "";
 let fila = ls.get("opFila", []), hist = ls.get("opHist", []);
+let qrCodigo = "", qrStream = null, qrTimer = 0, qrAbrindo = false, qrUltimo = "", qrUltimoMs = 0;
 
 function mostra(v){
   tela = v; vaziaPeso = 0;
@@ -152,6 +184,76 @@ function entrar(n){ n = (n || "").trim(); if (!n) return; operador = n; ls.set("
 $("nomes").onclick = e => { const b = e.target.closest("[data-n]"); if (b) entrar(b.dataset.n); };
 $("bNome").onclick = () => entrar($("nomeNovo").value);
 $("bOp").onclick = () => { $("nomeNovo").value = ""; telaNome(); };
+
+/* ---------- QR Code (teste no lugar do RFID) ---------- */
+function pintaQr(){
+  document.querySelectorAll("[data-qr-cod]").forEach(el => el.textContent = qrCodigo || "Nenhum QR lido");
+  document.querySelectorAll("[data-qr-sub]").forEach(el => el.textContent = qrCodigo ? "Este código vai junto com a próxima pesagem." : "Leia a etiqueta do fardo antes de pesar.");
+  document.querySelectorAll("[data-qr-limpar]").forEach(el => el.classList.toggle("hide", !qrCodigo));
+}
+function pararQr(){
+  clearInterval(qrTimer); qrTimer = 0; qrAbrindo = false;
+  if (qrStream) qrStream.getTracks().forEach(t => t.stop());
+  qrStream = null; $("qrVideo").srcObject = null; $("qrModal").classList.add("hide");
+}
+function carregarJsQr(){
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  return new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+    sc.onload = () => window.jsQR ? resolve(window.jsQR) : reject(new Error("jsQR"));
+    sc.onerror = () => reject(new Error("jsQR"));
+    document.head.appendChild(sc);
+  });
+}
+async function abrirQr(){
+  if (qrAbrindo || qrStream) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast("Este celular/navegador não liberou a câmera. Abra pelo link HTTPS no Safari/Chrome."); return; }
+  qrAbrindo = true; $("qrMsg").textContent = "Abrindo a câmera…"; $("qrModal").classList.remove("hide");
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const video = $("qrVideo"); video.srcObject = qrStream; await video.play();
+    $("qrMsg").textContent = "Aponte a câmera para o QR Code da etiqueta";
+    let detector = null, jsQR = null;
+    if ("BarcodeDetector" in window){
+      try { detector = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { detector = null; }
+    }
+    if (!detector) jsQR = await carregarJsQr();
+    const canvas = $("qrCanvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+    qrTimer = setInterval(async () => {
+      if (!qrStream || video.readyState < 2) return;
+      try {
+        let valor = "";
+        if (detector){
+          const achados = await detector.detect(video);
+          if (achados && achados.length) valor = achados[0].rawValue || "";
+        } else {
+          const larg = Math.min(video.videoWidth || 0, 960);
+          if (!larg) return;
+          const alt = Math.round(larg * (video.videoHeight / video.videoWidth));
+          canvas.width = larg; canvas.height = alt; ctx.drawImage(video, 0, 0, larg, alt);
+          const img = ctx.getImageData(0, 0, larg, alt);
+          const achado = jsQR(img.data, larg, alt, { inversionAttempts: "attemptBoth" });
+          if (achado) valor = achado.data || "";
+        }
+        valor = String(valor || "").trim().slice(0, 200);
+        if (!valor) return;
+        const agora = Date.now();
+        if (valor === qrUltimo && agora - qrUltimoMs < 3000) return;
+        qrUltimo = valor; qrUltimoMs = agora; qrCodigo = valor;
+        pararQr(); pintaQr(); vibra([70, 40, 70]); toast("QR lido: " + qrCodigo);
+      } catch (e) {}
+    }, 220);
+  } catch (e) {
+    pararQr();
+    const nome = e && e.name ? e.name : "";
+    toast(nome === "NotAllowedError" ? "Câmera não autorizada. Permita a câmera para este site e tente de novo." : "Não consegui abrir/ler a câmera neste celular. Confira a permissão e tente de novo.");
+  } finally { qrAbrindo = false; }
+}
+document.querySelectorAll("[data-qr-ler]").forEach(b => b.onclick = abrirQr);
+document.querySelectorAll("[data-qr-limpar]").forEach(b => b.onclick = () => { qrCodigo = ""; pintaQr(); toast("QR limpo"); });
+$("qrFecha").onclick = pararQr;
+window.addEventListener("pagehide", pararQr);
 
 /* ---------- materiais ---------- */
 $("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
@@ -203,7 +305,8 @@ function tick(){
     else {
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
       pct = Math.min(1, (agora - estIni) / CONF_MS);
-      if (!material){ hint = "ESCOLHA O MATERIAL"; }
+      if (qrStream || qrAbrindo){ estIni = 0; hint = "Lendo QR Code (teste)…"; }
+      else if (!material){ hint = "ESCOLHA O MATERIAL"; }
       else if (pct < 1){ hint = "Estabilizando…"; }
       else { capturar(kg); hint = ""; pct = 1; }
     }
@@ -216,14 +319,16 @@ function tick(){
 }
 function capturar(kg, manual){
   trava = !manual; ls.set("opTrava", !manual); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
+  const qrUsado = qrCodigo;
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
     peso_lido_kg: kg, leitura: manual ? "manual" : "balanca", evento: manual ? "" : (bal && bal.evento || ""), operador: operador, origem: "app operador", aparelho: String(navigator.userAgent || "").slice(0, 120) };
+  if (qrUsado){ d.qr_codigo = qrUsado; d.qr_teste = true; d.identificacao = "QR Code (teste)"; }
   fila.push({ id: id, d: d }); ls.set("opFila", fila);
-  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, st: "fila" }); hist.length = Math.min(hist.length, 300); ls.set("opHist", hist);
-  ult = { id: id, kg: d.peso_kg, mat: material }; ultT = agora;
+  hist.unshift({ id: id, ms: agora, dia: d.data, material: material, kg: d.peso_kg, qr: qrUsado, st: "fila" }); hist.length = Math.min(hist.length, 300); ls.set("opHist", hist);
+  ult = { id: id, kg: d.peso_kg, mat: material, qr: qrUsado }; ultT = agora; qrCodigo = ""; pintaQr();
   $("ult").classList.remove("hide"); $("uTxt").textContent = rotulo(material) + " · " + fmt(d.peso_kg) + " kg";
   $("peso").classList.add("cap"); setTimeout(() => $("peso").classList.remove("cap"), 1500);
-  vibra([80, 40, 80]); $("okMat").textContent = rotulo(material); $("okKg").textContent = fmt(d.peso_kg) + " kg"; mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("mat"); }, 3000); enviarFila();
+  vibra([80, 40, 80]); $("okMat").textContent = rotulo(material); $("okKg").textContent = fmt(d.peso_kg) + " kg"; $("okQr").textContent = qrUsado ? "QR teste: " + qrUsado : ""; mostra("ok"); setTimeout(() => { if (tela === "ok") mostra("mat"); }, 3000); enviarFila();
 }
 const voando = {}, cancelados = {};
 function enviarFila(){
@@ -242,7 +347,7 @@ function enviarFila(){
   }
 }
 $("bDesf").onclick = async () => {
-  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; $("ult").classList.add("hide"); ult = null;
+  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; if (ult.qr && !qrCodigo){ qrCodigo = ult.qr; pintaQr(); } $("ult").classList.add("hide"); ult = null;
   const h = hist.find(x => x.id === id);
   if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
   try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
@@ -253,6 +358,7 @@ $("bDesf").onclick = async () => {
 $("bDesf2").onclick = () => { $("bDesf").click(); mostra("mat"); };
 /* ---------- tela ---------- */
 function pinta(){
+  pintaQr();
   document.querySelectorAll("#tiles .tl").forEach(b => b.classList.toggle("on", b.dataset.m === material));
   $("matNome").textContent = material ? rotulo(material) : "escolha abaixo";
   const hj = hist.filter(h => h.dia === hojeBR()), ativos = hj.filter(h => h.st !== "desf");
@@ -276,7 +382,7 @@ if (operador) entrar(operador); else telaNome();
   async function ver(){
     try {
       const r = await fetch(location.pathname, { cache: "no-store" }); if (!r.ok) return; const t = await r.text();
-      if (base === null) base = t; else if (t !== base && !fila.length && !ult && tela === "mat") { location.reload(); }
+      if (base === null) base = t; else if (t !== base && !fila.length && !ult && !qrCodigo && !qrStream && tela === "mat") { location.reload(); }
     } catch (e) {}
   }
   ver(); setInterval(ver, 60000);
