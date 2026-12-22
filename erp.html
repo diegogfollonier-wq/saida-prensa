@@ -526,11 +526,36 @@ td.err{color:var(--err);font-weight:700}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;font:14px Arial,sans-serif;padding:8mm}body{background:#fff!important}#printArea h1{font-size:22px;margin:0 0 12px}#printArea table{width:100%;border-collapse:collapse;margin-bottom:12px}#printArea th,#printArea td{border:1px solid #000;padding:8px 10px;text-align:left;font-size:14px}#printArea td.n{text-align:right}#printArea .cab td{width:25%}#printArea .ass{display:flex;gap:30px;margin-top:40px}#printArea .ass div{flex:1}}
 
 /* ===== KPIs Logística — réplica fiel dos slides 10–13 do PowerPoint FUP (Calibri) ===== */
-.hj-kpis{margin-top:14px;width:100%;text-align:left;cursor:pointer;font-family:Calibri,Arial,sans-serif;background:#FFFFFF;color:#0F4C6A;border:2px solid #0F4C6A;border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px}
-.hj-kpis:hover{background:#E8E8E8}
-.hj-kpis .e{font-size:34px;line-height:1}
-.hj-kpis b{display:block;font-size:22px;color:#1B2D4F}
-.hj-kpis small{font-size:13.5px;color:#7E9AA6}
+.area-c[data-kpis]{--ac:#38bdf8}
+.hj-bottom{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.hj-bottom{grid-template-columns:1fr}}
+/* Inicial contida numa tela só no computador: grade 5x2 compacta, KPIs dentro da grade */
+@media (min-width:981px){
+.main:has(#v-inicio.on){padding:10px 22px 12px}
+body.vis-cor #v-inicio.on{display:block}
+#v-inicio .hero{padding:2px 4px;margin:0 0 2px;border:0;background:none;text-align:left}
+#v-inicio .hero-s,#v-inicio .hero-l{display:none}
+#v-inicio .hero-t{font-size:18px;margin:0}
+#v-inicio .hj-sec{margin:8px 0 6px}
+#v-inicio .hj-acao{gap:8px}
+#v-inicio .ac-b{padding:8px 10px}
+#v-inicio .ac-b .ic{font-size:22px}
+#v-inicio .ac-b b{font-size:19px}
+#v-inicio .hj-k{gap:8px}
+#v-inicio .hj-kb{padding:9px 12px}
+#v-inicio .hj-k b{font-size:21px}
+#v-inicio .areas-big{grid-template-columns:repeat(5,1fr);gap:10px}
+#v-inicio .area-c{min-height:124px;padding:12px 10px}
+body.vis-cor #v-inicio .area-c{min-height:124px;gap:2px;border-radius:18px}
+body.vis-cor #v-inicio .area-c .e{width:56px;height:56px;font-size:29px;margin-bottom:2px}
+body.vis-cor #v-inicio .area-c b{font-size:18px;margin-top:2px}
+body.vis-cor #v-inicio .area-c small{font-size:12.5px}
+#v-inicio .hj-bottom .hj-sec{margin:8px 0 6px}
+#v-inicio .hj-t{max-height:96px;overflow:auto}
+#v-inicio .hj-truck{padding:8px 10px}
+#v-inicio .hj-att{max-height:96px;overflow:auto}
+#v-inicio .hj-att button{padding:7px 0}
+}
 #v-kpis{font-family:Calibri,Arial,sans-serif}
 .kpi-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px;font-family:Calibri,Arial,sans-serif}
 .kpi-tools label{font-size:13px;color:var(--muted);font-weight:700}
@@ -6430,12 +6455,11 @@ function renderHoje2(){
    <button class="hj-kb" data-v="expNotas" data-bd="pend"><span>Pendências</span><b style="color:${P.total ? "var(--err)" : "var(--ok)"}">${vExp(P.total)}</b><span>${carregandoExp ? "buscando os dados" : P.total ? "precisam de atenção" : "tudo em dia"}</span></button></div>
   <div class="hj-acao">${acaoRapida}</div>
   <div class="hj-sec">Áreas</div>
-  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total && !carregandoExp ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}</div>
-  <div class="hj-sec">Caminhões do dia</div>
+  <div class="areas-big">${AREAS.map(a => `<button class="area-c${a.tabs.some(t => t.vs.some(podeVer)) ? "" : " bloq"}" data-area="${a.k}">${a.tabs.some(t => t.vs.some(podeVer)) ? "" : '<span style="position:absolute;right:14px;top:12px;font-size:18px">🔒</span>'}<span class="e">${a.e}</span><b>${a.t}</b><small>${a.d}</small>${a.k === "exp" && P.total && !carregandoExp ? `<span class="bd">${P.total}</span>` : ""}</button>`).join("")}${ehAdmin ? '<button class="area-c" data-org="1"><span class="e">🗂️</span><b>Organizar documentos</b><small>NF · MTR · pedidos soltos na pasta 2026</small></button>' : ""}${podeVer("kpis") ? '<button class="area-c" data-v="kpis" data-kpis="1"><span class="e">📊</span><b>KPIs</b><small>Logística · volume · carregamento · nota · material</small></button>' : ""}</div>
+  <div class="hj-bottom"><div><div class="hj-sec">Caminhões do dia</div>
   ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : camLista.length ? `<div class="hj-t">${camLista.map(n => `<button class="hj-truck ${n.nf ? "o" : "e"}" data-v="expNotas"><b>${esc(n.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(n.placa) || "sem placa")} · ${fmtNum(Math.round(Number(n.peso) || 0))} kg</small><small>${n.nf ? "NF " + esc(n.nf) : "aguardando NF"}${n.ent ? " · entrada " + esc(n.ent) : ""}</small></button>`).join("")}</div>` : `<div class="muted">Nenhum caminhão hoje na Base Diária ainda.</div>`}
-  <div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
-  ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}
-  ${podeVer("kpis") ? `<button class="hj-kpis" data-v="kpis"><span class="e">📊</span><span><b>KPIs</b><small>Logística · volume · carregamento · nota · material</small></span></button>` : ""}</div>`;
+</div><div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
+  ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div></div></div>`;
 }
 const ORG = (() => {
 const sp = t => String(t || "").replace(/\s+/g, " ").trim();
