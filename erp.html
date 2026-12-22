@@ -542,7 +542,7 @@ td.err{color:var(--err);font-weight:700}
 .kpi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .kpi-src{font-size:9pt;font-style:italic;color:#7E9AA6;margin-top:12px}
 .kpi-foot{display:flex;justify-content:space-between;font-size:9pt;color:#7E9AA6;margin-top:4px}
-.kpi-svg{min-width:760px;width:100%;height:auto;display:block}
+.kpi-svg{min-width:0;max-width:100%;width:100%;height:auto;display:block}
 .kpi-svg text{font-family:Calibri,Arial,sans-serif;fill:#333333}
 .kpi-empty{font-size:12pt;color:#7E9AA6;padding:28px 0}
 @media(max-width:700px){.kpi-slide{padding:18px 14px 14px}.kpi-slide h2{white-space:normal}}
@@ -6097,24 +6097,22 @@ function kpiSemanas(de, ate){
 const kpiRotSem = ([a, b]) => fmtCurto(a) + " a " + fmtCurto(b);
 function kpiBarrasVert(itens, opt){
   /* itens: {rot, val, txt, cor} — barras verticais como nos slides */
-  const W = 1180, H = opt.h || 330, base = H - 34, topo = 54;
-  /* folga de escala: a maior barra nunca encosta no topo e o valor fica inteiro */
-  const max = Math.max(opt.minMax || 0, opt.meta || 0, ...itens.map(i => i.val), 1) * 1.18;
-  /* com meta, reserva margem direita para o rótulo não sobrepor valor de barra */
-  const dir = opt.meta != null ? W - 215 : W - 30;
+  const W = 1180, H = opt.h || 330, base = H - 34, topo = 46;
+  const max = Math.max(opt.minMax || 0, ...itens.map(i => i.val), 1) * 1.18;
+  const dir = opt.meta != null ? W - 205 : W - 30;
   const passo = (dir - 60) / Math.max(itens.length, 1), bw = Math.min(150, passo * 0.55);
   let g = "";
   if (opt.meta != null){ const y = base - (opt.meta / max) * (base - topo);
     g += `<line x1="60" x2="${dir}" y1="${y}" y2="${y}" stroke="${KPI_META}" stroke-width="2.5" stroke-dasharray="9 7"/>`
-       + `<text x="${W - 24}" y="${Math.max(18, y - 8)}" text-anchor="end" font-size="14">Meta: ${opt.metaTxt}</text>`; }
+       + `<text x="${dir + 12}" y="${Math.max(16, y - 8)}" font-size="14">Meta: ${opt.metaTxt}</text>`; }
   itens.forEach((it, i) => {
     const cx = 60 + passo * i + passo / 2, h = (it.val / max) * (base - topo);
     g += `<rect x="${cx - bw / 2}" y="${base - h}" width="${bw}" height="${Math.max(h, it.val > 0 ? 2 : 0)}" fill="${it.cor || KPI_NAVY}"/>`
-       + `<text x="${cx}" y="${Math.max(16, base - h - 7)}" text-anchor="middle" font-size="14" font-weight="700" fill="${KPI_NAVY}">${esc(it.txt)}</text>`
+       + `<text x="${cx}" y="${base - h - 7}" text-anchor="middle" font-size="14" font-weight="700" fill="${KPI_NAVY}">${esc(it.txt)}</text>`
        + `<text x="${cx}" y="${base + 20}" text-anchor="middle" font-size="13">${esc(it.rot)}</text>`
        + `<line x1="${cx}" x2="${cx}" y1="${base}" y2="${base + 5}" stroke="#333333" stroke-width="1.5"/>`;
   });
-  return `<svg class="kpi-svg" viewBox="0 0 ${W} ${H}" role="img">${g}<line x1="30" x2="${opt.meta != null ? dir : W - 10}" y1="${base}" y2="${base}" stroke="#999999" stroke-width="1.5"/></svg>`;
+  return `<svg class="kpi-svg" viewBox="0 0 ${W} ${H}" role="img">${g}<line x1="30" x2="${W - 10}" y1="${base}" y2="${base}" stroke="#999999" stroke-width="1.5"/></svg>`;
 }
 function kpiSlide(num, titulo, corpo, fonte){
   return `<div class="kpi-slide"><h2>${esc(titulo)}</h2>${corpo}`
@@ -6199,7 +6197,7 @@ function renderKpis(){
   const s2 = kpiSlide("08", "LOGÍSTICA · TEMPO DE CARREGAMENTO POR FARDO",
     `<div class="kpi-chart-t">Tempo médio de carregamento por fardo (min) — ${per}</div>`
     + (cargaTop.length ? `<svg class="kpi-svg" viewBox="0 0 1180 ${cargaTop.length * 52 + 70}" role="img">`
-      + cargaTop.map((x, i) => { const y = 26 + i * 52, w = Math.max(2, x.val / Math.max(...cargaTop.map(z => z.val), 1) * 450);
+      + cargaTop.map((x, i) => { const y = 26 + i * 52, w = Math.max(2, x.val / Math.max(...cargaTop.map(z => z.val), 1) * 360);
           return `<text x="430" y="${y + 20}" text-anchor="end" font-size="14.5">${esc(x.rot)}</text>`
             + `<rect x="442" y="${y}" width="${w}" height="34" fill="${x.cor}"/>`
             + `<text x="${452 + w}" y="${y + 22}" font-size="15" font-weight="700" fill="${KPI_TEAL}">${kpiFmt2(x.val)} min/fardo · ${fmtNum(x.fardos)} fardos</text>`; }).join("")
