@@ -4494,9 +4494,10 @@ async function definirBaixa(){
 async function exportarEstDia(){
   await carregarXLSX();
   const S0 = edSerie(); if (!S0.length) throw new Error("Não há contagens para exportar.");
+  const hoje = diaKey(new Date());
   const r = await abrirModal({ titulo: "Exportar para Excel", ok: "Exportar", livre: true,
     html: `<div class="txt">Escolha o período das contagens que vão para o arquivo. Há contagens de <b>${fmtDiaKey(S0[0].data)}</b> a <b>${fmtDiaKey(S0[S0.length - 1].data)}</b>.</div>
-      <label>De</label><input class="input" type="date" data-mf="de" value="${S0[0].data}"><label>Até</label><input class="input" type="date" data-mf="ate" value="${S0[S0.length - 1].data}">
+      <label>De</label><input class="input" type="date" data-mf="de" value="${hoje}"><label>Até</label><input class="input" type="date" data-mf="ate" value="${hoje}">
       <div class="row" style="gap:6px;margin-top:8px"><button class="btn xs" type="button" data-xp="mes">Este mês</button><button class="btn xs" type="button" data-xp="ant">Mês anterior</button><button class="btn xs" type="button" data-xp="7">Últimos 7 dias</button><button class="btn xs" type="button" data-xp="tudo">Tudo</button></div>`,
     validar: d => !d.de || !d.ate ? "Informe as duas datas." : d.de > d.ate ? "A data inicial é maior que a final." : !S0.some(c => c.data >= d.de && c.data <= d.ate) ? "Não há contagens neste período." : "" });
   if (!r) return;
