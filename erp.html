@@ -374,6 +374,8 @@ tr.empty td{text-align:center;color:var(--muted);padding:26px}
 .bal-top>.bal-live{position:sticky;top:70px;align-self:start}
 .bal-head{display:flex;gap:14px;align-items:center;flex:1 1 320px;min-width:0}.bal-head .seg{margin:0;flex:none}.bal-desc{font-size:12.5px;line-height:1.3}.areabar .tabs.sub button{padding:5px 12px;font-size:13px;background:transparent}
 .areabar .tabs button.on{background:var(--blue);color:#06202e;font-weight:700;border-color:var(--blue)}
+.areabar .tabs.sub button[data-v="estCli"]{padding:12px 22px;font-size:17px;font-weight:800;border:2px solid var(--blue);color:var(--txt);background:var(--card2)}
+.areabar .tabs.sub button[data-v="estCli"].on{background:var(--blue);color:#06202e}
 .hero{text-align:center;padding:26px 10px 22px;margin-bottom:18px;border-radius:20px;background:radial-gradient(ellipse at top,#134760 0%,#0A2433 70%);border:1px solid var(--line)}
 .hero-s{letter-spacing:6px;font-size:14px;color:var(--blue);font-weight:700}
 .hero-t{font-size:clamp(30px,5vw,52px);margin:6px 0 10px}.hero-t span{color:var(--blue)}
@@ -6017,7 +6019,7 @@ const AREAS = [
   { k: "ana", t: "Análise", e: "📊", d: "Visão geral · tempos", tabs: [
     { t: "Visão geral", vs: ["visao"] }, { t: "Tempos", vs: ["expPatio", "expFat", "expCarga"], sub: { expPatio: "Pátio", expFat: "Nota", expCarga: "Carga" } }] },
   { k: "cli", t: "Clientes", e: "🤝", d: "Portal · pedidos", tabs: [
-    { t: "Clientes", vs: ["portal", "pedidos"], sub: { portal: "Portal do cliente", pedidos: "Pedidos" } }] },
+    { t: "Clientes", vs: ["portal", "pedidos", "estCli"], sub: { portal: "Portal do cliente", pedidos: "Pedidos", estCli: "Enviar estoque para cliente" } }] },
   { k: "matp", t: "Materiais e preços", e: "🏷️", d: "Cadastro de materiais · preços por kg", tabs: [
     { t: "Materiais e preços", vs: ["expMateriais", "expPrecos"], sub: { expMateriais: "Materiais", expPrecos: "Preços" } }] },
   { k: "sis", t: "Sistema", e: "⚙️", d: "Log · bloqueios · backup", tabs: [
