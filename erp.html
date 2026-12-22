@@ -6272,22 +6272,16 @@ async function kpiCopiarPagina(btn){
   const rotulo = btn.textContent; btn.disabled = true; btn.textContent = "Copiando…";
   const pngP = kpiPaginaPng(slide);
   try {
-    /* ClipboardItem com Promise: mantém o gesto do clique enquanto o PNG gera */
+    /* Só copiar para a memória, sem baixar arquivo. ClipboardItem com Promise
+       mantém o gesto do clique enquanto o PNG gera (Chrome/Edge no Windows). */
     if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("sem ClipboardItem");
+    if (window.focus) window.focus();
     await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
     btn.textContent = "Copiado! Cole no PowerPoint";
-    aviso("Página copiada — cole no PowerPoint com Ctrl+V");
+    aviso("Página copiada — cole no PowerPoint");
   } catch (e) {
-    try {
-      const png = await pngP;
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(png);
-      a.download = "kpi-" + tools.dataset.kpiPainel + "-" + diaKey(new Date()) + ".png";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      btn.textContent = "Imagem baixada";
-      aviso("Imagem baixada — insira no PowerPoint");
-    } catch (e2) { btn.textContent = "Não deu para copiar"; aviso("Não deu para copiar nem baixar a imagem", true); }
+    btn.textContent = "Não deu para copiar";
+    aviso("Não deu para copiar a página. Clique na página do ERP e tente de novo.", true);
   }
   setTimeout(() => { btn.disabled = false; btn.textContent = rotulo; }, 4000);
 }
