@@ -463,14 +463,7 @@ body.vis-cor tbody tr:nth-child(even) td{background:rgba(94,170,236,.05)}
 body.vis-cor .area-c .e{width:58px;height:58px;font-size:28px}
 body.vis-cor .area-c b{font-size:18px}
 }
-@media (min-width:1150px){body.vis-cor #v-inicio.on{display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:18px;align-items:start}
-body.vis-cor #v-inicio>*{grid-column:1}
-body.vis-cor #v-inicio>.hj-aten{grid-column:2;grid-row:2 / span 2;align-self:stretch;display:flex;flex-direction:column}
-body.vis-cor #v-inicio>.hj-aten .hj-sec{margin:6px 0 6px}
-body.vis-cor #v-inicio>.hj-aten .hj-att{flex:1;display:flex;flex-direction:column;justify-content:center}
-body.vis-cor #v-inicio>.hj-aten .hj-att button{padding:8px 12px}
-body.vis-cor #v-inicio>.hj-aten .muted{flex:1}
-}
+/* Inicial: sem coluna lateral — tudo numa tela só, largura toda (regra antiga de 2 colunas removida em 22/12/2026) */
 body.vis-cor #v-inicio .hero{padding:2px 4px;margin:0 0 4px;border:0;background:none;text-align:left}
 body.vis-cor #v-inicio .hero-s, body.vis-cor #v-inicio .hero-l{display:none}
 body.vis-cor #v-inicio .hero-t{font-size:18px;margin:0}
@@ -529,32 +522,33 @@ td.err{color:var(--err);font-weight:700}
 .area-c[data-kpis]{--ac:#38bdf8}
 .hj-bottom{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:900px){.hj-bottom{grid-template-columns:1fr}}
-/* Inicial contida numa tela só no computador: grade 5x2 compacta, KPIs dentro da grade */
+/* Inicial contida numa tela só no computador: grade 5x2 compacta, KPIs dentro da grade.
+   Reforço 22/12/2026: !important contra regras antigas do visual colorido (coluna lateral/3 colunas). */
 @media (min-width:981px){
-.main:has(#v-inicio.on){padding:10px 22px 12px}
-body.vis-cor #v-inicio.on{display:block}
-#v-inicio .hero{padding:2px 4px;margin:0 0 2px;border:0;background:none;text-align:left}
+.main:has(#v-inicio.on){padding:8px 18px 10px;max-width:none}
+body.vis-cor #v-inicio.on,#v-inicio.on{display:block!important}
+#v-inicio .hero{padding:0 4px;margin:0;border:0;background:none;text-align:left}
 #v-inicio .hero-s,#v-inicio .hero-l{display:none}
-#v-inicio .hero-t{font-size:18px;margin:0}
-#v-inicio .hj-sec{margin:8px 0 6px}
-#v-inicio .hj-acao{gap:8px}
-#v-inicio .ac-b{padding:8px 10px}
-#v-inicio .ac-b .ic{font-size:22px}
-#v-inicio .ac-b b{font-size:19px}
+#v-inicio .hero-t{font-size:17px;margin:0;line-height:1.2}
+#v-inicio .hj-sec{margin:6px 0 5px}
+body.vis-cor #v-inicio .hj-acao{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#v-inicio .ac-b{padding:7px 10px}
+#v-inicio .ac-b .ic{font-size:21px}
+#v-inicio .ac-b b{font-size:18px}
 #v-inicio .hj-k{gap:8px}
-#v-inicio .hj-kb{padding:9px 12px}
-#v-inicio .hj-k b{font-size:21px}
-#v-inicio .areas-big{grid-template-columns:repeat(5,1fr);gap:10px}
-#v-inicio .area-c{min-height:124px;padding:12px 10px}
-body.vis-cor #v-inicio .area-c{min-height:124px;gap:2px;border-radius:18px}
-body.vis-cor #v-inicio .area-c .e{width:56px;height:56px;font-size:29px;margin-bottom:2px}
-body.vis-cor #v-inicio .area-c b{font-size:18px;margin-top:2px}
-body.vis-cor #v-inicio .area-c small{font-size:12.5px}
-#v-inicio .hj-bottom .hj-sec{margin:8px 0 6px}
-#v-inicio .hj-t{max-height:96px;overflow:auto}
-#v-inicio .hj-truck{padding:8px 10px}
-#v-inicio .hj-att{max-height:96px;overflow:auto}
-#v-inicio .hj-att button{padding:7px 0}
+#v-inicio .hj-kb{padding:8px 12px}
+#v-inicio .hj-k b{font-size:20px}
+#v-inicio .areas-big{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px}
+#v-inicio .area-c,body.vis-cor #v-inicio .area-c{min-height:108px!important;padding:10px 8px;gap:1px;border-radius:16px}
+body.vis-cor #v-inicio .area-c .e{width:48px;height:48px;font-size:25px;margin-bottom:1px}
+body.vis-cor #v-inicio .area-c b{font-size:17px;margin-top:1px}
+body.vis-cor #v-inicio .area-c small{font-size:12px}
+#v-inicio .hj-bottom{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+#v-inicio .hj-bottom .hj-sec{margin:7px 0 5px}
+#v-inicio .hj-t{max-height:80px;overflow:auto}
+#v-inicio .hj-truck{padding:7px 10px}
+#v-inicio .hj-att{max-height:80px;overflow:auto}
+#v-inicio .hj-att button{padding:6px 0}
 }
 #v-kpis{font-family:Calibri,Arial,sans-serif}
 .kpi-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px;font-family:Calibri,Arial,sans-serif}
