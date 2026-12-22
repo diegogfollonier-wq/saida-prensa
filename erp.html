@@ -6227,6 +6227,7 @@ function renderKpis(){
     `Fonte: ERP (Base Diária, dados atuais). Quilos por material. Fluffy em barra própria. Cargas mistas com pesos por fardo rateados.`);
   sec.innerHTML = tools + tVol + s1 + tCarga + s2 + tNota + s3 + tMat + s4;
   kpiLigar(sec);
+  kpiPreRenderizar(sec);
 }
 function kpiLigar(sec){
   sec.querySelectorAll("[data-kpi-painel]").forEach(box => { const st = kpiPaineis[box.dataset.kpiPainel];
@@ -6239,49 +6240,148 @@ function kpiLigar(sec){
   const csv = sec.querySelector("#kpiCsv"); if (csv) csv.addEventListener("click", kpiBaixarCsv);
   const pr = sec.querySelector("#kpiPrint"); if (pr) pr.addEventListener("click", () => window.print());
 }
-async function kpiPaginaPng(slide){
-  const w = Math.ceil(slide.scrollWidth), h = Math.ceil(slide.scrollHeight), escala = 2;
-  const clone = slide.cloneNode(true);
-  /* Estilos computados inline em cada elemento: não embutir o CSS inteiro da
-     página no SVG (frágil/inválido) nem depender de classes no clone. */
-  const originais = [slide, ...slide.querySelectorAll("*")];
-  const clones = [clone, ...clone.querySelectorAll("*")];
-  originais.forEach((el, i) => { const c = clones[i]; if (!c || !c.style) return;
-    const cs = getComputedStyle(el); let txt = "";
-    for (let j = 0; j < cs.length; j++){ const p = cs[j]; txt += p + ":" + cs.getPropertyValue(p) + ";"; }
-    c.setAttribute("style", txt); c.removeAttribute("class"); c.removeAttribute("id"); });
-  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
-  clone.style.width = w + "px"; clone.style.height = h + "px"; clone.style.margin = "0";
-  clone.style.boxShadow = "none"; clone.style.overflow = "hidden"; clone.style.background = "#FFFFFF";
-  const xhtml = new XMLSerializer().serializeToString(clone);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
-    + `<foreignObject width="100%" height="100%">${xhtml}</foreignObject></svg>`;
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+/* Copiar página KPI para a memória (Ctrl+V no PowerPoint), sem baixar arquivo.
+   Causa da falha anterior: gerar o PNG desenhando um SVG com <foreignObject>
+   contamina o canvas no Chrome/Edge (SecurityError ao exportar), então o
+   clique sempre caía no "Não deu para copiar". Aqui a página é desenhada
+   direto no canvas (fundos, textos e os gráficos SVG puros, sem
+   foreignObject) e o PNG de cada página é pré-renderizado ao exibir/mudar o
+   período, para o clique copiar o Blob pronto dentro do gesto. */
+const kpiPngCache = {};
+let kpiPngGeracao = 0;
+function kpiPreRenderizar(sec){
+  if (!sec) return;
+  const paineis = ["vol", "carga", "nota", "mat"];
+  const slides = paineis.map(p => { const t = sec.querySelector(`[data-kpi-painel="${p}"]`);
+    const s = t && t.nextElementSibling; return (s && s.classList.contains("kpi-slide")) ? s : null; });
+  if (slides.some(s => !s)) return;
+  const ger = ++kpiPngGeracao;
+  paineis.forEach(p => delete kpiPngCache[p]);
+  const rodar = async () => {
+    for (let i = 0; i < paineis.length; i++){
+      if (ger !== kpiPngGeracao) return;
+      try { kpiPngCache[paineis[i]] = { blob: await kpiPaginaPng(slides[i]), ger }; }
+      catch (e) { kpiPngCache[paineis[i]] = { erro: e, ger }; }
+    }
+  };
+  if (window.requestIdleCallback) requestIdleCallback(() => rodar(), { timeout: 1500 });
+  else setTimeout(rodar, 60);
+  if (!window.__kpiResizeLigado){ window.__kpiResizeLigado = true;
+    let t = null;
+    window.addEventListener("resize", () => { clearTimeout(t);
+      t = setTimeout(() => kpiPreRenderizar(document.getElementById("v-kpis")), 400); }); }
+}
+function kpiErroTexto(e){
+  const nome = (e && e.name) || "Erro", msg = String((e && e.message) || e || "");
+  if (nome === "NotAllowedError") return "permissão negada: clique na página do ERP e tente de novo";
+  if (nome === "SecurityError") return "o navegador bloqueou a cópia (" + msg.slice(0, 90) + ")";
+  return (nome + ": " + msg).slice(0, 140);
+}
+async function kpiSvgImagem(svg, w, h){
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", w); clone.setAttribute("height", h);
+  clone.removeAttribute("class");
+  const orig = svg.querySelectorAll("text"), copia = clone.querySelectorAll("text");
+  orig.forEach((t, i) => { const c = copia[i]; if (!c) return;
+    const cs = getComputedStyle(t);
+    if (!c.getAttribute("fill")) c.setAttribute("fill", cs.fill || "#333333");
+    c.setAttribute("font-family", cs.fontFamily || "Calibri, Arial, sans-serif"); });
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],
+    { type: "image/svg+xml;charset=utf-8" }));
   try {
     const img = new Image();
-    await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = url; });
-    const canvas = document.createElement("canvas"); canvas.width = w * escala; canvas.height = h * escala;
-    const ctx = canvas.getContext("2d"); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return await new Promise((ok, erro) => canvas.toBlob(b => b ? ok(b) : erro(new Error("PNG vazio")), "image/png"));
-  } finally { URL.revokeObjectURL(url); }
+    await new Promise((ok, erro) => { img.onload = ok;
+      img.onerror = () => erro(new Error("gráfico SVG não carregou")); img.src = url; });
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+async function kpiPaginaPng(slide){
+  const base = slide.getBoundingClientRect();
+  const w = Math.max(1, Math.ceil(Math.max(base.width, slide.scrollWidth)));
+  const h = Math.max(1, Math.ceil(Math.max(base.height, slide.scrollHeight)));
+  const escala = Math.min(2, 4096 / w, 4096 / h);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * escala); canvas.height = Math.round(h * escala);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas indisponível");
+  ctx.scale(escala, escala);
+  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, w, h);
+  const rel = r => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
+  const arred = (x, y, ww, hh, raio) => { const r = Math.min(raio || 0, ww / 2, hh / 2);
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + ww, y, x + ww, y + hh, r);
+    ctx.arcTo(x + ww, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r);
+    ctx.arcTo(x, y, x + ww, y, r); ctx.closePath(); };
+  const elementos = [slide, ...slide.querySelectorAll("*")];
+  for (const el of elementos){
+    if (el.namespaceURI === "http://www.w3.org/2000/svg" && el.tagName.toLowerCase() !== "svg") continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden") continue;
+    const r = rel(el.getBoundingClientRect());
+    if (el.tagName && el.tagName.toLowerCase() === "svg"){
+      if (r.w > 0 && r.h > 0) ctx.drawImage(await kpiSvgImagem(el, r.w, r.h), r.x, r.y, r.w, r.h);
+      continue;
+    }
+    if (r.w > 0 && r.h > 0){
+      const fundo = cs.backgroundColor;
+      if (fundo && fundo !== "transparent" && fundo !== "rgba(0, 0, 0, 0)"){
+        ctx.fillStyle = fundo;
+        arred(r.x, r.y, r.w, r.h, parseFloat(cs.borderTopLeftRadius) || 0); ctx.fill(); }
+      const bw = parseFloat(cs.borderTopWidth) || 0;
+      if (bw > 0 && cs.borderTopStyle !== "none"){
+        ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bw;
+        arred(r.x + bw / 2, r.y + bw / 2, r.w - bw, r.h - bw, parseFloat(cs.borderTopLeftRadius) || 0);
+        ctx.stroke(); }
+    }
+    for (const no of el.childNodes){
+      if (no.nodeType !== 3 || !no.textContent.trim()) continue;
+      const fonte = parseFloat(cs.fontSize) || 14;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${fonte}px ${cs.fontFamily}`;
+      ctx.fillStyle = cs.color; ctx.textBaseline = "alphabetic";
+      if ("letterSpacing" in ctx) ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+      /* Agrupa os caracteres por linha (posição real na tela) para manter
+         quebras, alinhamento e espaçamento exatamente como exibido. */
+      const texto = no.textContent, linhas = [];
+      for (let i = 0; i < texto.length; i++){
+        const rg = document.createRange(); rg.setStart(no, i); rg.setEnd(no, i + 1);
+        const cr = rg.getBoundingClientRect(); if (!cr.width && !cr.height) continue;
+        const y = Math.round(cr.top - base.top);
+        let linha = linhas[linhas.length - 1];
+        if (!linha || Math.abs(linha.y - y) > 2){ linha = { y, x: cr.left - base.left, txt: "" }; linhas.push(linha); }
+        linha.txt += texto[i];
+      }
+      linhas.forEach(l => { if (l.txt.trim()) ctx.fillText(l.txt, l.x, l.y + fonte * 0.85); });
+      if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    }
+  }
+  const blob = await new Promise((ok, erro) => {
+    try { canvas.toBlob(b => b ? ok(b) : erro(new Error("PNG vazio ao exportar o canvas")), "image/png"); }
+    catch (e) { erro(e); } });
+  if (!blob || !blob.size) throw new Error("PNG gerado vazio");
+  blob.__kpiW = canvas.width; blob.__kpiH = canvas.height;
+  return blob;
 }
 async function kpiCopiarPagina(btn){
   const tools = btn.closest("[data-kpi-painel]"), slide = tools && tools.nextElementSibling;
   if (!slide || !slide.classList.contains("kpi-slide")) return;
-  const rotulo = btn.textContent; btn.disabled = true; btn.textContent = "Copiando…";
-  const pngP = kpiPaginaPng(slide);
+  const painel = tools.dataset.kpiPainel, rotulo = btn.textContent;
+  btn.disabled = true; btn.textContent = "Copiando…";
   try {
-    /* Só copiar para a memória, sem baixar arquivo. ClipboardItem com Promise
-       mantém o gesto do clique enquanto o PNG gera (Chrome/Edge no Windows). */
-    if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("sem ClipboardItem");
+    if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === "undefined")
+      throw new Error("este navegador não copia imagem (use Chrome/Edge atualizado)");
     if (window.focus) window.focus();
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
+    const pronto = kpiPngCache[painel];
+    /* Blob pré-renderizado: copia na hora, dentro do gesto do clique.
+       Sem ele, ClipboardItem com Promise mantém o gesto enquanto gera. */
+    const item = (pronto && pronto.blob)
+      ? new ClipboardItem({ "image/png": pronto.blob })
+      : new ClipboardItem({ "image/png": kpiPaginaPng(slide) });
+    await navigator.clipboard.write([item]);
     btn.textContent = "Copiado! Cole no PowerPoint";
-    aviso("Página copiada — cole no PowerPoint");
+    aviso("Página copiada — cole no PowerPoint com Ctrl+V");
   } catch (e) {
     btn.textContent = "Não deu para copiar";
-    aviso("Não deu para copiar a página. Clique na página do ERP e tente de novo.", true);
+    aviso("Não deu para copiar: " + kpiErroTexto(e), true);
   }
   setTimeout(() => { btn.disabled = false; btn.textContent = rotulo; }, 4000);
 }
