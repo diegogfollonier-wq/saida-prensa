@@ -524,6 +524,28 @@ td.err{color:var(--err);font-weight:700}
 @media (max-width:980px){.pggrid{grid-template-columns:1fr}.pgside{position:static;order:-1}.pgform{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.pgform{grid-template-columns:1fr}.pgtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;font:14px Arial,sans-serif;padding:8mm}body{background:#fff!important}#printArea h1{font-size:22px;margin:0 0 12px}#printArea table{width:100%;border-collapse:collapse;margin-bottom:12px}#printArea th,#printArea td{border:1px solid #000;padding:8px 10px;text-align:left;font-size:14px}#printArea td.n{text-align:right}#printArea .cab td{width:25%}#printArea .ass{display:flex;gap:30px;margin-top:40px}#printArea .ass div{flex:1}}
+
+/* ===== KPIs Logística — réplica fiel dos slides 10–13 do PowerPoint FUP (Calibri) ===== */
+.hj-kpis{margin-top:14px;width:100%;text-align:left;cursor:pointer;font-family:Calibri,Arial,sans-serif;background:#FFFFFF;color:#0F4C6A;border:2px solid #0F4C6A;border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px}
+.hj-kpis:hover{background:#E8E8E8}
+.hj-kpis .e{font-size:34px;line-height:1}
+.hj-kpis b{display:block;font-size:22px;color:#1B2D4F}
+.hj-kpis small{font-size:13.5px;color:#7E9AA6}
+#v-kpis{font-family:Calibri,Arial,sans-serif}
+.kpi-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px;font-family:Calibri,Arial,sans-serif}
+.kpi-tools label{font-size:13px;color:var(--muted);font-weight:700}
+.kpi-slide{background:#FFFFFF;color:#333333;border-radius:6px;padding:26px 34px 18px;margin:0 0 22px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-family:Calibri,Arial,sans-serif;overflow-x:auto}
+.kpi-slide h2{font-size:16pt;font-weight:700;color:#0F4C6A;margin:0 0 18px;letter-spacing:.2px;white-space:nowrap}
+.kpi-chart-t{font-size:15pt;font-weight:700;color:#1B2D4F;margin:6px 0 4px;white-space:nowrap}
+.kpi-total{background:#0F4C6A;color:#FFFFFF;font-weight:700;border-radius:6px;padding:5px 12px;font-size:13pt;white-space:nowrap}
+.kpi-total.navy{background:#1B2D4F;font-size:11pt}
+.kpi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.kpi-src{font-size:9pt;font-style:italic;color:#7E9AA6;margin-top:12px}
+.kpi-foot{display:flex;justify-content:space-between;font-size:9pt;color:#7E9AA6;margin-top:4px}
+.kpi-svg{min-width:760px;width:100%;height:auto;display:block}
+.kpi-svg text{font-family:Calibri,Arial,sans-serif;fill:#333333}
+.kpi-empty{font-size:12pt;color:#7E9AA6;padding:28px 0}
+@media(max-width:700px){.kpi-slide{padding:18px 14px 14px}.kpi-slide h2{white-space:normal}}
 </style>
 </head>
 <body>
@@ -725,6 +747,7 @@ td.err{color:var(--err);font-weight:700}
       <div id="prDetalhe"></div>
     </section>
 
+    <section class="view" id="v-kpis"></section>
     <section class="view" id="v-expNotas"></section>
     <section class="view" id="v-expPatio"></section>
     <section class="view" id="v-expFat"></section>
@@ -5890,7 +5913,7 @@ function renderEstCli(){
 function irPara(v){
   if (!podeVer(v)){ if (v !== "inicio") aviso("Você não tem permissão para esta área.", true); if (viewAtual !== "inicio" && podeVer(viewAtual)) return; v = "inicio"; }
   const prevV = viewAtual; viewAtual = v; if (v === "balanca" && prevV !== "balanca" && prevV !== "pesTeste"){ balTab = "todos"; try { renderBalanca(); } catch (e) {} }
-  menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje(); if (v === "estCli"){ try { renderEstCli(); } catch (e) { console.warn("estCli:", e); } }
+  menuAbreGrupo(v); try { renderAreaBar(v); } catch (e) { console.warn("areaBar:", e); } if (window.fecharDrawer) window.fecharDrawer(); if (v === "inicio") renderHoje(); if (v === "kpis"){ try { renderKpis(); } catch (e) { console.warn("kpis:", e); } } if (v === "estCli"){ try { renderEstCli(); } catch (e) { console.warn("estCli:", e); } }
   if (v === "portal" && ehAdmin){ let ult = 0; try { ult = Number(localStorage.getItem("portalDocsSync") || 0); } catch (e) {} if (Date.now() - ult > 864e5) setTimeout(() => { if (portalCli.length) { Promise.race([portalSincDocs(false), new Promise((_, no) => setTimeout(() => no(new Error("tempo esgotado")), 120000))]).catch(e => console.warn("sincdocs", e)); } }, 1500); }
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
@@ -6017,7 +6040,7 @@ const AREAS = [
   { k: "est", t: "Estoque", e: "📦", d: "Fardos · contagens · movimentos", tabs: [
     { t: "Estoque atual", vs: ["estoque"] }, { t: "Contagem", vs: ["estDia", "conferencia", "estCli"], sub: { estDia: "Estoque diário", conferencia: "Conferência", estCli: "Enviar estoque para cliente" } }, { t: "Movimentos", vs: ["historico"] }] },
   { k: "ana", t: "Análise", e: "📊", d: "Visão geral · tempos", tabs: [
-    { t: "Visão geral", vs: ["visao"] }, { t: "Tempos", vs: ["expPatio", "expFat", "expCarga"], sub: { expPatio: "Pátio", expFat: "Nota", expCarga: "Carga" } }] },
+    { t: "Visão geral", vs: ["visao"] }, { t: "KPIs", vs: ["kpis"] }, { t: "Tempos", vs: ["expPatio", "expFat", "expCarga"], sub: { expPatio: "Pátio", expFat: "Nota", expCarga: "Carga" } }] },
   { k: "cli", t: "Clientes", e: "🤝", d: "Portal · pedidos", tabs: [
     { t: "Clientes", vs: ["portal", "pedidos", "estCli"], sub: { portal: "Portal do cliente", pedidos: "Pedidos", estCli: "Enviar estoque para cliente" } }] },
   { k: "matp", t: "Materiais e preços", e: "🏷️", d: "Cadastro de materiais · preços por kg", tabs: [
@@ -6028,7 +6051,7 @@ const AREAS = [
 const areaDe = v => { for (const a of AREAS){ const t = a.tabs.find(x => x.vs.includes(v)); if (t) return { a, t }; } return null; };
 const ROT_V = { carregamentos: "Carregamentos", expNotas: "Base Diária", expPatio: "Tempo de pátio", expCarga: "Tempo de carga", expFat: "Tempo de nota", certs: "Certificados",
   prensa: "Saída da Prensa", prensaV: "Prensa (Veolia)", balanca: "Balança", pesTeste: "Pesagens (teste)", estoque: "Estoque atual", estDia: "Estoque diário", conferencia: "Conferência", estCli: "Enviar estoque para cliente",
-  historico: "Histórico", visao: "Visão geral", pedidos: "Pedidos do portal", portal: "Portal do cliente", expPrecos: "Preços", expMateriais: "Materiais", log: "Log / Bloqueios" };
+  historico: "Histórico", visao: "Visão geral", kpis: "KPIs", pedidos: "Pedidos do portal", portal: "Portal do cliente", expPrecos: "Preços", expMateriais: "Materiais", log: "Log / Bloqueios" };
 window.PEND_RESUMO = { total: 0, semNf: 0, divs: 0, pendEmi: 0, aguardandoNf: 0, nfSemCarga: 0, diverg: 0, divergencias: 0, caminhoesHoje: 0, expedidoHojeKg: 0 };
 function renderAreaBar(v){
   const bar = $("areaBar"); if (!bar) return;
@@ -6043,6 +6066,174 @@ function renderAreaBar(v){
     + (subs.length > 1 ? `<div class="tabs sub">${subs.map(x => `<button data-v="${x}" class="${x === v ? "on" : ""}">${esc(atual.sub[x] || ROT_V[x] || x)}</button>`).join("")}</div>` : "") + `</div>`;
   if (v === "balanca" && bh) bar.querySelector(".ab-row").appendChild(bh);
 }
+
+/* ================= KPIs Logística (slides 10–13 do PowerPoint FUP) =================
+   Somente leitura sobre expNotas (Base Diária / Firestore expedicao_notas).
+   Cores/tipografia/layout copiados do arquivo: Calibri; título 16pt bold #0F4C6A;
+   barras #1B2D4F; total #0F4C6A; rodapé/fonte 9pt #7E9AA6; fundo branco. */
+let kpiPeriodo = "6sem", kpiDe = "", kpiAte = "";
+const KPI_NAVY = "#1B2D4F", KPI_TEAL = "#0F4C6A", KPI_CLARO = "#5EAAEC", KPI_FLUFFY = "#AAB7CA", KPI_META = "#D9372B";
+const kpiFmt = v => fmtNum(Math.round(v));
+const kpiFmt1 = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const kpiFmt2 = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function kpiIntervalo(){
+  const hoje = diaKey(new Date());
+  if (kpiPeriodo === "custom" && kpiDe && kpiAte) return [kpiDe, kpiAte];
+  if (kpiPeriodo === "mes") return [hoje.slice(0, 8) + "01", hoje];
+  if (kpiPeriodo === "mesAnt"){ const d = new Date(hoje + "T12:00:00Z"); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+    const ini = d.toISOString().slice(0, 10); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return [ini, d.toISOString().slice(0, 10)]; }
+  if (kpiPeriodo === "3meses") return [addDiasIso(hoje, -89), hoje];
+  return [addDiasIso(semanaIni(hoje), -35), hoje]; /* últimas 6 semanas (sexta a quinta) */
+}
+function kpiNotas(){
+  const [de, ate] = kpiIntervalo();
+  return expNotas.filter(n => n.status !== "Cancelada" && n.data >= de && n.data <= ate && !n.liga);
+}
+function kpiSemanas(de, ate){
+  const out = []; let ini = semanaIni(de);
+  while (ini <= ate){ out.push([ini, addDiasIso(ini, 6)]); ini = addDiasIso(ini, 7); }
+  return out;
+}
+const kpiRotSem = ([a, b]) => fmtCurto(a) + " a " + fmtCurto(b);
+function kpiBarrasVert(itens, opt){
+  /* itens: {rot, val, txt, cor} — barras verticais como nos slides */
+  const W = 1180, H = opt.h || 330, base = H - 34, topo = 46;
+  const max = Math.max(opt.minMax || 0, ...itens.map(i => i.val), 1);
+  const passo = (W - 90) / Math.max(itens.length, 1), bw = Math.min(150, passo * 0.55);
+  let g = "";
+  if (opt.meta != null){ const y = base - (opt.meta / max) * (base - topo);
+    g += `<line x1="60" x2="${W - 20}" y1="${y}" y2="${y}" stroke="${KPI_META}" stroke-width="2.5" stroke-dasharray="9 7"/>`
+       + `<text x="${W - 24}" y="${y - 8}" text-anchor="end" font-size="14">Meta: ${opt.metaTxt}</text>`; }
+  itens.forEach((it, i) => {
+    const cx = 60 + passo * i + passo / 2, h = (it.val / max) * (base - topo);
+    g += `<rect x="${cx - bw / 2}" y="${base - h}" width="${bw}" height="${Math.max(h, it.val > 0 ? 2 : 0)}" fill="${it.cor || KPI_NAVY}"/>`
+       + `<text x="${cx}" y="${base - h - 7}" text-anchor="middle" font-size="14" font-weight="700" fill="${KPI_NAVY}">${esc(it.txt)}</text>`
+       + `<text x="${cx}" y="${base + 20}" text-anchor="middle" font-size="13">${esc(it.rot)}</text>`
+       + `<line x1="${cx}" x2="${cx}" y1="${base}" y2="${base + 5}" stroke="#333333" stroke-width="1.5"/>`;
+  });
+  return `<svg class="kpi-svg" viewBox="0 0 ${W} ${H}" role="img">${g}<line x1="30" x2="${W - 10}" y1="${base}" y2="${base}" stroke="#999999" stroke-width="1.5"/></svg>`;
+}
+function kpiSlide(num, titulo, corpo, fonte){
+  return `<div class="kpi-slide"><h2>${esc(titulo)}</h2>${corpo}`
+    + `<div class="kpi-src">${esc(fonte)}</div>`
+    + `<div class="kpi-foot"><span>Ciclare &nbsp;·&nbsp; Ecoparque Brusque</span><span>${num}</span></div></div>`;
+}
+const KPI_MATS = ["Ferrosos", "PET", "PEAD", "PP", "Latas", "Aerossol", "Papelão", "PEBD Cristal", "PEBD Cor", "Fluffy", "Eletrônicos"];
+const KPI_MAT_CORES = ["#1B2D4F", "#1B2D4F", "#293B5B", "#384968", "#546480", "#7E8CA3", "#8CA0B8", "#9DB0C4", "#AAB7CA", "#AAB7CA", "#B9C4D4"];
+function kpiCatMat(m){
+  const t = String(m || "").toLowerCase();
+  if (/fluffy/.test(t)) return "Fluffy";
+  if (/ferros|ferro\b|scrap/.test(t)) return "Ferrosos";
+  if (/pet/.test(t)) return "PET";
+  if (/pead|hdpe/.test(t)) return "PEAD";
+  if (/pebd|ldpe|flex/.test(t)) return /cor/.test(t) ? "PEBD Cor" : "PEBD Cristal";
+  if (/^pp\b|poliprop|bandeja/.test(t)) return "PP";
+  if (/lata|alum/.test(t)) return "Latas";
+  if (/aerossol|aerosol/.test(t)) return "Aerossol";
+  if (/papel/.test(t)) return "Papelão";
+  if (/eletr/.test(t)) return "Eletrônicos";
+  return "";
+}
+function kpiDados(){
+  const [de, ate] = kpiIntervalo(), notas = kpiNotas(), semanas = kpiSemanas(de, ate);
+  const comPeso = notas.filter(n => n.peso > 0);
+  const volSem = semanas.map(([a, b]) => ({ rot: kpiRotSem([a, b]), val: comPeso.filter(n => n.data >= a && n.data <= b).reduce((t, n) => t + n.peso, 0) }));
+  const porCli = {}; comPeso.forEach(n => { porCli[n.cliente || "Sem cliente"] = (porCli[n.cliente || "Sem cliente"] || 0) + n.peso; });
+  CLIENTES_EXP.forEach(c => { if (!(c in porCli)) porCli[c] = 0; });
+  const cliItens = Object.entries(porCli).sort((a, b) => b[1] - a[1]).map(([rot, val]) => ({ rot, val }));
+  const total = comPeso.reduce((t, n) => t + n.peso, 0);
+  const meses = [...new Set(semanas.flatMap(([a, b]) => [a.slice(0, 7), b.slice(0, 7)]))].filter(m => m >= de.slice(0, 7) && m <= ate.slice(0, 7)).sort();
+  const totMes = meses.map(m => ({ mes: m, val: comPeso.filter(n => n.data.startsWith(m)).reduce((t, n) => t + n.peso, 0) }));
+  /* tempo de carregamento por fardo: uma linha por material da nota (como no slide) */
+  const carga = [];
+  notas.forEach(n => {
+    const dur = cargaMin(n), fd = fardosNota(n);
+    if (dur == null || !(fd > 0)) return;
+    const minF = dur / fd, cor = (hmin(n.hi) != null && hmin(n.hi) < 780) ? KPI_TEAL : KPI_CLARO;
+    const matsFd = (n.mats || []).filter(m => m.u === "fardos" && m.q > 0);
+    if (matsFd.length) matsFd.forEach(m => carga.push({ rot: `${m.m} · ${fmtCurto(n.data)} (${n.cliente}${n.nf ? ", nota " + String(n.nf).replace(/^0+/, "") : ""})`, val: minF, fardos: m.q, cor }));
+    else carga.push({ rot: `${n.cliente} · ${fmtCurto(n.data)}${n.nf ? " (nota " + String(n.nf).replace(/^0+/, "") + ")" : ""}`, val: minF, fardos: fd, cor });
+  });
+  carga.sort((a, b) => b.val - a.val);
+  /* tempo de nota semanal (min) */
+  const notaSem = semanas.map(([a, b]) => {
+    const vs = notas.filter(n => n.data >= a && n.data <= b).map(leadMin).filter(v => v != null);
+    return { rot: kpiRotSem([a, b]), val: vs.length ? media(vs) : 0, n: vs.length };
+  });
+  /* material por mês: kg direto ou rateio do peso da nota pelos fardos */
+  const matMes = meses.slice(-2).map(m => {
+    const soma = {}; KPI_MATS.forEach(c => soma[c] = 0); let semMat = 0;
+    comPeso.filter(n => n.data.startsWith(m)).forEach(n => {
+      const mats = n.mats || [], kgMats = mats.filter(x => x.u === "kg" && x.q > 0), fdMats = mats.filter(x => x.u === "fardos" && x.q > 0);
+      if (kgMats.length){ let usado = 0; kgMats.forEach(x => { const c = kpiCatMat(x.m); if (c){ soma[c] += x.q; usado += x.q; } }); semMat += Math.max(0, n.peso - usado); }
+      else if (fdMats.length){ const totFd = fdMats.reduce((t, x) => t + x.q, 0); let usado = 0;
+        fdMats.forEach(x => { const c = kpiCatMat(x.m), kg = n.peso * x.q / totFd; if (c){ soma[c] += kg; usado += kg; } }); semMat += Math.max(0, n.peso - usado); }
+      else semMat += n.peso;
+    });
+    return { mes: m, soma, semMat, total: comPeso.filter(n => n.data.startsWith(m)).reduce((t, n) => t + n.peso, 0) };
+  });
+  return { de, ate, notas, volSem, cliItens, total, totMes, carga, notaSem, matMes };
+}
+const kpiNomeMes = m => ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][Number(m.slice(5)) - 1];
+function renderKpis(){
+  const sec = $("v-kpis"); if (!sec) return;
+  const d = kpiDados(), per = `${fmtCurto(d.de)} a ${fmtCurto(d.ate)}`;
+  const opt = (v, t) => `<option value="${v}"${kpiPeriodo === v ? " selected" : ""}>${t}</option>`;
+  const tools = `<div class="kpi-tools"><label>Período</label><select class="input" id="kpiPeriodo" style="width:auto">`
+    + opt("6sem", "Últimas 6 semanas") + opt("mes", "Mês atual") + opt("mesAnt", "Mês anterior") + opt("3meses", "Últimos 3 meses") + opt("custom", "Personalizado") + `</select>`
+    + `<input type="date" class="input" id="kpiDe" style="width:auto" value="${kpiDe || d.de}"><input type="date" class="input" id="kpiAte" style="width:auto" value="${kpiAte || d.ate}">`
+    + `<button class="btn sm" id="kpiCsv">Baixar dados (CSV)</button><button class="btn sm" id="kpiPrint">Imprimir / PDF</button>`
+    + `<span class="muted">${fmtNum(d.notas.length)} coleta(s) no período · dados atuais da Base Diária</span></div>`;
+  if (!syncFlags.exp && !expErro){ sec.innerHTML = tools + `<div class="kpi-slide"><div class="kpi-empty">Carregando os dados…</div></div>`; kpiLigar(sec); return; }
+  const s1 = kpiSlide("07", "LOGÍSTICA · VOLUME COLETADO",
+    `<div class="kpi-head"><div class="kpi-chart-t">Volume coletado por semana (kg) — ${per}</div><span class="kpi-total">TOTAL COLETADO (${per}):&nbsp; ${kpiFmt(d.total)} kg</span></div>`
+    + (d.totMes.length > 1 ? `<div style="display:flex;gap:10px;justify-content:flex-end;margin:8px 0 2px;flex-wrap:wrap">${d.totMes.map(x => `<span class="kpi-total navy">${kpiNomeMes(x.mes).toUpperCase()}:&nbsp; ${kpiFmt(x.val)} kg</span>`).join("")}</div>` : "")
+    + kpiBarrasVert(d.volSem.map(x => ({ ...x, txt: kpiFmt(x.val) })), {})
+    + `<div class="kpi-chart-t">Total de coleta por cliente (kg) — ${per}</div>`
+    + kpiBarrasVert(d.cliItens.map(x => ({ ...x, txt: kpiFmt(x.val) })), {}),
+    `Fonte: ERP (Base Diária, dados atuais). Semanas de sexta a quinta. Coletas canceladas e viagens ligadas à mesma NF fora da soma.`);
+  const cargaTop = d.carga.slice(0, 15);
+  const s2 = kpiSlide("08", "LOGÍSTICA · TEMPO DE CARREGAMENTO POR FARDO",
+    `<div class="kpi-chart-t">Tempo médio de carregamento por fardo (min) — ${per}</div>`
+    + (cargaTop.length ? `<svg class="kpi-svg" viewBox="0 0 1180 ${cargaTop.length * 52 + 70}" role="img">`
+      + cargaTop.map((x, i) => { const y = 26 + i * 52, w = Math.max(2, x.val / Math.max(...cargaTop.map(z => z.val), 1) * 640);
+          return `<text x="430" y="${y + 20}" text-anchor="end" font-size="14.5">${esc(x.rot)}</text>`
+            + `<rect x="442" y="${y}" width="${w}" height="34" fill="${x.cor}"/>`
+            + `<text x="${452 + w}" y="${y + 22}" font-size="15" font-weight="700" fill="${KPI_TEAL}">${kpiFmt2(x.val)} min/fardo · ${fmtNum(x.fardos)} fardos</text>`; }).join("")
+      + `<line x1="442" x2="442" y1="14" y2="${cargaTop.length * 52 + 22}" stroke="#999999" stroke-width="1.5"/>`
+      + `<text x="30" y="${cargaTop.length * 52 + 58}" font-size="13.5" font-style="italic" fill="#555555">Azul escuro: início antes das 13h · Azul claro: depois das 13h. Min/fardo = (fim − início) ÷ fardos totais da nota.</text></svg>`
+      : `<div class="kpi-empty">Sem coletas com horário de início/fim e fardos no período.</div>`),
+    `Fonte: ERP (Base Diária, dados atuais), de ${fmtIso(d.de)} a ${fmtIso(d.ate)}. Só coletas com tempo e fardos registrados${d.carga.length > 15 ? `; mostrando as 15 maiores de ${d.carga.length} linhas` : ""}.`);
+  const s3 = kpiSlide("09", "LOGÍSTICA · TEMPO DE NOTA",
+    `<div class="kpi-chart-t">Tempo de Nota por semana (min) — ${per}</div>`
+    + kpiBarrasVert(d.notaSem.map(x => ({ rot: x.rot + (x.n ? ` (n=${x.n})` : ""), val: x.val, txt: x.n ? kpiFmt1(x.val) : "—" })), { meta: 15, metaTxt: "15 minutos", h: 360 }),
+    `Fonte: ERP (Base Diária, dados atuais), de ${fmtIso(d.de)} a ${fmtIso(d.ate)}. Tempo entre o pedido e a emissão da NF, média por semana (sexta a quinta). n = número de notas.`);
+  const s4 = kpiSlide("10", "LOGÍSTICA · QUANTIDADE POR MATERIAL",
+    d.matMes.map(mm => `<div class="kpi-head"><div class="kpi-chart-t">${kpiNomeMes(mm.mes)[0].toUpperCase() + kpiNomeMes(mm.mes).slice(1)} — quilos coletados por material (kg)</div><span class="kpi-total navy">TOTAL DO MÊS: ${kpiFmt(mm.total)} kg</span></div>`
+      + kpiBarrasVert(KPI_MATS.map((c, i) => ({ rot: c, val: mm.soma[c], txt: mm.soma[c] > 0 ? kpiFmt(mm.soma[c]) + " kg" : "", cor: KPI_MAT_CORES[i] })), { h: 300 })
+      + (mm.semMat > 0.5 ? `<div class="kpi-src">Sem material classificado no mês: ${kpiFmt(mm.semMat)} kg (nota sem materiais lançados).</div>` : "")).join(""),
+    `Fonte: ERP (Base Diária, dados atuais). Quilos por material. Fluffy em barra própria. Cargas mistas com pesos por fardo rateados.`);
+  sec.innerHTML = tools + s1 + s2 + s3 + s4;
+  kpiLigar(sec);
+}
+function kpiLigar(sec){
+  const sel = sec.querySelector("#kpiPeriodo");
+  if (sel) sel.addEventListener("change", () => { kpiPeriodo = sel.value; renderKpis(); });
+  ["kpiDe", "kpiAte"].forEach(id => { const el = sec.querySelector("#" + id);
+    if (el) el.addEventListener("change", () => { kpiDe = sec.querySelector("#kpiDe").value; kpiAte = sec.querySelector("#kpiAte").value; kpiPeriodo = "custom"; renderKpis(); }); });
+  const csv = sec.querySelector("#kpiCsv"); if (csv) csv.addEventListener("click", kpiBaixarCsv);
+  const pr = sec.querySelector("#kpiPrint"); if (pr) pr.addEventListener("click", () => window.print());
+}
+function kpiBaixarCsv(){
+  const d = kpiDados(), L = [["KPI", "Item", "Valor", "Unidade"]];
+  d.volSem.forEach(x => L.push(["Volume por semana", x.rot, Math.round(x.val), "kg"]));
+  d.cliItens.forEach(x => L.push(["Volume por cliente", x.rot, Math.round(x.val), "kg"]));
+  d.carga.forEach(x => L.push(["Tempo de carregamento por fardo", x.rot, kpiFmt2(x.val), "min/fardo"]));
+  d.notaSem.forEach(x => L.push(["Tempo de nota semanal", x.rot + " (n=" + x.n + ")", x.n ? kpiFmt1(x.val) : "", "min"]));
+  d.matMes.forEach(mm => KPI_MATS.forEach(c => L.push(["Material " + mm.mes, c, Math.round(mm.soma[c]), "kg"])));
+  baixarCsv(L, `kpis_logistica_${d.de}_a_${d.ate}.csv`);
+}
+
 function renderHoje(){ try { renderHoje2(); } catch (e) { console.warn("renderHoje:", e); } }
 function renderHoje2(){
   const sec = $("v-inicio"); if (!sec) return;
@@ -6078,7 +6269,8 @@ function renderHoje2(){
   <div class="hj-sec">Caminhões do dia</div>
   ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : camLista.length ? `<div class="hj-t">${camLista.map(n => `<button class="hj-truck ${n.nf ? "o" : "e"}" data-v="expNotas"><b>${esc(n.cliente || "Sem cliente")}</b><small>${esc(fmtPlaca(n.placa) || "sem placa")} · ${fmtNum(Math.round(Number(n.peso) || 0))} kg</small><small>${n.nf ? "NF " + esc(n.nf) : "aguardando NF"}${n.ent ? " · entrada " + esc(n.ent) : ""}</small></button>`).join("")}</div>` : `<div class="muted">Nenhum caminhão hoje na Base Diária ainda.</div>`}
   <div class="hj-aten"><div class="hj-sec">Precisa de atenção</div>
-  ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}</div>`;
+  ${carregandoExp ? `<div class="muted">Carregando os dados…</div>` : att.length ? `<div class="hj-att">${att.map(x => `<button data-v="${x[2]}" ${x[2] === "expNotas" ? 'data-bd="pend"' : ""}><i class="${x[0]}"></i><span style="flex:1">${esc(x[1])}</span><span style="color:var(--blue)">Abrir ›</span></button>`).join("")}</div>` : `<div class="muted">Nada pendente.</div>`}
+  ${podeVer("kpis") ? `<button class="hj-kpis" data-v="kpis"><span class="e">📊</span><span><b>KPIs</b><small>Logística · volume · carregamento · nota · material</small></span></button>` : ""}</div>`;
 }
 const ORG = (() => {
 const sp = t => String(t || "").replace(/\s+/g, " ").trim();
