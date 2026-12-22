@@ -6206,7 +6206,10 @@ function renderKpis(){
     `Fonte: ERP (Base Diária, dados atuais). Semanas de sexta a quinta. Coletas canceladas e viagens ligadas à mesma NF fora da soma.`);
   const cargaTop = dc.carga.slice(0, 15);
   const s2 = kpiSlide("08", "LOGÍSTICA · TEMPO DE CARREGAMENTO POR FARDO",
-    `<div class="kpi-chart-t">Tempo médio de carregamento por fardo (min) — ${per(dc)}</div>`
+    `<div class="kpi-head"><div class="kpi-chart-t">Tempo médio de carregamento por fardo (min) — ${per(dc)}</div>`
+    + `<div style="display:flex;gap:18px;align-items:center;font-size:13pt;color:#333333;padding-top:8px;white-space:nowrap">`
+    + `<span><span style="display:inline-block;width:18px;height:18px;background:${KPI_TEAL};vertical-align:-3px;margin-right:7px"></span>Manhã</span>`
+    + `<span><span style="display:inline-block;width:18px;height:18px;background:${KPI_CLARO};vertical-align:-3px;margin-right:7px"></span>Tarde</span></div></div>`
     + (cargaTop.length ? `<svg class="kpi-svg" viewBox="0 0 1180 ${cargaTop.length * 52 + 24}" role="img">`
       + cargaTop.map((x, i) => { const y = 26 + i * 52, w = Math.max(2, x.val / Math.max(...cargaTop.map(z => z.val), 1) * 360);
           return `<text x="430" y="${y + 20}" text-anchor="end" font-size="14.5">${esc(x.rot)}</text>`
