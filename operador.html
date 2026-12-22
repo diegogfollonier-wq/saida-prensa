@@ -53,6 +53,11 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .mTit{font-size:18px;font-weight:800;color:var(--warn);margin-bottom:10px}.mSub{font-size:13px;color:var(--txt2);margin-top:8px}
 #kgMan{width:100%;min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--txt);font-size:34px;font-weight:800;text-align:center}
 #bMan{width:100%;min-height:62px;margin-top:10px;border-radius:14px;background:var(--ok);color:#042a14;font-size:24px;font-weight:900}
+.passos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin:10px 0}
+.passo{background:var(--card);border:2px solid var(--line);border-radius:13px;padding:9px 4px;text-align:center;color:var(--txt2);font-size:14px;font-weight:800;line-height:1.15}
+.passo b{display:block;font-size:21px;color:var(--txt)}
+.passo.on{border-color:var(--warn);background:rgba(245,184,74,.16);color:var(--txt)}
+.passo.ok{border-color:var(--ok);color:var(--ok)}
 .qrCard{margin:10px 0;background:rgba(245,184,74,.13);border:2px solid var(--warn);border-radius:18px;padding:12px;text-align:center}
 .qrTit{font-size:15px;font-weight:900;color:var(--warn);letter-spacing:.04em}
 .qrCod{font-size:22px;font-weight:900;word-break:break-all;margin:6px 0}
@@ -79,25 +84,31 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 <div id="sMain" class="tela hide">
   <div id="vMat">
     <div class="top"><button class="op" id="bMenu">← Menu</button><button class="op" id="bOp">—</button></div>
-    <div class="qrCard">
-      <div class="qrTit">TESTE · QR CODE NO LUGAR DO RFID</div>
-      <div class="qrCod" data-qr-cod>Nenhum QR lido</div>
-      <div class="qrSub" data-qr-sub>Leia a etiqueta do fardo antes de pesar.</div>
-      <button class="qrBtn" data-qr-ler>📷 Ler QR Code (teste)</button>
-      <button class="qrLimpa hide" data-qr-limpar>Limpar QR lido</button>
-    </div>
-    <div class="mat">Escolha o material</div>
+    <div class="passos"><div class="passo on"><b>1</b>Material</div><div class="passo"><b>2</b>QR Code</div><div class="passo"><b>3</b>Peso</div></div>
+    <div class="mat"><b>1 · Escolha o material</b></div>
     <div class="grid" id="tiles"></div>
     <div class="hoje"><h3>Produzido hoje · enviado ao ERP</h3><div id="lista"></div><div class="res-tot" id="tot"></div></div>
   </div>
-  <div id="vPeso" class="hide">
-    <div class="top"><button class="op" id="bVolta">← Trocar material</button><div class="sinal" id="sinal">…</div></div>
-    <div class="matG"><b id="matNome"></b></div>
-    <div class="qrCard" style="margin-top:0">
-      <div class="qrTit">TESTE · QR CODE DO FARDO</div>
+  <div id="vQr" class="hide">
+    <div class="top"><button class="op" id="bQrVolta">← Trocar material</button><div class="sinal">Teste QR</div></div>
+    <div class="passos"><div class="passo ok"><b>✓</b>Material</div><div class="passo on"><b>2</b>QR Code</div><div class="passo"><b>3</b>Peso</div></div>
+    <div class="matG"><b id="matNomeQr"></b></div>
+    <div class="qrCard">
+      <div class="qrTit">2 · LEIA O QR CODE DA ETIQUETA</div>
       <div class="qrCod" data-qr-cod>Nenhum QR lido</div>
+      <div class="qrSub" data-qr-sub>Teste no lugar do RFID. Só depois vem o peso.</div>
       <button class="qrBtn" data-qr-ler>📷 Ler QR Code (teste)</button>
       <button class="qrLimpa hide" data-qr-limpar>Limpar QR lido</button>
+    </div>
+  </div>
+  <div id="vPeso" class="hide">
+    <div class="top"><button class="op" id="bVolta">← Voltar ao QR</button><div class="sinal" id="sinal">…</div></div>
+    <div class="passos"><div class="passo ok"><b>✓</b>Material</div><div class="passo ok"><b>✓</b>QR Code</div><div class="passo on"><b>3</b>Peso</div></div>
+    <div class="matG"><b id="matNome"></b></div>
+    <div class="qrCard" style="margin-top:0">
+      <div class="qrTit">3 · CAPTURAR PESO DA BALANÇA</div>
+      <div class="qrCod" data-qr-cod>Nenhum QR lido</div>
+      <div class="qrSub">QR lido. Agora coloque o fardo na balança.</div>
     </div>
     <div class="peso" id="peso"><div id="kg">—<small>kg</small></div><div id="hint">Conectando…</div><div class="bar"><i id="bar"></i></div></div>
     <div id="manual" class="hide"><div class="mTit">Sem internet. Digite o peso do fardo:</div><input id="kgMan" type="text" inputmode="decimal" placeholder="kg" autocomplete="off"><button id="bMan">GRAVAR</button><div class="mSub">Fica guardado no celular e é enviado quando a internet voltar.</div></div>
@@ -171,8 +182,8 @@ let qrCodigo = "", qrStream = null, qrTimer = 0, qrAbrindo = false, qrUltimo = "
 
 function mostra(v){
   tela = v; vaziaPeso = 0;
-  $("vMat").classList.toggle("hide", v !== "mat"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
-  if (v === "mat") material = "";
+  $("vMat").classList.toggle("hide", v !== "mat"); $("vQr").classList.toggle("hide", v !== "qr"); $("vPeso").classList.toggle("hide", v !== "peso"); $("vOk").classList.toggle("hide", v !== "ok"); $("sMain").classList.toggle("okOn", v === "ok");
+  if (v === "mat"){ material = ""; qrCodigo = ""; }
   pinta();
 }
 /* ---------- operador ---------- */
@@ -241,7 +252,7 @@ async function abrirQr(){
         const agora = Date.now();
         if (valor === qrUltimo && agora - qrUltimoMs < 3000) return;
         qrUltimo = valor; qrUltimoMs = agora; qrCodigo = valor;
-        pararQr(); pintaQr(); vibra([70, 40, 70]); toast("QR lido: " + qrCodigo);
+        pararQr(); pintaQr(); vibra([70, 40, 70]); toast("QR lido: " + qrCodigo); if (material) mostra("peso");
       } catch (e) {}
     }, 220);
   } catch (e) {
@@ -251,14 +262,15 @@ async function abrirQr(){
   } finally { qrAbrindo = false; }
 }
 document.querySelectorAll("[data-qr-ler]").forEach(b => b.onclick = abrirQr);
-document.querySelectorAll("[data-qr-limpar]").forEach(b => b.onclick = () => { qrCodigo = ""; pintaQr(); toast("QR limpo"); });
+document.querySelectorAll("[data-qr-limpar]").forEach(b => b.onclick = () => { qrCodigo = ""; pintaQr(); toast("QR limpo"); if (material) mostra("qr"); });
 $("qrFecha").onclick = pararQr;
 window.addEventListener("pagehide", pararQr);
 
 /* ---------- materiais ---------- */
 $("tiles").innerHTML = MATS.map(m => '<button class="tl" data-m="' + m[0] + '" style="--c:' + m[2] + '">' + m[1] + "</button>").join("");
-$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; vibra(30); mostra("peso"); };
-$("bVolta").onclick = () => mostra("mat");
+$("tiles").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; material = b.dataset.m; qrCodigo = ""; vibra(30); mostra("qr"); setTimeout(abrirQr, 250); };
+$("bQrVolta").onclick = () => { pararQr(); mostra("mat"); };
+$("bVolta").onclick = () => mostra("qr");
 
 /* ---------- balança ao vivo ---------- */
 function aplicaBal(d){ const ms = Number(d.ms) || 0; if (bal && ms < (bal.ms || 0)) return; bal = { kg: Number(d.kg), est: d.estavel === true, ms: ms, evento: d.evento || "", rec: Date.now() }; }
@@ -284,6 +296,7 @@ function checaNet(){
 setInterval(checaNet, 6000); checaNet();
 window.addEventListener("offline", () => { semNet = true; }); window.addEventListener("online", checaNet);
 $("bMan").onclick = () => {
+  if (!material || !qrCodigo || tela !== "peso"){ toast("Ordem: material, QR Code e depois peso"); return; }
   const v = parseFloat(String($("kgMan").value).replace(",", "."));
   if (!(v >= 20 && v <= 5000)) { toast("Digite um peso entre 20 e 5000 kg"); return; }
   $("kgMan").value = ""; capturar(Math.round(v * 10) / 10, true);
@@ -306,7 +319,8 @@ function tick(){
       if (!estIni || Math.abs(kg - estKg) > TOL){ estIni = agora; estKg = kg; }
       pct = Math.min(1, (agora - estIni) / CONF_MS);
       if (qrStream || qrAbrindo){ estIni = 0; hint = "Lendo QR Code (teste)…"; }
-      else if (!material){ hint = "ESCOLHA O MATERIAL"; }
+      else if (!material){ estIni = 0; hint = "1 · ESCOLHA O MATERIAL"; }
+      else if (!qrCodigo || tela !== "peso"){ estIni = 0; hint = "2 · LEIA O QR CODE"; }
       else if (pct < 1){ hint = "Estabilizando…"; }
       else { capturar(kg); hint = ""; pct = 1; }
     }
@@ -318,6 +332,7 @@ function tick(){
   else if (ult) $("uSub").textContent = "Desfazer em " + Math.max(0, Math.ceil((DESFAZ_MS - (agora - ultT)) / 1000)) + " s";
 }
 function capturar(kg, manual){
+  if (!material || !qrCodigo || tela !== "peso"){ toast("Ordem: material, QR Code e depois peso"); return; }
   trava = !manual; ls.set("opTrava", !manual); vazioDesde = 0; estIni = 0; const agora = Date.now(), id = "O" + agora + "_" + Math.floor(Math.random() * 1296).toString(36);
   const qrUsado = qrCodigo;
   const d = { data: hojeBR(), hora: horaBR(agora), criado_ms: agora, material: material, material_rotulo: rotulo(material), peso_kg: Math.round(kg * 10) / 10,
@@ -347,7 +362,7 @@ function enviarFila(){
   }
 }
 $("bDesf").onclick = async () => {
-  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; if (ult.qr && !qrCodigo){ qrCodigo = ult.qr; pintaQr(); } $("ult").classList.add("hide"); ult = null;
+  if (!ult) return; mostra("mat"); trava = false; ls.set("opTrava", false); const id = ult.id; qrCodigo = ""; pintaQr(); $("ult").classList.add("hide"); ult = null;
   const h = hist.find(x => x.id === id);
   if (fila.some(x => x.id === id)){ if (voando[id]) cancelados[id] = true; fila = fila.filter(x => x.id !== id); ls.set("opFila", fila); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); pinta(); return; }
   try { await deleteDoc(doc(db, COL, id)); if (h) h.st = "desf"; ls.set("opHist", hist); toast("Desfeito"); }
@@ -361,6 +376,7 @@ function pinta(){
   pintaQr();
   document.querySelectorAll("#tiles .tl").forEach(b => b.classList.toggle("on", b.dataset.m === material));
   $("matNome").textContent = material ? rotulo(material) : "escolha abaixo";
+  $("matNomeQr").textContent = material ? rotulo(material) : "";
   const hj = hist.filter(h => h.dia === hojeBR()), ativos = hj.filter(h => h.st !== "desf");
   const por = {}; ativos.forEach(h => { const p = por[h.material] || (por[h.material] = { n: 0, kg: 0 }); p.n++; p.kg += h.kg; });
   const esp = ativos.filter(h => h.st === "fila").length;
