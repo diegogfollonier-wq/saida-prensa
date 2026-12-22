@@ -6242,13 +6242,20 @@ function kpiLigar(sec){
 async function kpiPaginaPng(slide){
   const w = Math.ceil(slide.scrollWidth), h = Math.ceil(slide.scrollHeight), escala = 2;
   const clone = slide.cloneNode(true);
-  clone.style.width = w + "px"; clone.style.height = h + "px"; clone.style.margin = "0"; clone.style.boxShadow = "none"; clone.style.overflow = "hidden";
-  let css = "";
-  for (const folha of document.styleSheets){ try { for (const regra of folha.cssRules) css += regra.cssText + "\n"; } catch (e) {} }
+  /* Estilos computados inline em cada elemento: não embutir o CSS inteiro da
+     página no SVG (frágil/inválido) nem depender de classes no clone. */
+  const originais = [slide, ...slide.querySelectorAll("*")];
+  const clones = [clone, ...clone.querySelectorAll("*")];
+  originais.forEach((el, i) => { const c = clones[i]; if (!c || !c.style) return;
+    const cs = getComputedStyle(el); let txt = "";
+    for (let j = 0; j < cs.length; j++){ const p = cs[j]; txt += p + ":" + cs.getPropertyValue(p) + ";"; }
+    c.setAttribute("style", txt); c.removeAttribute("class"); c.removeAttribute("id"); });
+  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  clone.style.width = w + "px"; clone.style.height = h + "px"; clone.style.margin = "0";
+  clone.style.boxShadow = "none"; clone.style.overflow = "hidden"; clone.style.background = "#FFFFFF";
   const xhtml = new XMLSerializer().serializeToString(clone);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`
-    + `<foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">`
-    + `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>${xhtml}</div></foreignObject></svg>`;
+    + `<foreignObject width="100%" height="100%">${xhtml}</foreignObject></svg>`;
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   try {
     const img = new Image();
@@ -6263,22 +6270,26 @@ async function kpiCopiarPagina(btn){
   const tools = btn.closest("[data-kpi-painel]"), slide = tools && tools.nextElementSibling;
   if (!slide || !slide.classList.contains("kpi-slide")) return;
   const rotulo = btn.textContent; btn.disabled = true; btn.textContent = "Copiando…";
+  const pngP = kpiPaginaPng(slide);
   try {
-    const png = await kpiPaginaPng(slide);
+    /* ClipboardItem com Promise: mantém o gesto do clique enquanto o PNG gera */
+    if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("sem ClipboardItem");
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": pngP })]);
+    btn.textContent = "Copiado! Cole no PowerPoint";
+    aviso("Página copiada — cole no PowerPoint com Ctrl+V");
+  } catch (e) {
     try {
-      if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("sem ClipboardItem");
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      btn.textContent = "Copiado! Cole no PowerPoint";
-    } catch (e) {
+      const png = await pngP;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(png);
       a.download = "kpi-" + tools.dataset.kpiPainel + "-" + diaKey(new Date()) + ".png";
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      btn.textContent = "PNG baixado";
-    }
-  } catch (e) { btn.textContent = "Não deu para copiar"; }
-  setTimeout(() => { btn.disabled = false; btn.textContent = rotulo; }, 3500);
+      btn.textContent = "Imagem baixada";
+      aviso("Imagem baixada — insira no PowerPoint");
+    } catch (e2) { btn.textContent = "Não deu para copiar"; aviso("Não deu para copiar nem baixar a imagem", true); }
+  }
+  setTimeout(() => { btn.disabled = false; btn.textContent = rotulo; }, 4000);
 }
 function kpiBaixarCsv(){
   const dv = kpiDados("vol"), dc = kpiDados("carga"), dn = kpiDados("nota"), dm = kpiDados("mat");
