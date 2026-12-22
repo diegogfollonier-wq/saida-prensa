@@ -6207,13 +6207,13 @@ function renderKpis(){
   const cargaTop = dc.carga.slice(0, 15);
   const s2 = kpiSlide("08", "LOGÍSTICA · TEMPO DE CARREGAMENTO POR FARDO",
     `<div class="kpi-chart-t">Tempo médio de carregamento por fardo (min) — ${per(dc)}</div>`
-    + (cargaTop.length ? `<svg class="kpi-svg" viewBox="0 0 1180 ${cargaTop.length * 52 + 70}" role="img">`
+    + (cargaTop.length ? `<svg class="kpi-svg" viewBox="0 0 1180 ${cargaTop.length * 52 + 24}" role="img">`
       + cargaTop.map((x, i) => { const y = 26 + i * 52, w = Math.max(2, x.val / Math.max(...cargaTop.map(z => z.val), 1) * 360);
           return `<text x="430" y="${y + 20}" text-anchor="end" font-size="14.5">${esc(x.rot)}</text>`
             + `<rect x="442" y="${y}" width="${w}" height="34" fill="${x.cor}"/>`
             + `<text x="${452 + w}" y="${y + 22}" font-size="15" font-weight="700" fill="${KPI_TEAL}">${kpiFmt2(x.val)} min/fardo · ${fmtNum(x.fardos)} fardos</text>`; }).join("")
       + `<line x1="442" x2="442" y1="14" y2="${cargaTop.length * 52 + 22}" stroke="#999999" stroke-width="1.5"/>`
-      + `<text x="30" y="${cargaTop.length * 52 + 58}" font-size="13.5" font-style="italic" fill="#555555">Azul escuro: início antes das 13h · Azul claro: depois das 13h. Min/fardo = (fim − início) ÷ fardos totais da nota.</text></svg>`
+      + `</svg>`
       : `<div class="kpi-empty">Sem coletas com horário de início/fim e fardos no período.</div>`),
     `Fonte: ERP (Base Diária, dados atuais), de ${fmtIso(dc.de)} a ${fmtIso(dc.ate)}. Só coletas com tempo e fardos registrados${dc.carga.length > 15 ? `; mostrando as 15 maiores de ${dc.carga.length} linhas` : ""}.`);
   const s3 = kpiSlide("09", "LOGÍSTICA · TEMPO DE NOTA",
@@ -6223,7 +6223,7 @@ function renderKpis(){
   const s4 = kpiSlide("10", "LOGÍSTICA · QUANTIDADE POR MATERIAL",
     dm.matMes.map(mm => `<div class="kpi-head"><div class="kpi-chart-t">${kpiNomeMes(mm.mes)[0].toUpperCase() + kpiNomeMes(mm.mes).slice(1)} — quilos coletados por material (kg)</div><span class="kpi-total navy">TOTAL DO MÊS: ${kpiFmt(mm.total)} kg</span></div>`
       + kpiBarrasVert(KPI_MATS.map((c, i) => ({ rot: c, val: mm.soma[c], txt: mm.soma[c] > 0 ? kpiFmt(mm.soma[c]) + " kg" : "", cor: KPI_MAT_CORES[i] })), { h: 300 })
-      + (mm.semMat > 0.5 ? `<div class="kpi-src">Sem material classificado no mês: ${kpiFmt(mm.semMat)} kg (nota sem materiais lançados).</div>` : "")).join(""),
+      ).join(""),
     `Fonte: ERP (Base Diária, dados atuais). Quilos por material. Fluffy em barra própria. Cargas mistas com pesos por fardo rateados.`);
   sec.innerHTML = tools + tVol + s1 + tCarga + s2 + tNota + s3 + tMat + s4;
   kpiLigar(sec);
