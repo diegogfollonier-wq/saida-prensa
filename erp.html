@@ -1887,15 +1887,22 @@ const matTxt = n => (n.mats || []).map(m => `${esc(m.m)} ${nf0.format(m.q)} ${m.
 function paraLocal(id, d){
   return { id, data: d.data || "", cliente: d.cliente || "", placa: d.placa || "", motorista: d.motorista || "", mtr: d.mtr || "", nf: d.nf || "", peso: Number(d.peso_kg || 0),
     valor: d.valor == null ? null : Number(d.valor), mats: Array.isArray(d.materiais) ? d.materiais : [], obs: d.obs || "",
-    ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia),
+    ent: d.entrada_patio || "", sai: d.saida_patio || "", ped: d.pedido_nf || "", emi: d.nf_emitida || "", hi: d.hr_inicio || "", hf: d.hr_final || "", veolia: d.peso_veolia == null ? null : Number(d.peso_veolia), balEnt: d.peso_balanca_entrada_kg == null ? null : Number(d.peso_balanca_entrada_kg), balSai: d.peso_balanca_saida_kg == null ? null : Number(d.peso_balanca_saida_kg), balLiq: d.peso_balanca_liquido_kg == null ? null : Number(d.peso_balanca_liquido_kg), ticketKg: d.peso_ticket_kg == null ? null : Number(d.peso_ticket_kg), pesoFonte: d.peso_veolia_fonte || "",
     status: d.status || "Ativa", liga: d.liga_id || "", compl: Array.isArray(d.nf_compl) ? d.nf_compl : [], parcial: d.parcial === true, carga_id: d.carga_id || "", pesoRfid: d.peso_rfid_kg == null ? null : Number(d.peso_rfid_kg), fardosRfid: Number(d.fardos_rfid || 0),
     conf: Array.isArray(d.conferido) ? d.conferido : [], confj: (d.conferido_just && typeof d.conferido_just === "object") ? d.conferido_just : {}, autoSync: d.auto_sync === true, valorAuto: d.valor_auto !== false, atu: (d.atualizado_em && d.atualizado_em.toMillis) ? d.atualizado_em.toMillis() : ((d.criado_em && d.criado_em.toMillis) ? d.criado_em.toMillis() : 0), obsx: Array.isArray(d.observacoes) ? d.observacoes : [], arq: (d.arquivos && typeof d.arquivos === "object") ? d.arquivos : {} };
 }
 function paraDoc(n){
   return { data: n.data, cliente: n.cliente, placa: n.placa, mtr: n.mtr, nf: n.nf, peso_kg: n.peso, valor: n.valor == null ? null : n.valor, materiais: n.mats || [], obs: n.obs || "",
-    entrada_patio: n.ent || "", saida_patio: n.sai || "", pedido_nf: n.ped || "", nf_emitida: n.emi || "", hr_inicio: n.hi || "", hr_final: n.hf || "", status: n.status || "Ativa", peso_veolia: n.veolia == null ? null : n.veolia };
+    entrada_patio: n.ent || "", saida_patio: n.sai || "", pedido_nf: n.ped || "", nf_emitida: n.emi || "", hr_inicio: n.hi || "", hr_final: n.hf || "", status: n.status || "Ativa", peso_veolia: n.veolia == null ? null : n.veolia, peso_balanca_entrada_kg: n.balEnt == null ? null : n.balEnt, peso_balanca_saida_kg: n.balSai == null ? null : n.balSai, peso_balanca_liquido_kg: n.balLiq == null ? null : n.balLiq, peso_ticket_kg: n.ticketKg == null ? null : n.ticketKg, peso_veolia_fonte: n.pesoFonte || "" };
 }
 
+/* Balança por entrada/saída (fotos dos visores) x ticket pronto: os dois podem coexistir.
+   peso_veolia continua sendo o líquido FINAL usado nas conferências; fonte diz de onde ele veio. */
+const balCalc = (ent, sai) => (Number(ent) > 0 && Number(sai) > 0) ? Math.abs(Number(ent) - Number(sai)) : null;
+const balLiqDe = n => { const c = balCalc(n.balEnt, n.balSai); return c != null ? c : (n.balLiq == null ? null : Number(n.balLiq)); };
+const ticketKgDe = n => n.ticketKg != null ? Number(n.ticketKg) : ((n.arq && n.arq.ticket > 0 && n.veolia != null && !balLiqDe(n)) ? Number(n.veolia) : null);
+const pesoFonteTxt = n => ({ balanca: "entrada − saída", ticket: "ticket", manual: "manual" }[n.pesoFonte] || (balLiqDe(n) != null && n.veolia === balLiqDe(n) ? "entrada − saída" : (ticketKgDe(n) != null && n.veolia === ticketKgDe(n) ? "ticket" : "")));
+const balDiverg = n => { const c = balLiqDe(n), t = ticketKgDe(n); return (c != null && t != null && Math.abs(c - t) > 0.001) ? c - t : null; };
 function montarViewsExp(){
   Object.keys(EXP_TABS).forEach(k => {
     const t = EXP_TABS[k], sec = $("v-" + t.id);
@@ -2060,9 +2067,9 @@ function expResumoCliente(k, lista){
 
 const fmtObsData = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 const obsExtra = n => (n.obsx || []).map(o => `<div class="obsx">+ ${esc(o.texto)} <i>${fmtObsData(o.em)}${o.por ? " · " + esc(String(o.por).split("@")[0]) : ""}</i></div>`).join("");
-const arqChipsLinha = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0), id = esc(n.id);
+const arqChipsLinha = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0) + (a.bal_entrada || 0) + (a.bal_saida || 0), id = esc(n.id);
   const chip = (k, r) => { const c = a[k] || 0; return `<button type="button" class="ach ${c > 0 ? "ok" : "falta"}" ${c > 0 ? `data-arq="${id}" data-tipo="${k}"` : (k === "foto" ? `data-fotos="${id}"` : `data-pend="${k}" data-id="${id}"`)} title="${r}: ${c > 0 ? c + " arquivo(s) incluído(s). Clique para ver" : "ainda sem arquivo. Clique para carregar"}">${c > 0 ? "✓ " : "＋ "}${r}${k === "foto" && c > 0 ? " " + c : ""}</button>`; };
-  return `<span class="muted" style="font-size:11px;font-weight:700">📎 Arquivos${t ? " · " + t : ""}:</span> ${chip("pedido", "Pedido")} ${chip("nf", "NF")} ${chip("mtr", "MTR")} ${chip("ticket", "Ticket")} ${chip("foto", "Fotos")}`; };
+  return `<span class="muted" style="font-size:11px;font-weight:700">📎 Arquivos${t ? " · " + t : ""}:</span> ${chip("pedido", "Pedido")} ${chip("nf", "NF")} ${chip("mtr", "MTR")} ${chip("bal_entrada", "Entrada balança")} ${chip("bal_saida", "Saída balança")} ${chip("ticket", "Ticket")} ${chip("foto", "Fotos")}`; };
 const exAcBtns = (k, n) => `${k === "notas" ? `<button class="btn xs" data-tcnf="${esc(n.nf)}" title="Ver o tempo de carga desta nota">Tempo de carga</button> <button class="btn xs" data-act="obs-add" data-id="${esc(n.id)}" title="Escrever uma observação nesta nota">Observação</button> <button class="btn xs" data-act="ped-nm" data-id="${esc(n.id)}" title="Pedir NF e MTR por WhatsApp (caçamba/granel ou sem contagem de fardos)">Pedir NF/MTR</button> <button class="btn xs" data-act="env-vlia" data-id="${esc(n.id)}" title="Abrir no WhatsApp o aviso do carregamento para a Veolia">Enviar Veolia</button> ` : ""}${k === "notas" ? `<button class="btn xs" data-act="nf-compl" data-id="${esc(n.id)}" title="Somar uma NF complementar nesta mesma entrada">NF complementar</button> <button class="btn xs" data-act="viag-lig" data-id="${esc(n.id)}" title="Ligar esta viagem à NF de outra coleta (ou marcar como parcial)">${n.liga ? "NF ligada" : "Ligar à NF"}</button> ` : ""}<button class="btn xs" data-act="exp-edit" data-id="${esc(n.id)}" data-kind="${k}">Editar</button> <button class="btn xs danger" data-act="exp-del" data-id="${esc(n.id)}">Excluir</button>${k === "notas" ? " " + arqChipsLinha(n) : ""}`;
 const exAc = (k, n) => `<td class="ac">${exAcBtns(k, n)}</td>`;
 const nfLink = nf => !nf ? `<span class="badge b-warn" title="NF ainda não emitida">Sem NF</span>` : `<button class="lnk mono" data-nf="${esc(nf)}" title="Abrir os dados desta nota">${esc(nf)}</button>`;
@@ -2108,18 +2115,19 @@ function pendNota(n){
   if (pr && pr.nf){
     if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
     const rec0 = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
-    if (n.veolia == null && rec0) p.push(["w", "Sem ticket", "ticket"]);
+    if (n.veolia == null && rec0) p.push(["w", "Sem balança/ticket", "bal_entrada"]);
     return p;
   }
   if (/ajuste|complement|devolu/i.test([n.obs].concat((n.obsx || []).map(o => o.texto)).join(" "))) return p;
   if (!n.nf) p.push(["e", "Sem NF", "nf"]);
   if (!n.mtr) p.push(["e", "Sem MTR", "mtr"]);
   const rec = n.data && n.data >= addDiasIso(diaKey(new Date()), -30);
-  if (n.veolia == null && rec) p.push(["w", "Sem ticket", "ticket"]);
+  if (n.veolia == null && rec) p.push(["w", "Sem balança/ticket", "bal_entrada"]);
   const hj = diaKey(new Date()), ag = new Date(), minAg = ag.getHours() * 60 + ag.getMinutes(), mn = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   if (n.data === hj && n.ent && !n.hi && !n.sai && !n.nf && n.veolia == null && mn(n.ent) != null && minAg - mn(n.ent) > 180) p.push(["w", "No pátio há " + Math.floor((minAg - mn(n.ent)) / 60) + "h sem carga", ""]);
   if (n.hf && !n.emi && !n.nf && (n.data < hj || (n.data === hj && mn(n.hf) != null && minAg - mn(n.hf) > 60))) p.push(["w", "Carga pronta sem NF emitida", ""]);
   if (n.data && n.data < hj && n.data >= addDiasIso(hj, -30) && n.ent && !n.sai) p.push(["w", "Sem saída do pátio", ""]);
+  { const bd = balDiverg(n); if (bd != null) p.push(["w", "Balança × ticket: " + (bd > 0 ? "+" : "") + fmtNum(Math.round(bd)) + " kg", "", "Líquido entrada−saída " + fmtNum(balLiqDe(n)) + " kg × ticket " + fmtNum(ticketKgDe(n)) + " kg. Final em uso: " + fmtNum(n.veolia) + " kg (" + (pesoFonteTxt(n) || "conferir") + "). Edite para escolher qual vale."]); }
   return p;
 }
 function difG(n){
@@ -2141,11 +2149,11 @@ function expLinhasNotas(l){
       const mats = (n.mats || []).length ? n.mats.map(x => `${badgeMat(x.m)} <span class="muted">${fmtNum(x.q)} ${esc(x.u)}</span>`).join("<br>") : "";
       const bg = pd.some(x => x[0] === "e") ? ' style="background:rgba(229,115,107,.08)"' : "";
       return `<tr class="bd-acoes${alt}"><td colspan="13"><div class="bd-acoes-linha">${exAcBtns("notas", n)}</div></td></tr><tr class="${n.status === "Cancelada" ? "dim" : ""}${alt}"${bg}><td><b data-hcli="${esc(n.cliente)}" title="Ver histórico de coletas deste cliente" style="cursor:pointer;border-bottom:1px dashed var(--blue)">${esc(n.cliente)}</b></td><td class="mono">${esc(fmtPlaca(n.placa))}</td><td class="mono"${pd.some(x => x[1] === "MTR duplicado") ? ' style="color:var(--err);font-weight:700" title="MTR duplicado: mesmo número em mais de um carregamento"' : ""}>${esc(n.mtr) || "—"}</td><td>${(() => { const pr = principalDe(n), gi = grupoInfo(n); return pr ? `<span class="muted" title="Mesma NF de outra viagem">↳</span> ${nfLink(pr.nf)}<div class="muted" style="font-size:11px">viagem da NF</div>` : nfLink(n.nf) + (gi && gi.f.length ? `<div class="muted" style="font-size:11px">${gi.f.length + 1} viagens</div>` : "") + (n.compl || []).map((c, i) => `<div class="muted" style="font-size:11px" title="NF complementar">+ <button class="lnk mono" data-nf="${esc(c.nf)}">${esc(c.nf)}</button> ${fmtNum(c.peso)} kg <button class="lnk" data-act="compl-del" data-id="${esc(n.id)}" data-idx="${i}" title="Remover esta NF complementar" style="color:var(--err)">✕</button></div>`).join(""); })()}</td>
-        <td class="num"><b>${principalDe(n) ? "—" : fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}${(() => { const gi = grupoInfo(n); return gi && gi.f.length && gi.temV ? `<div class="muted" style="font-size:11px" title="Soma das viagens ligadas">soma ${fmtNum(gi.soma)}</div>` : ""; })()}</td><td class="num" style="${difG(n).pct > 1.5 ? "color:var(--err)" : ""}">${difG(n).d != null ? (difG(n).d > 0 ? "+" : "") + fmtNum(difG(n).d) : "—"}${(() => { const c = confPesos(n); return c.alerta ? `<div style="font-size:11px;color:var(--err);font-weight:700" title="NF, ticket, app e RFID diferem em mais de ${CONF_PESO_KG} kg. Abra a nota para ver.">⚠ ${fmtNum(Math.round(c.spread))} kg</div>` : ""; })()}</td><td class="num">${brl(n.valor)}</td>
+        <td class="num"><b>${principalDe(n) ? "—" : fmtNum(n.peso)}</b></td><td class="num">${n.veolia != null ? fmtNum(n.veolia) : "—"}${pesoFonteTxt(n) ? `<div class="muted" style="font-size:11px">${esc(pesoFonteTxt(n))}</div>` : ""}${(n.balEnt != null || n.balSai != null) ? `<div class="muted" style="font-size:11px" title="Peso de entrada e de saída na balança">${n.balEnt != null ? fmtNum(n.balEnt) : "—"} → ${n.balSai != null ? fmtNum(n.balSai) : "—"}</div>` : ""}${balDiverg(n) != null ? `<div style="font-size:11px;color:var(--err);font-weight:700" title="Líquido entrada−saída difere do ticket">⚠ ticket ${fmtNum(ticketKgDe(n))}</div>` : ""}${(() => { const gi = grupoInfo(n); return gi && gi.f.length && gi.temV ? `<div class="muted" style="font-size:11px" title="Soma das viagens ligadas">soma ${fmtNum(gi.soma)}</div>` : ""; })()}</td><td class="num" style="${difG(n).pct > 1.5 ? "color:var(--err)" : ""}">${difG(n).d != null ? (difG(n).d > 0 ? "+" : "") + fmtNum(difG(n).d) : "—"}${(() => { const c = confPesos(n); return c.alerta ? `<div style="font-size:11px;color:var(--err);font-weight:700" title="NF, ticket, app e RFID diferem em mais de ${CONF_PESO_KG} kg. Abra a nota para ver.">⚠ ${fmtNum(Math.round(c.spread))} kg</div>` : ""; })()}</td><td class="num">${brl(n.valor)}</td>
         <td>${mats}${n.obs ? `<div class="muted" style="font-size:12px">${esc(n.obs)}</div>` : ""}${obsExtra(n)}</td>
         <td class="mono" style="white-space:nowrap">${hh2(n.ent, n.sai)}</td><td class="mono" style="white-space:nowrap">${hh2(n.ped, n.emi)}</td><td class="mono" style="white-space:nowrap">${hh2(n.hi, n.hf)}</td><td>${sit}</td></tr>`;
     }).join("");
-    return cab + `<div class="table-wrap" style="max-height:none"><table class="tbl-bd"><colgroup><col style="width:7.5%"><col style="width:5.5%"><col style="width:7%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4%"><col style="width:7%"><col style="width:10%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10%"></colgroup><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Veolia (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    return cab + `<div class="table-wrap" style="max-height:none"><table class="tbl-bd"><colgroup><col style="width:7.5%"><col style="width:5.5%"><col style="width:7%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4%"><col style="width:7%"><col style="width:10%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10%"></colgroup><thead><tr><th>Cliente</th><th>Placa</th><th>MTR</th><th>NF</th><th class="num">Peso NF (kg)</th><th class="num">Líquido balança (kg)</th><th class="num">Dif.</th><th class="num">Valor</th><th>Materiais</th><th>Pátio (ent → saí)</th><th>NF (pedido → emitida)</th><th>Carga (início → fim)</th><th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
   }).join("");
 }
 function expLinhas(k, l){
@@ -2247,8 +2255,13 @@ async function editarExp(n, kind){
         campo("Data", inp("data", n.data, 'type="date"')) + campo("Cliente", inp("cliente", n.cliente, 'list="dlCliExp"') + `<datalist id="dlCliExp">${cli.map(c => `<option value="${esc(c)}">`).join("")}</datalist>`)
       + campo("Placa", inp("placa", n.placa, 'style="text-transform:uppercase"')) + campo("MTR", inp("mtr", n.mtr))
       + campo("NF (pode deixar vazio até emitir)", inp("nf", n.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", n.peso === "" || !n.peso ? "" : String(n.peso).replace(".", ","), 'inputmode="decimal"'))
-      + campo("Peso Veolia (kg)", inp("veolia", n.veolia == null ? "" : String(n.veolia).replace(".", ","), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", n.valor == null ? "" : String(n.valor).replace(".", ","), 'inputmode="decimal"'))
-      + campo("Situação", `<select class="input" data-mf="status"><option ${n.status !== "Cancelada" ? "selected" : ""}>Ativa</option><option ${n.status === "Cancelada" ? "selected" : ""}>Cancelada</option></select>`) + campo("Observação", inp("obs", n.obs)))
+      + campo("Peso líquido final balança (kg)", inp("veolia", n.veolia == null ? "" : String(n.veolia).replace(".", ","), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", n.valor == null ? "" : String(n.valor).replace(".", ","), 'inputmode="decimal"')))
+      + `<label style="margin-top:12px">Balança — entrada e saída (fotos dos visores) ou ticket pronto</label>`
+      + grid(campo("Peso de entrada (kg)", inp("balEnt", n.balEnt == null ? "" : String(n.balEnt).replace(".", ","), 'inputmode="decimal" placeholder="ex.: 12650"')) + campo("Peso de saída (kg)", inp("balSai", n.balSai == null ? "" : String(n.balSai).replace(".", ","), 'inputmode="decimal"'))
+      + campo("Líquido do ticket (kg)", inp("ticketKg", ticketKgDe(n) == null ? "" : String(ticketKgDe(n)).replace(".", ","), 'inputmode="decimal"'))
+      + campo("Qual líquido vale como final?", `<select class="input" data-mf="pesoFonte"><option value="" ${!n.pesoFonte ? "selected" : ""}>Automático (um só, ou iguais)</option><option value="balanca" ${n.pesoFonte === "balanca" ? "selected" : ""}>Entrada − saída</option><option value="ticket" ${n.pesoFonte === "ticket" ? "selected" : ""}>Ticket</option><option value="manual" ${n.pesoFonte === "manual" ? "selected" : ""}>Peso líquido final digitado acima</option></select>`))
+      + `<div class="txt" id="balCalc" style="margin-top:8px"></div>`
+      + grid(campo("Situação", `<select class="input" data-mf="status"><option ${n.status !== "Cancelada" ? "selected" : ""}>Ativa</option><option ${n.status === "Cancelada" ? "selected" : ""}>Cancelada</option></select>`) + campo("Observação", inp("obs", n.obs)))
       + `<label style="margin-top:10px">Materiais (até ${NM}; deixe em branco os que não usar)</label><datalist id="dlMatExp">${catMats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>${linhasMat}`
       + `<label style="margin-top:12px">Horários</label>` + grid(campo("Entrada no pátio", inp("ent", n.ent, 'type="time"')) + campo("Saída do pátio", inp("sai", n.sai, 'type="time"')) + campo("Pedido da NF", inp("ped", n.ped, 'type="time"')) + campo("NF emitida", inp("emi", n.emi, 'type="time"')) + campo("Início da carga", inp("hi", n.hi, 'type="time"')) + campo("Fim da carga", inp("hf", n.hf, 'type="time"')))
       + `<div class="txt" id="tmpCalc" style="margin-top:8px"></div>`;
@@ -2264,7 +2277,15 @@ async function editarExp(n, kind){
       if (!String(d.cliente).trim()) return "Informe o cliente.";
       if (!String(d.placa).trim() && !String(d.nf).trim()) return "Informe a placa (ou a NF).";
       if (String(d.peso).trim() && !(lerBR(d.peso) > 0)) return "Peso inválido.";
-      if (String(d.veolia).trim() && !(lerBR(d.veolia) > 0)) return "Peso Veolia inválido.";
+      if (String(d.veolia).trim() && !(lerBR(d.veolia) > 0)) return "Peso líquido final inválido.";
+      if (String(d.balEnt || "").trim() && !(lerBR(d.balEnt) > 0)) return "Peso de entrada inválido.";
+      if (String(d.balSai || "").trim() && !(lerBR(d.balSai) > 0)) return "Peso de saída inválido.";
+      if (String(d.ticketKg || "").trim() && !(lerBR(d.ticketKg) > 0)) return "Líquido do ticket inválido.";
+      { const bc = balCalc(String(d.balEnt || "").trim() ? lerBR(d.balEnt) : null, String(d.balSai || "").trim() ? lerBR(d.balSai) : null), tk = String(d.ticketKg || "").trim() ? lerBR(d.ticketKg) : null;
+        if (d.pesoFonte === "balanca" && bc == null) return "Para valer entrada − saída, preencha os dois pesos da balança.";
+        if (d.pesoFonte === "ticket" && tk == null) return "Para valer o ticket, preencha o líquido do ticket.";
+        if (d.pesoFonte === "manual" && !(lerBR(d.veolia) > 0)) return "Preencha o peso líquido final digitado.";
+        if (!d.pesoFonte && bc != null && tk != null && Math.abs(bc - tk) > 0.001) return "Entrada − saída (" + fmtNum(bc) + " kg) difere do ticket (" + fmtNum(tk) + " kg). Escolha qual líquido vale como final."; }
       if (String(d.valor).trim() && isNaN(lerBR(d.valor))) return "Valor inválido.";
       for (let i = 0; d["mat" + i] !== undefined; i++){
         if (String(d["mat" + i]).trim() && !(lerBR(d["mq" + i]) > 0)) return "Material " + (i + 1) + ": informe a quantidade.";
@@ -2272,7 +2293,9 @@ async function editarExp(n, kind){
       }
       return "";
     },
-    aoAbrir: () => atualizarTempos()
+    aoAbrir: () => { atualizarTempos(); const calcB = () => { const box = $("balCalc"); if (!box) return; const v = f => { const el = $("mCorpo").querySelector("[data-mf=" + f + "]"); return el && String(el.value).trim() ? lerBR(el.value) : null; }; const bc = balCalc(v("balEnt"), v("balSai")), tk = v("ticketKg"), fonte = ($("mCorpo").querySelector("[data-mf=pesoFonte]") || {}).value || ""; const fin = fonte === "balanca" ? bc : fonte === "ticket" ? tk : fonte === "manual" ? v("veolia") : (bc != null ? bc : tk != null ? tk : v("veolia"));
+        box.innerHTML = (bc != null ? `Líquido entrada − saída: <b>${fmtNum(bc)} kg</b> (maior − menor). ` : (v("balEnt") != null || v("balSai") != null ? `Falta ${v("balEnt") == null ? "o peso de entrada" : "o peso de saída"} para calcular o líquido. ` : "")) + (tk != null ? `Ticket: <b>${fmtNum(tk)} kg</b>. ` : "") + (bc != null && tk != null && Math.abs(bc - tk) > 0.001 ? `<span style="color:var(--err);font-weight:700">Diferença de ${bc - tk > 0 ? "+" : ""}${fmtNum(Math.round(bc - tk))} kg — escolha qual vale.</span> ` : "") + (fin != null ? `Final que será gravado: <b>${fmtNum(fin)} kg</b>.` : ""); };
+      const mc = $("mCorpo"); if (mc) mc.addEventListener("input", calcB); calcB(); }
   });
   if (!r) return;
   if (kind === "notas"){
@@ -2280,8 +2303,11 @@ async function editarExp(n, kind){
     const mats = []; for (let i = 0; r["mat" + i] !== undefined; i++){ if (String(r["mat" + i]).trim()) mats.push({ m: r["mat" + i].trim(), q: lerBR(r["mq" + i]), u: r["mu" + i] }); }
     let peso = String(r.peso).trim() ? lerBR(r.peso) : 0;
     if (!peso && mats.length && mats.every(x => x.u === "kg")) peso = mats.reduce((t, x) => t + x.q, 0);
+    const balEnt = String(r.balEnt || "").trim() ? Math.round(lerBR(r.balEnt) * 100) / 100 : null, balSai = String(r.balSai || "").trim() ? Math.round(lerBR(r.balSai) * 100) / 100 : null, balLiq = balCalc(balEnt, balSai), ticketKg = String(r.ticketKg || "").trim() ? Math.round(lerBR(r.ticketKg) * 100) / 100 : null;
+    const fonteFinal = r.pesoFonte || (balLiq != null ? "balanca" : ticketKg != null ? "ticket" : String(r.veolia).trim() ? "manual" : "");
+    const liquidoFinal = fonteFinal === "balanca" ? balLiq : fonteFinal === "ticket" ? ticketKg : String(r.veolia).trim() ? Math.round(lerBR(r.veolia) * 100) / 100 : null;
     const dados = { data: r.data, cliente: r.cliente.trim(), placa: normPlaca(r.placa), mtr: r.mtr.trim(), nf, peso_kg: Math.round(peso * 100) / 100,
-      peso_veolia: String(r.veolia).trim() ? Math.round(lerBR(r.veolia) * 100) / 100 : null,
+      peso_veolia: liquidoFinal, peso_balanca_entrada_kg: balEnt, peso_balanca_saida_kg: balSai, peso_balanca_liquido_kg: balLiq, peso_ticket_kg: ticketKg, peso_veolia_fonte: fonteFinal,
       valor: String(r.valor).trim() ? Math.round(lerBR(r.valor) * 100) / 100 : null, materiais: mats, obs: r.obs.trim(), status: r.status,
       entrada_patio: r.ent, saida_patio: r.sai, pedido_nf: r.ped, nf_emitida: r.emi, hr_inicio: r.hi, hr_final: r.hf };
     if (nf && expNotas.some(x => x.nf === nf && x.id !== (n.id || ""))){ aviso("A NF " + nf + " já está lançada em outro caminhão.", true); return; }
@@ -2763,7 +2789,7 @@ function docCards(n){
   const a = n.arq || {}, id = esc(n.id);
   const card = (t, rot) => { const c = a[t] || 0;
     return `<div><span>${rot}</span><b>${c > 0 ? "✔ " + c + (t === "foto" ? " foto(s)" : " arquivo(s)") : "não carregado"}</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${c > 0 ? `<button class="btn xs" data-arq="${id}" data-tipo="${t}">Ver</button>` : ""}<button class="btn xs ${c > 0 ? "" : "pri"}" ${t === "foto" ? `data-fotos="${id}"` : `data-pend="${t}" data-id="${id}"`}>${c > 0 ? "＋ Outro" : "Carregar"}</button></div></div>`; };
-  return card("pedido", "Pedido de NF") + card("nf", "Nota fiscal") + card("mtr", "MTR") + card("ticket", "Ticket da Veolia") + card("foto", "Fotos da carga");
+  return card("pedido", "Pedido de NF") + card("nf", "Nota fiscal") + card("mtr", "MTR") + card("bal_entrada", "Foto entrada balança") + card("bal_saida", "Foto saída balança") + card("ticket", "Ticket da Veolia") + card("foto", "Fotos da carga");
 }
 /* Conferência de pesos da carga: NF x ticket da Veolia x pesagens do app de carregamento x RFID. Alerta se qualquer par diferir mais de CONF_PESO_KG. */
 const CONF_PESO_KG = 30;
@@ -2772,7 +2798,9 @@ function confPesos(n){
   const h = hist.find(x => x.nota_id === n.id);
   const f = [];
   if (Number(n.peso) > 0) f.push({ r: "Nota fiscal", kg: Number(n.peso) });
-  if (Number(n.veolia) > 0) f.push({ r: "Ticket da Veolia", kg: Number(n.veolia) });
+  if (balLiqDe(n) != null) f.push({ r: "Balança entrada − saída (" + fmtNum(n.balEnt) + " → " + fmtNum(n.balSai) + ")", kg: balLiqDe(n) });
+  if (ticketKgDe(n) != null) f.push({ r: "Ticket da Veolia", kg: ticketKgDe(n) });
+  if (Number(n.veolia) > 0 && balLiqDe(n) == null && ticketKgDe(n) == null) f.push({ r: "Peso líquido balança", kg: Number(n.veolia) });
   let appKg = h && Number(h.total_kg) > 0 ? Number(h.total_kg) : 0;
   try {   // pesagens atuais do app de carregamento desta carga (inclui as acrescentadas depois do encerramento)
     const pl = normPlaca(n.placa || ""), k = pl ? carregs.filter(x => normPlaca(x.placa || "") === pl && x.inicio_ms && diaKey(new Date(x.inicio_ms)) === n.data).sort((x, y) => y.inicio_ms - x.inicio_ms)[0] : null;
@@ -3290,13 +3318,13 @@ async function subirMTRs(arqs){
 
 /* ---------- Arquivos da carga: ticket da Veolia, NF, MTR (com leitura dos dados) e fotos da carga ---------- */
 const COL_ARQ = "expedicao_arquivos";
-const ARQ_TIT = { ticket: "Ticket da Veolia", nf: "Nota fiscal", mtr: "MTR", foto: "Foto da carga", pedido: "Pedido de NF" };
+const ARQ_TIT = { ticket: "Ticket da Veolia", bal_entrada: "Foto entrada balança", bal_saida: "Foto saída balança", nf: "Nota fiscal", mtr: "MTR", foto: "Foto da carga", pedido: "Pedido de NF" };
 const arqCell = n => {
-  const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0), id = esc(n.id);
+  const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0) + (a.bal_entrada || 0) + (a.bal_saida || 0), id = esc(n.id);
   const chip = (k, r) => { const c = a[k] || 0; return `<span class="ach ${c > 0 ? "ok" : ""}" ${c > 0 ? `data-arq="${id}" data-tipo="${k}"` : (k === "foto" ? `data-fotos="${id}"` : `data-pend="${k}" data-id="${id}"`)} title="${ARQ_TIT[k]}: ${c > 0 ? c + " arquivo(s). Clique para ver" : "não carregado. Clique para carregar"}">${r}${k === "foto" && c > 0 ? " " + c : ""}</span>`; };
-  return `<button class="arqmain ${t ? "tem" : ""}" data-arq="${id}" title="Abrir os arquivos desta carga (ticket, NF, MTR e fotos)">📎 Arquivos${t ? " · " + t : ""}</button><div class="arqchips">${chip("pedido", "Pedido")}${chip("nf", "NF")}${chip("mtr", "MTR")}${chip("ticket", "Ticket")}${chip("foto", "Fotos")}</div>`;
+  return `<button class="arqmain ${t ? "tem" : ""}" data-arq="${id}" title="Abrir os arquivos desta carga (ticket, NF, MTR e fotos)">📎 Arquivos${t ? " · " + t : ""}</button><div class="arqchips">${chip("pedido", "Pedido")}${chip("nf", "NF")}${chip("mtr", "MTR")}${chip("bal_entrada", "Entrada")}${chip("bal_saida", "Saída")}${chip("ticket", "Ticket")}${chip("foto", "Fotos")}</div>`;
 };
-const arqBtn = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0); return `<button class="arqbtn" data-arq="${esc(n.id)}" title="Arquivos desta carga (ticket, NF, MTR e fotos)">📎${t ? " " + t : ""}</button>`; };
+const arqBtn = n => { const a = n.arq || {}, t = (a.ticket || 0) + (a.nf || 0) + (a.mtr || 0) + (a.foto || 0) + (a.pedido || 0) + (a.bal_entrada || 0) + (a.bal_saida || 0); return `<button class="arqbtn" data-arq="${esc(n.id)}" title="Arquivos desta carga (ticket, NF, MTR e fotos)">📎${t ? " " + t : ""}</button>`; };
 const escolherArquivos = (accept, multi) => new Promise(ok => { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = !!multi; i.onchange = () => ok(Array.from(i.files || [])); i.oncancel = () => ok([]); i.click(); });
 async function imgComprimir(fonte, max){
   max = max || 1600;
@@ -3403,7 +3431,7 @@ async function escolherOuColar(tipo, opt){
   opt = opt || {}; let achado = null;
   const p = abrirModal({ titulo: opt.titulo || ((ARQ_TIT[tipo] || "Documento") + " · enviar"), ok: "Cancelar", livre: true,
     html: `<div class="txt">${opt.texto || "Copie a imagem do ticket (um print ou uma foto) e aperte <b>Ctrl + V</b> aqui."}</div>
-      <div id="colaBox" tabindex="0" style="margin:10px 0;padding:28px 10px;border:2px dashed var(--blue);border-radius:12px;text-align:center;color:var(--muted);outline:none">📋 Cole aqui com Ctrl + V</div>${opt.extra || ""}` });
+      <div id="colaBox" tabindex="0" style="margin:10px 0;padding:28px 10px;border:2px dashed var(--blue);border-radius:12px;text-align:center;color:var(--muted);outline:none">📋 Cole aqui com Ctrl + V</div><button class="btn sm" type="button" data-ga="arq">Escolher arquivo…</button>${opt.extra || ""}` });
   const fim = f => { achado = f; fecharModal(null); };
   const hp = e => {
     const cd = e.clipboardData; if (!cd) return;
@@ -3803,7 +3831,7 @@ async function anexarPasta(files){
 }
 async function anexarDoc(n, tipo){
   if (!podeBaseDiaria()){ aviso("Seu usuário é somente consulta.", true); return; }
-  const arq = tipo === "ticket" ? await escolherOuColar(tipo) : (await escolherArquivos("application/pdf,image/*", false))[0]; if (!arq) return;
+  const arq = (tipo === "ticket" || tipo === "bal_entrada" || tipo === "bal_saida") ? await escolherOuColar(tipo, { texto: tipo === "ticket" ? "Copie a imagem do ticket (print ou foto) e aperte <b>Ctrl + V</b>, ou escolha o arquivo." : "Copie a foto do visor da balança (" + (tipo === "bal_entrada" ? "entrada" : "saída") + ") e aperte <b>Ctrl + V</b>, ou escolha o arquivo." }) : (await escolherArquivos("application/pdf,image/*", false))[0]; if (!arq) return;
   aviso("Lendo " + arq.name + "…");
   const L = await lerDocumento(arq);
   const prev = L.img ? `<img src="${L.img}" style="max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--line);margin-bottom:6px">` : "";
@@ -3841,11 +3869,29 @@ async function anexarDoc(n, tipo){
     if (!(n.mats || []).length){ const ms = matsDeNF(L.texto, String(r.peso).trim() ? lerBR(r.peso) : n.peso); if (ms.length){ upd.materiais = ms; upd.auto_sync = false; } }
     if (String(r.peso).trim()) upd.peso_kg = Math.round(lerBR(r.peso) * 100) / 100;
     if (String(r.valor).trim()){ upd.valor = Math.round(lerBR(r.valor) * 100) / 100; upd.valor_auto = false; }
+  } else if (tipo === "bal_entrada" || tipo === "bal_saida"){
+    const ehEnt = tipo === "bal_entrada", f = lerTicketTexto(L.texto);
+    const sug = f.nums.length ? Math.max(...f.nums) : null;
+    const outro = ehEnt ? n.balSai : n.balEnt, atual = ehEnt ? n.balEnt : n.balSai;
+    r = await abrirModal({ baseDiaria: true, titulo: (ehEnt ? "Foto entrada balança" : "Foto saída balança") + " · conferir antes de gravar", ok: "Gravar peso e foto", html: nota + prev + avL
+      + grid(campo(ehEnt ? "Peso de entrada (kg)" : "Peso de saída (kg)", inp("pesoBal", (sug || atual) ? String(sug || atual).replace(".", ",") : "", 'inputmode="decimal"')) + campo(ehEnt ? "Hora de entrada" : "Hora de saída", inp("horaBal", (ehEnt ? n.ent : n.sai) || "", 'type="time"')))
+      + `<div class="txt" id="balDif" style="margin-top:8px"></div>`
+      + (f.nums.length ? `<div class="txt">Valores lidos na foto: ${f.nums.map(v => `<b>${fmtNum(v)}</b>`).join(" · ")} — confira com o visor.</div>` : `<div class="txt warn">Não consegui ler o visor. Digite o peso da foto.</div>`) + bruto,
+      validar: d => !(lerBR(d.pesoBal) > 0) ? "Informe o peso do visor em kg." : "",
+      aoAbrir: () => { const el = $("balDif"); const calc = () => { const v = lerBR(($("mCorpo").querySelector("[data-mf=pesoBal]") || {}).value || ""); const bc = balCalc(ehEnt ? v : outro, ehEnt ? outro : v); const tk = ticketKgDe(n);
+          el.innerHTML = bc != null ? `Líquido entrada − saída: <b>${fmtNum(bc)} kg</b> (maior − menor).` + (tk != null && Math.abs(bc - tk) > 0.001 ? ` <span style="color:var(--err);font-weight:700">Ticket já lançado: ${fmtNum(tk)} kg — diferença de ${bc - tk > 0 ? "+" : ""}${fmtNum(Math.round(bc - tk))} kg. O final em uso (${fmtNum(n.veolia)} kg) não muda sem você escolher em Editar.</span>` : tk != null ? " Confere com o ticket." : " Esse líquido passa a ser o final.") : `Falta o peso de ${ehEnt ? "saída" : "entrada"}: quando a outra foto chegar, o líquido é calculado sozinho.`;
+        }; $("mCorpo").addEventListener("input", calc); calc(); } });
+    if (!r) return;
+    const vBal = Math.round(lerBR(r.pesoBal) * 100) / 100;
+    const ent = ehEnt ? vBal : n.balEnt, sai = ehEnt ? n.balSai : vBal, bc = balCalc(ent, sai), tk = ticketKgDe(n);
+    upd = { peso_balanca_entrada_kg: ent == null ? null : ent, peso_balanca_saida_kg: sai == null ? null : sai, peso_balanca_liquido_kg: bc };
+    if (r.horaBal) upd[ehEnt ? "entrada_patio" : "saida_patio"] = r.horaBal;
+    if (bc != null && (tk == null || Math.abs(bc - tk) <= 0.001 || n.pesoFonte === "balanca")){ upd.peso_veolia = bc; upd.peso_veolia_fonte = "balanca"; if (ehCRFerroso(n)){ upd.materiais = divideCR(bc); upd.auto_sync = false; } }
   } else if (tipo === "ticket"){
     const f = lerTicketTexto(L.texto), hT = horasTicket(L.texto), sug = f.peso || (n.peso ? (f.nums.find(v => Math.abs(v - n.peso) / n.peso < 0.1) || null) : null);
     r = await abrirModal({ baseDiaria: true, titulo: "Ticket da Veolia · conferir antes de gravar", ok: "Gravar peso Veolia", html: nota + prev + avL
       + campo("Peso Veolia (kg)", inp("veolia", sug ? String(sug).replace(".", ",") : "", 'inputmode="decimal"'))
-      + (n.veolia > 0 ? `<label class="ck" style="margin-top:6px"><input type="checkbox" data-mf="soma" checked> 2º ticket da mesma NF: <b>somar</b> aos ${fmtNum(n.veolia)} kg já lançados</label>` : "")
+      + (ticketKgDe(n) > 0 ? `<label class="ck" style="margin-top:6px"><input type="checkbox" data-mf="soma" checked> 2º ticket da mesma NF: <b>somar</b> aos ${fmtNum(ticketKgDe(n))} kg do ticket já lançado</label>` : "")
       + `<div class="txt" style="margin-top:8px">Horários do pátio. A <b>saída</b> é a do ticket${hT.sai ? " (li " + hT.sai + "; corrija se precisar)" : " (não consegui ler; preencha)"}. A <b>entrada</b> no pátio${n.ent ? " já estava lançada" : " ainda está em branco; preencha se souber"}${hT.ent ? ". O ticket marca entrada na balança da Veolia às " + hT.ent + ", que não é a entrada no pátio" : ""}.</div>`
       + grid(campo("Hora de entrada", inp("ent", n.ent || "", 'type="time"')) + campo("Hora de saída", inp("sai", hT.sai || n.sai || "", 'type="time"')))
       + (f.nums.length ? `<div class="txt">Valores encontrados no ticket: ${f.nums.map(v => `<b>${fmtNum(v)}</b>`).join(" · ")}${n.peso ? `<br>Peso da NF desta carga: <b>${fmtNum(n.peso)} kg</b>` : ""}</div>` : "") + bruto,
@@ -3853,17 +3899,19 @@ async function anexarDoc(n, tipo){
       aoAbrir: () => {
         const el = document.createElement("div"); el.className = "txt"; el.id = "tkDif"; $("mCorpo").appendChild(el);
         const calc = () => { let v = lerBR((($("mCorpo").querySelector("[data-mf=veolia]") || {}).value) || ""); if (!(v > 0)){ el.innerHTML = ""; return; }
-          { const sm = $("mCorpo").querySelector("[data-mf=soma]"); if (sm && sm.checked && n.veolia > 0) v += n.veolia; }
+          { const sm = $("mCorpo").querySelector("[data-mf=soma]"); if (sm && sm.checked && ticketKgDe(n) > 0) v += ticketKgDe(n); }
           if (!(n.peso > 0)){ el.innerHTML = ""; if (ehCRFerroso(n)){ const dv = divideCR(v); el.innerHTML = `<b>CR Metais (ferroso):</b> o peso do ticket vale para a NF e o MTR. Será gravado ${fmtNum(dv[0].q)} kg de Ferroso (70%) e ${fmtNum(dv[1].q)} kg de Fluffy (30%).`; } return; }
           const d = v - n.peso, pc = Math.abs(d) / n.peso * 100; el.innerHTML = pc > 1.5 ? `<span style="color:var(--err)">⚠ Diferença de ${d > 0 ? "+" : ""}${fmtNum(d)} kg (${pc.toFixed(1).replace(".", ",")}%) em relação ao peso da NF.</span>` : `Diferença de ${d > 0 ? "+" : ""}${fmtNum(d)} kg em relação à NF: dentro do normal.`;
           if (ehCRFerroso(n)){ const dv = divideCR(v); el.innerHTML += `<br><b>CR Metais (ferroso):</b> o peso do ticket vale para a NF e o MTR. Será gravado ${fmtNum(dv[0].q)} kg de Ferroso (70%) e ${fmtNum(dv[1].q)} kg de Fluffy (30%).`; } };
         $("mCorpo").addEventListener("input", calc); calc(); } });
     if (!r) return;
-    const somar = Boolean(r.soma) && n.veolia > 0;
-    upd = { peso_veolia: Math.round((lerBR(r.veolia) + (somar ? n.veolia : 0)) * 100) / 100 };
+    const somar = Boolean(r.soma) && ticketKgDe(n) > 0;
+    const tkNovo = Math.round((lerBR(r.veolia) + (somar ? ticketKgDe(n) : 0)) * 100) / 100, bcTk = balLiqDe(n);
+    upd = { peso_ticket_kg: tkNovo };
+    if (bcTk == null || Math.abs(bcTk - tkNovo) <= 0.001 || n.pesoFonte !== "balanca"){ upd.peso_veolia = tkNovo; upd.peso_veolia_fonte = "ticket"; }
     if (r.ent) upd.entrada_patio = (somar && n.ent && n.ent < r.ent) ? n.ent : r.ent;
     if (r.sai) upd.saida_patio = (somar && n.sai && n.sai > r.sai) ? n.sai : r.sai;
-    if (ehCRFerroso(n)){ upd.materiais = divideCR(upd.peso_veolia); upd.auto_sync = false; }
+    if (ehCRFerroso(n) && upd.peso_veolia != null){ upd.materiais = divideCR(upd.peso_veolia); upd.auto_sync = false; }
   } else if (tipo === "mtr"){
     const m = mtrLerTexto(L.texto) || { mtr: ((L.texto.match(/\b2\d{9}\b/) || [""])[0]) }, sg = mtrSugestoes(n);
     r = await abrirModal({ baseDiaria: true, titulo: "MTR · conferir antes de gravar", ok: "Gravar MTR", html: nota + prev + avL
@@ -3928,12 +3976,12 @@ async function abrirArquivos(n, tipoPref){
   const snap = await getDocs(query(collection(db, COL_ARQ), where("nota_id", "==", n.id)));
   const lista = []; snap.forEach(d => lista.push({ id: d.id, ...d.data() })); lista.sort((a, b) => ((a.em && a.em.seconds) || 0) - ((b.em && b.em.seconds) || 0));
   const bt = (t, rot) => `<button class="btn sm" type="button" data-ga="add:${t}" ${podeBaseDiaria() ? "" : "disabled"}>${rot}</button>`;
-  const ordemT = ["pedido", "nf", "mtr", "ticket", "foto"];
+  const ordemT = ["pedido", "nf", "mtr", "bal_entrada", "bal_saida", "ticket", "foto"];
   const secoes = ordemT.map(t => { const ls = lista.filter(a => a.tipo === t); if (!ls.length) return "";
     return `<div class="arq-sec">${esc(ARQ_TIT[t])} · ${ls.length}</div><div class="arqgal">${ls.map(a => `<figure data-ga="ver:${esc(a.id)}" data-aid="${esc(a.id)}"><img src="${a.img || ""}" alt=""><figcaption>${esc((a.nome || "").slice(0, 22))}</figcaption></figure>`).join("")}</div>`; }).join("");
   const html = `<div class="txt"><b>${esc(n.cliente)}</b> · ${esc(fmtPlaca(n.placa))} · ${fmtIso(n.data)}${n.nf ? " · NF " + esc(n.nf) : ""}</div>
     <div class="arq-sec">Adicionar</div>
-    <div class="row" style="gap:8px;margin:6px 0;flex-wrap:wrap">${bt("nf", "＋ Nota fiscal")}${bt("mtr", "＋ MTR")}${bt("ticket", "＋ Ticket Veolia")}${bt("foto", "＋ Fotos da carga")}</div>
+    <div class="row" style="gap:8px;margin:6px 0;flex-wrap:wrap">${bt("nf", "＋ Nota fiscal")}${bt("mtr", "＋ MTR")}${bt("bal_entrada", "＋ Foto entrada balança")}${bt("bal_saida", "＋ Foto saída balança")}${bt("ticket", "＋ Ticket Veolia")}${bt("foto", "＋ Fotos da carga")}</div>
     <div id="arqGrande"></div>
     ${lista.length ? `<div class="arq-sec" style="margin-top:14px">Arquivos desta carga (clique para ver)</div>${secoes}` : `<div class="muted" style="margin-top:10px">Nenhum arquivo ainda. As fotos da carga são opcionais e não geram pendência.</div>`}`;
   const p = abrirModal({ titulo: "Arquivos da carga", ok: "Fechar", livre: true, html });
