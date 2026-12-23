@@ -3416,7 +3416,12 @@ async function lerPesoFoto(arq, ctx){
 async function lerDocumento(arq, opt){
   opt = opt || {};
   const ehPdf = /pdf/i.test(arq.type) || /\.pdf$/i.test(arq.name);
+  const ehXml = /xml/i.test(arq.type || "") || /\.xml$/i.test(arq.name || "");
   let texto = "", canvas = null, avisoLeit = "";
+  if (ehXml){
+    try { texto = await arq.text(); } catch (e){ avisoLeit = "Não consegui ler o XML."; }
+    return { texto: String(texto || ""), img: "", avisoLeit };
+  }
   if (ehPdf){
     try { texto = await textoPDF(arq); } catch (e){ avisoLeit = "Não consegui ler o texto do PDF."; }
     try { canvas = await pdfParaImagem(arq); } catch (e){ avisoLeit = (avisoLeit + " Sem pré-visualização.").trim(); }
@@ -3428,21 +3433,134 @@ async function lerDocumento(arq, opt){
   return { texto: String(texto || ""), img, avisoLeit };
 }
 const dataIsoDe = t => { const m = String(t).match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
+/* Extração da NF (DANFE em PDF/imagem via texto/OCR, ou XML da NF-e):
+   número, peso, valor, itens (material, kg, preço/kg), emissão, placa e MTR.
+   O peso vem do PESO LÍQUIDO do transporte ou, quando ele está em branco na DANFE
+   (caso Saturno), da soma dos itens. Valor: cabeçalho ou última coluna do total. */
+function nfNomeMaterial(codigo, desc){
+  const d = pvNorm((codigo || "") + " " + (desc || ""));
+  if (/FLUFFY/.test(d)) return "Fluffy";
+  if (/PAPELAO|PAP OND/.test(d)) return "Papelão";
+  if (/OLEO/.test(d) && /PET/.test(d)) return "PET Óleo";
+  if (/FERRO|ACO|OR FEA/.test(d)) return "Ferroso";
+  if (/AEROSSOL|AEROSOL|SC AER/.test(d)) return "Aerossol";
+  if (/LATAS|SC ALU/.test(d)) return "Latas";
+  if (/ALUMINIO/.test(d)) return "Alumínio";
+  if (/PEBD/.test(d) && /(COLORIDO| COR | CL )/.test(" " + d + " ")) return "PEBD Cor";
+  if (/PEBD/.test(d)) return "PEBD Cristal";
+  if (/PEAD/.test(d) && /(COLORIDO| COR | CO )/.test(" " + d + " ")) return "PEAD Cor";
+  if (/PEAD/.test(d)) return "PEAD Branco";
+  if (/PP/.test(d) && /(COLORIDO| COR | CO )/.test(" " + d + " ")) return "PP Cor";
+  if (/PP/.test(d)) return "PP Natural";
+  if (/PET/.test(d) && /VERDE| PET VD/.test(d)) return "PET Verde";
+  if (/PET/.test(d) && /AZUL/.test(d)) return "PET Azul";
+  if (/PET/.test(d) && /(MISTO|COLORIDO| COR | PET CO)/.test(" " + d + " ")) return "PET Misto/Cor";
+  if (/PET/.test(d)) return "PET Cristal";
+  const cand = PRECOS_SEED.map(x => x[0]).filter(x => d.includes(pvNorm(x))).sort((a, b) => b.length - a.length)[0];
+  return cand || String(desc || "").trim().replace(/\s+/g, " ");
+}
+function nfValorTexto(T){
+  const num = "([\\d.]+,\\d{2})";
+  let m = T.match(new RegExp("VALOR TOTAL\\s*:\\s*R?\\$?\\s*" + num, "i")) || T.match(new RegExp("VALOR DA NOTA\\s*:\\s*R?\\$?\\s*" + num, "i"));
+  if (m && lerBR(m[1]) > 0) return lerBR(m[1]);
+  for (const rot of ["VALOR TOTAL DA NOTA", "V\\.?\\s*TOTAL DA NOTA", "VALOR TOTAL DOS PRODUTOS", "V\\.?\\s*TOTAL PRODUTOS"]){
+    const mm = T.match(new RegExp(rot + "([0-9.,\\s]{0,180})", "i"));
+    if (mm){ const vs = (mm[1].match(/[\d.]+,\d{2}/g) || []).map(lerBR).filter(v => v > 0); if (vs.length) return vs[vs.length - 1]; }
+  }
+  m = T.match(new RegExp("VALOR LIQUIDO\\s+" + num, "i"));
+  return m && lerBR(m[1]) > 0 ? lerBR(m[1]) : null;
+}
+function nfPesoTexto(T){
+  const ok = v => v >= 50 && v <= 80000 ? Math.round(v * 100) / 100 : null;
+  let m = T.match(/PESO BRUTO\s+PESO LIQUIDO\s+((?:[\d.]+,\d{3}\s*){1,2})/i);
+  if (m){ const vs = (m[1].match(/[\d.]+,\d{3}/g) || []).map(lerBR); const v = ok(vs[vs.length - 1]); if (v) return { v, dois: vs.length > 1 }; }
+  m = T.match(/PESO LIQUIDO\s*[: ]\s*([\d.]+,\d{3})/i);
+  if (m){ const v = ok(lerBR(m[1])); if (v) return { v, dois: true }; }
+  return null;
+}
+function lerNFxml(t){
+  const T = String(t || "");
+  if (!/<(?:\w+:)?(?:nfeProc|NFe|infNFe)[\s>]/i.test(T)) return null;
+  const tag = (nome, escopo) => { const m = String(escopo || T).match(new RegExp("<(?:\\w+:)?" + nome + ">([^<]*)</(?:\\w+:)?" + nome + ">", "i")); return m ? m[1].trim() : ""; };
+  const numXml = v => { const n = Number(String(v || "").replace(",", ".")); return isFinite(n) ? n : null; };
+  const mats = [];
+  for (const det of T.match(/<(?:\w+:)?det[\s>][\s\S]*?<\/(?:\w+:)?det>/gi) || []){
+    const desc = tag("xProd", det), cod = tag("cProd", det), un = (tag("uCom", det) || "KG").toUpperCase();
+    let q = numXml(tag("qCom", det)); let preco = numXml(tag("vUnCom", det));
+    if (!(q > 0)) continue;
+    if (/^TON/.test(un) && q <= 100){ q *= 1000; if (preco > 0) preco = preco / 1000; }
+    if (!/^(KG|TON)/.test(un)) continue;
+    const nome = nfNomeMaterial(cod, desc), ex = mats.find(o => o.m === nome);
+    if (ex) ex.q = Math.round((ex.q + q) * 100) / 100;
+    else mats.push({ m: nome, q: Math.round(q * 100) / 100, u: "kg", ...(preco > 0 ? { p: Math.round(preco * 10000) / 10000 } : {}) });
+  }
+  const soma = mats.reduce((a, o) => a + o.q, 0);
+  const pesoL = numXml(tag("pesoL")), pesoB = numXml(tag("pesoB"));
+  const emi = tag("dhEmi") || tag("dEmi");
+  const inf = tag("infCpl");
+  return { mtr: ((inf.match(/\b2\d{9}\b/) || [""])[0]), nf: tag("nNF").replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+    valor: numXml(tag("vNF")), peso: (pesoL > 0 ? pesoL : pesoB > 0 ? pesoB : soma > 0 ? Math.round(soma * 100) / 100 : null),
+    data: /^\d{4}-\d{2}-\d{2}/.test(emi) ? emi.slice(0, 10) : "", hora: /T(\d{2}:\d{2})/.test(emi) ? emi.match(/T(\d{2}:\d{2})/)[1] : "",
+    placa: normPlaca(tag("placa")), mats };
+}
 function lerNFtexto(t){
+  const xml = lerNFxml(t); if (xml) return xml;
   const T = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
   const nf = ((T.match(/N[º°o]\.?\s*:?\s*0*(\d{1,3}(?:\.\d{3})+|\d{3,9})\b/i) || [])[1] || "").replace(/\./g, "").replace(/^0+(?=\d)/, "");
-  const val = (T.match(/VALOR TOTAL DA NOTA[^\d]{0,12}([\d.]+,\d{2})/i) || [])[1];
-  let pl = (T.match(/PESO LIQUIDO[^\d]{0,40}(\d{1,3}(?:\.\d{3})*(?:,\d{1,3})?)/i) || [])[1];
-  if (!pl){ const ks = (T.match(/\d{1,3}(?:\.\d{3})+,\d{3}\s*kg/gi) || []).map(x => x.replace(/\s*kg/i, "")); if (ks.length) pl = ks[ks.length - 1]; }
-  const placa = (T.match(/PLACA[^A-Z0-9]{0,15}([A-Z]{3}-?\d[A-Z0-9]\d{2})/i) || [])[1] || "";
+  const mats = matsDeNF(t, 0);
+  const soma = mats.reduce((a, o) => a + o.q, 0);
+  const cab = nfPesoTexto(T);
+  let valor = nfValorTexto(T);
+  const valorItens = mats.reduce((a, o) => a + (o.p > 0 ? o.q * o.p : 0), 0);
+  if (valor > 0 && valorItens >= 500 && (valor / valorItens > 5 || valor / valorItens < 0.2)) valor = Math.round(valorItens * 100) / 100;
+  /* Um único peso no transporte costuma ser o bruto do caminhão; a soma dos itens é o peso da NF. */
+  const peso = soma > 0 && (!cab || (!cab.dois && Math.abs(soma - cab.v) / cab.v > 0.01)) ? Math.round(soma * 100) / 100 : (cab ? cab.v : (soma > 0 ? Math.round(soma * 100) / 100 : null));
+  const placa = (T.match(/PLACA(?:\s+DE\s+VEICULO|\s+DO\s+VEICULO)?[^A-Z0-9]{0,15}([A-Z]{3}-?\d[A-Z0-9]\d{2})/i) || T.match(/\b([A-Z]{3}\d[A-Z0-9]\d{2})\b/) || [])[1] || "";
   const mtr = (T.match(/MTR[^\d]{0,25}(\d{10})\b/i) || [])[1] || "";
-  return { mtr, nf, valor: val ? lerBR(val) : null, peso: pl ? lerBR(pl) : null, data: dataIsoDe((T.match(/EMISS[ÃA]O[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), placa: normPlaca(placa) };
+  return { mtr, nf, valor, peso,
+    data: dataIsoDe((T.match(/EMISSAO[^\d]{0,20}(\d{2}\/\d{2}\/\d{4})/i) || [])[1] || ""), hora: horaNF(t), placa: normPlaca(placa), mats };
+}
+/* Completa a carga com o que foi extraído da NF, sem perguntar: preenche o que está
+   vazio/zero e guarda o extraído para conferência. Divergência com o que já estava
+   lançado não sobrescreve o final: fica registrada e Diego decide em Editar. */
+function aplicarExtracaoNF(n, texto){
+  const f = lerNFtexto(texto), upd = {}, conflitos = [], feitos = [];
+  const nfExt = f.nf ? String(f.nf).replace(/\D/g, "").padStart(6, "0") : "";
+  const outra = nfExt ? expNotas.find(x => x.nf === nfExt && x.id !== n.id) : null;
+  if (nfExt) upd.nf_numero_extraido = nfExt;
+  if (f.peso > 0) upd.nf_peso_extraido = Math.round(f.peso * 100) / 100;
+  if (f.valor != null && f.valor > 0) upd.nf_valor_extraido = Math.round(f.valor * 100) / 100;
+  if (f.data) upd.nf_emissao_extraida = f.data + (f.hora ? " " + f.hora : "");
+  if (outra){ conflitos.push("a NF " + nfExt + " já está lançada em outro caminhão"); return { f, upd, conflitos, feitos, outra: true }; }
+  if (nfExt && !n.nf){ upd.nf = nfExt; feitos.push("NF " + nfExt); }
+  else if (nfExt && n.nf && nfExt !== n.nf) conflitos.push("número lido " + nfExt + " difere do lançado " + n.nf);
+  if (!n.mtr && /^\d{10}$/.test(f.mtr || "")){ upd.mtr = f.mtr; feitos.push("MTR " + f.mtr); }
+  const hr = f.hora || horaNF(texto);
+  if (hr && !n.emi){ upd.nf_emitida = hr; feitos.push("emitida às " + hr); }
+  let ms = (f.mats && f.mats.length) ? f.mats : matsDeNF(texto, f.peso || n.peso || 0);
+  if (ms.length && f.peso > 0 && Math.abs(ms.reduce((a, o) => a + o.q, 0) - f.peso) / f.peso > 0.03){ conflitos.push("itens lidos somam " + fmtNum(ms.reduce((a, o) => a + o.q, 0)) + " kg, diferente do peso da NF"); ms = []; }
+  if (!(n.mats || []).length && ms.length){ upd.materiais = ms; upd.auto_sync = false; feitos.push(ms.map(m => m.m + " " + fmtNum(m.q) + " kg").join(" · ")); }
+  const pesoExt = f.peso > 0 ? Math.round(f.peso * 100) / 100 : null;
+  if (pesoExt && !(n.peso > 0)){ upd.peso_kg = pesoExt; feitos.push("peso " + fmtNum(pesoExt) + " kg"); }
+  else if (pesoExt && n.peso > 0 && Math.abs(pesoExt - n.peso) > 0.5) conflitos.push("peso da NF " + fmtNum(pesoExt) + " kg difere do lançado " + fmtNum(n.peso) + " kg");
+  if (f.valor != null && f.valor > 0){
+    const v = Math.round(f.valor * 100) / 100;
+    if (n.valor == null || !(n.valor > 0)){ upd.valor = v; upd.valor_auto = false; feitos.push("valor " + brl(v)); }
+    else if (Math.abs(v - n.valor) > 0.01) conflitos.push("valor da NF " + brl(v) + " difere do lançado " + brl(n.valor));
+  }
+  const liq = n.veolia != null ? Number(n.veolia) : balLiqDe(n);
+  if (pesoExt && liq > 0 && Math.abs(pesoExt - liq) > 0.5) conflitos.push("peso da NF " + fmtNum(pesoExt) + " kg × líquido da balança " + fmtNum(liq) + " kg (diferença na coluna DIF.)");
+  if (f.placa && n.placa && f.placa !== normPlaca(n.placa)) conflitos.push("placa da NF " + fmtPlaca(f.placa) + " difere da carga " + fmtPlaca(n.placa));
+  return { f, upd, conflitos, feitos, outra: false };
 }
 /* Hora em que a NF foi emitida: linha do protocolo de autorização ("... – 04/12/2026 10:41:52") ou HORA DE SAÍDA do DANFE */
 function horaNF(t){
   const T = String(t || ""), hm = (h, m) => Number(h) <= 23 && Number(m) <= 59 ? String(Number(h)).padStart(2, "0") + ":" + m : "";
   let m = T.match(/\d{10,}\s*[–-]\s*\d{2}\/\d{2}\/\d{4}\s+(\d{1,2}):(\d{2}):\d{2}/); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
+  m = T.match(/PROTOCOLO DE AUTORIZA[ÇC][ÃA]O(?: DE USO)?\s*\d{10,}\s*(?:[–-]\s*)?\d{2}\/\d{2}\/\d{4}\s+(\d{1,2}):(\d{2})/i); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
+  m = T.match(/DATA DE EMISS[ÃA]O:?\s*\d{2}\/\d{2}\/\d{4}\s+(\d{1,2}):(\d{2})/i); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
   m = T.match(/HORA\s+DE\s+SA[ÍI]DA[\s\S]{0,160}?(\d{1,2}):(\d{2})/i); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
+  m = T.match(/HORA DE ENTRADA\s*\/\s*SA[ÍI]DA[\s\S]{0,80}?(\d{1,2}):(\d{2})/i); if (m && hm(m[1], m[2])) return hm(m[1], m[2]);
   return "";
 }
 function lerPedidoTexto(t){
@@ -3824,24 +3942,39 @@ function planoPasta(files){
 }
 /* Itens da NF (código, descrição, NCM, CFOP, UN, quantidade) -> [{m, q, u:"kg"}]; confere a soma com o peso da NF */
 function matsDeNF(texto, pesoNF){
-  const T = String(texto || "").replace(/\s+/g, " "), out = [];
-  const re = /(?:\b[A-Za-z]{2,6}-[A-Za-z0-9]{1,5}\s+)?([A-Za-zÀ-ÿ][^\d]{2,60}?)\s+(\d{8})\s+(?:\d\s*\/\s*\d{2,3}\s+)?\d{4}\s+(KG|TON|UN|UNID)\s+((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,4})?)/gi;
-  let x; while ((x = re.exec(T))){
-    let q = Number(x[4].replace(/\./g, "").replace(",", ".")); if (/^TON$/i.test(x[3])) q *= 1000;
-    const d = pvNorm(x[1]); let nome = x[1].trim();
-    if (/OLEO/.test(d) && /PET/.test(d)) nome = "PET Óleo";
-    else if (/FERRO|ACO/.test(d)) nome = "Ferroso";
-    else { const cand = PRECOS_SEED.map(p => p[0]).filter(p => d.includes(pvNorm(p))).sort((a, b) => b.length - a.length)[0]; if (cand) nome = cand; }
-    const ex = out.find(o => o.m === nome); if (ex) ex.q = Math.round((ex.q + q) * 100) / 100; else out.push({ m: nome, q: Math.round(q * 100) / 100, u: "kg" });
+  const T = String(texto || "").replace(/\s+/g, " "), out = [], vistos = new Set();
+  const add = (codigo, desc, qKg, preco) => {
+    if (!(qKg >= 10 && qKg <= 80000)) return;
+    const nome = nfNomeMaterial(codigo, desc); if (!nome) return;
+    const chave = pvNorm((codigo || nome) + " " + desc);
+    if (vistos.has(chave)) return; vistos.add(chave);
+    const ex = out.find(o => o.m === nome);
+    if (ex) ex.q = Math.round((ex.q + qKg) * 100) / 100;
+    else out.push({ m: nome, q: Math.round(qKg * 100) / 100, u: "kg", ...(preco > 0 ? { p: Math.round(preco * 10000) / 10000 } : {}) });
+  };
+  const qtd = (v, un) => { let q = lerBR(v); if (/^TON/i.test(un || "") && q <= 100) q *= 1000; return q; };
+  const precoKg = (preco, un, qBruta) => /^TON/i.test(un || "") && lerBR(qBruta) <= 100 ? preco / 1000 : preco;
+  let x;
+  /* Quantidade antes do código (coluna QTDE lida antes da descrição em alguns layouts):
+     "14.100,0 PET-CG PET Cristal Garrafa 39159000 0 / 51 5102 KG 4,9700 ..." — já está em kg. */
+  const reAntes = /\b(\d{1,3}(?:\.\d{3})*,\d{1,4})\s+(?:([A-Za-z]{2,6}-[A-Za-z0-9]{1,5})\s+)?([A-Za-zÀ-ÿ][^\d]{2,70}?)\s+(\d{8})\s+(?:\d\s*\/\s*\d{2,3}|\d{3})\s+\d{4}\s+(KG|TON)\s+([\d.]+,\d{2,4})(?:\s+[\d.]+,\d{2})?\s+([\d.]+,\d{2})/gi;
+  while ((x = reAntes.exec(T))){
+    const qAntes = lerBR(x[1]), preco = lerBR(x[6]), total = lerBR(x[7]);
+    /* Só vale se quantidade x preço fecha com o total do item (evita alíquota virar quantidade). */
+    if (qAntes >= 50 && preco > 0 && total > 0 && Math.abs(qAntes * preco - total) / total <= 0.05) add(x[2] || "", x[3], qAntes, preco);
   }
-  if (!out.length){   // layout novo da DANFE: "PEBD-CR - Plástico Cristal  CST  1.270,0000  1,95 ... [KG]"
-    const re2 = /\b([A-Za-z]{2,6})-[A-Za-z0-9]{1,5}\s+-\s+(.{3,60}?)\s+(?:CST\s+)?(\d{1,3}(?:\.\d{3})*,\d{4})\s+[\d.]+,\d{2}\s+[\d.]+,\d{2}/gi;
-    let y; while ((y = re2.exec(T))){
-      const q = Number(y[3].replace(/\./g, "").replace(",", ".")), desc = y[2].trim().replace(/^Pl[aá]stico\s+/i, "").replace(/colorido/i, "Cor"), d = pvNorm(y[1] + " " + desc);
-      let nome = y[1].toUpperCase() + " " + desc; const cand = PRECOS_SEED.map(p => p[0]).filter(p => d.includes(pvNorm(p))).sort((a, b) => b.length - a.length)[0]; if (cand) nome = cand;
-      const ex = out.find(o => o.m === nome); if (ex) ex.q = Math.round((ex.q + q) * 100) / 100; else out.push({ m: nome, q: Math.round(q * 100) / 100, u: "kg" });
-    }
+  /* Layout padrão: código, descrição, NCM, CST, CFOP, unidade, quantidade, preço unitário */
+  const re = /(?:\b([A-Za-z]{2,6}-[A-Za-z0-9]{1,5})\s+)?([A-Za-zÀ-ÿ][^\d]{2,70}?)\s+(\d{8})\s+(?:\d\s*\/\s*\d{2,3}|\d{3})\s+\d{4}\s+(KG|TON|UN|UNID)\s+((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,4})?)\s+([\d.]+,\d{2,4})/gi;
+  while ((x = re.exec(T))){
+    if (!/^(KG|TON)$/i.test(x[4])) continue;
+    let q = qtd(x[5], x[4]), preco = precoKg(lerBR(x[6]), x[4], x[5]);
+    /* CR Metais emite quantidade em toneladas com unidade KG (ex.: 11,4100 a R$ 720): vira kg e R$/kg. */
+    if (q > 0 && q < 50 && q * 1000 <= 80000 && (preco >= 50 || /FLUFFY/i.test(x[2]))){ q *= 1000; preco /= 1000; }
+    add(x[1] || "", x[2], q, preco);
   }
+  /* Layout novo: "PEBD-CL - Plástico Colorido CST 4.800,0000 0,65 3.120,00 ... [KG]" */
+  const re2 = /\b([A-Za-z]{2,6}-[A-Za-z0-9]{1,5})\s+-\s+(.{3,60}?)\s+(?:CST\s+)?(\d{1,3}(?:\.\d{3})*,\d{4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2})/gi;
+  while ((x = re2.exec(T))) add(x[1], x[2], lerBR(x[3]), lerBR(x[4]));
   if (!out.length) return [];
   const soma = out.reduce((a, o) => a + o.q, 0);
   if (pesoNF > 0 && Math.abs(soma - pesoNF) / pesoNF > 0.03){ out.soma = soma; out.dif = true; return []; }
@@ -3888,8 +4021,9 @@ async function anexarPasta(files){
     try {
       let texto = ""; try { texto = await textoPDF(it.f); } catch (e) {}
       let img = ""; try { img = await imgComprimir(await pdfParaImagem(it.f), 1400); } catch (e) {}
+      if (it.tipo === "nf"){ const ex = aplicarExtracaoNF(it.n, texto); if (Object.keys(ex.upd).length) await updateDoc(doc(db, COL_EXP, it.n.id), ex.upd);
+        if (ex.upd.peso_kg) it.n.peso = ex.upd.peso_kg; if (ex.upd.valor != null) it.n.valor = ex.upd.valor; if (ex.upd.materiais) it.n.mats = ex.upd.materiais; if (ex.upd.nf_emitida) it.n.emi = ex.upd.nf_emitida; }
       await gravarArquivo(it.n, it.tipo, it.nome, img, texto);
-      if (it.tipo === "nf" && !it.n.emi){ const hr = horaNF(texto); if (hr){ await updateDoc(doc(db, COL_EXP, it.n.id), { nf_emitida: hr }); it.n.emi = hr; } }
       it.n.arq = Object.assign({}, it.n.arq || {}, { [it.tipo]: ((it.n.arq || {})[it.tipo] || 0) + 1 });
       feitos++;
     } catch (e){ console.error(it.nome, e); erros.push(it.nome); }
@@ -3899,7 +4033,7 @@ async function anexarPasta(files){
 }
 async function anexarDoc(n, tipo){
   if (!podeBaseDiaria()){ aviso("Seu usuário é somente consulta.", true); return; }
-  const arq = (tipo === "ticket" || tipo === "bal_entrada" || tipo === "bal_saida") ? await escolherOuColar(tipo, { texto: tipo === "ticket" ? "Copie a imagem do ticket (print ou foto) e aperte <b>Ctrl + V</b>, ou escolha o arquivo." : "Copie a foto do visor da balança (" + (tipo === "bal_entrada" ? "entrada" : "saída") + ") e aperte <b>Ctrl + V</b>, ou escolha o arquivo." }) : (await escolherArquivos("application/pdf,image/*", false))[0]; if (!arq) return;
+  const arq = (tipo === "ticket" || tipo === "bal_entrada" || tipo === "bal_saida") ? await escolherOuColar(tipo, { texto: tipo === "ticket" ? "Copie a imagem do ticket (print ou foto) e aperte <b>Ctrl + V</b>, ou escolha o arquivo." : "Copie a foto do visor da balança (" + (tipo === "bal_entrada" ? "entrada" : "saída") + ") e aperte <b>Ctrl + V</b>, ou escolha o arquivo." }) : (await escolherArquivos(tipo === "nf" ? "application/pdf,image/*,.xml,text/xml,application/xml" : "application/pdf,image/*", false))[0]; if (!arq) return;
   aviso("Lendo " + arq.name + "…");
   const L = await lerDocumento(arq, { pularOCR: tipo === "bal_entrada" || tipo === "bal_saida" });
   let leituraPeso = { peso: null, votos: 0, candidatos: [] };
@@ -3915,7 +4049,7 @@ async function anexarDoc(n, tipo){
   const nota = `<div class="txt">${esc(n.cliente)} · ${esc(fmtPlaca(n.placa))} · ${fmtIso(n.data)}${n.nf ? " · NF " + esc(n.nf) : ""}</div>`;
   const avL = L.avisoLeit ? `<div class="txt warn">${esc(L.avisoLeit)}${(tipo === "bal_entrada" || tipo === "bal_saida" || tipo === "ticket") ? " O peso é opcional." : " Preencha à mão."}</div>` : "";
   const bruto = L.texto.trim() ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Texto lido do documento</summary><pre style="white-space:pre-wrap;font-size:11.5px;max-height:160px;overflow:auto">${esc(L.texto.slice(0, 2500))}</pre></details>` : "";
-  let r, upd = null;
+  let r, upd = null, avisoFinal = "", avisoErro = false;
   if (tipo === "pedido"){
     const f = lerPedidoTexto(L.texto), difP = f.peso && n.peso > 0 ? f.peso - n.peso : null;
     r = await abrirModal({ baseDiaria: true, titulo: "Pedido de NF · conferir antes de gravar", ok: "Gravar pedido", html: nota + prev + avL
@@ -3931,21 +4065,24 @@ async function anexarDoc(n, tipo){
     if (String(r.valor).trim()){ upd.pedido_valor = Math.round(lerBR(r.valor) * 100) / 100; if (!n.valor) upd.valor = upd.pedido_valor; }
     if (r.hora) upd.pedido_nf = r.hora;
   } else if (tipo === "nf"){
-    const f = lerNFtexto(L.texto);
-    r = await abrirModal({ baseDiaria: true, titulo: "Nota fiscal · conferir antes de gravar", ok: "Gravar NF", html: nota + prev + avL
-      + grid(campo("Número da NF", inp("nf", f.nf, 'inputmode="numeric"')) + campo("Peso da NF (kg)", inp("peso", f.peso ? f.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : (n.peso ? n.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : ""), 'inputmode="decimal"')) + campo("Valor (R$)", inp("valor", f.valor != null ? String(f.valor).replace(".", ",") : (n.valor == null ? "" : String(n.valor).replace(".", ",")), 'inputmode="decimal"')) + campo("Data lida (só conferência)", inp("dt", f.data ? fmtIso(f.data) : "", "readonly")))
-      + campo("MTR citado na NF (opcional)", inp("mtr", n.mtr ? "" : f.mtr, 'inputmode="numeric" maxlength="10"'))
-      + (f.placa && n.placa && f.placa !== normPlaca(n.placa) ? `<div class="txt warn">A placa do documento (${esc(fmtPlaca(f.placa))}) é diferente da desta carga.</div>` : "") + bruto,
-      validar: d => !String(d.nf).replace(/\D/g, "") ? "Informe o número da NF." : (String(d.peso).trim() && !(lerBR(d.peso) > 0)) ? "Peso inválido." : (String(d.valor).trim() && isNaN(lerBR(d.valor))) ? "Valor inválido." : "" });
-    if (!r) return;
-    const nf = String(r.nf).replace(/\D/g, "").padStart(6, "0");
-    if (expNotas.some(x => x.nf === nf && x.id !== n.id)){ aviso("A NF " + nf + " já está lançada em outro caminhão.", true); return; }
-    upd = { nf };
-    { const hr = horaNF(L.texto); if (hr && !n.emi) upd.nf_emitida = hr; }
-    if (!n.mtr && /^\d{10}$/.test(String(r.mtr || "").trim())) upd.mtr = String(r.mtr).trim();
-    if (!(n.mats || []).length){ const ms = matsDeNF(L.texto, String(r.peso).trim() ? lerBR(r.peso) : n.peso); if (ms.length){ upd.materiais = ms; upd.auto_sync = false; } }
-    if (String(r.peso).trim()) upd.peso_kg = Math.round(lerBR(r.peso) * 100) / 100;
-    if (String(r.valor).trim()){ upd.valor = Math.round(lerBR(r.valor) * 100) / 100; upd.valor_auto = false; }
+    /* Sem perguntar: extrai peso, valor, material e número e completa a carga.
+       Alterar depois é opcional, em Editar. */
+    const ex = aplicarExtracaoNF(n, L.texto);
+    upd = ex.upd;
+    if (upd.nf) n.nf = upd.nf;
+    if (upd.mtr) n.mtr = upd.mtr;
+    if (upd.peso_kg) n.peso = upd.peso_kg;
+    if (upd.valor != null) n.valor = upd.valor;
+    if (upd.materiais) n.mats = upd.materiais;
+    if (upd.nf_emitida) n.emi = upd.nf_emitida;
+    const partes = [];
+    if (ex.f.peso > 0) partes.push("peso " + fmtNum(ex.f.peso) + " kg");
+    if (ex.f.valor > 0) partes.push("valor " + brl(ex.f.valor));
+    if (ex.f.mats && ex.f.mats.length) partes.push(ex.f.mats.map(m => m.m + " " + fmtNum(m.q) + " kg" + (m.p ? " a " + brl(m.p) + "/kg" : "")).join(" · "));
+    avisoFinal = "NF" + (ex.f.nf ? " " + String(ex.f.nf).padStart(6, "0") : "") + " gravada ✔" +
+      (partes.length ? " Extraído da NF: " + partes.join(" · ") + ". Deixe assim ou altere em Editar." : " Não li peso/valor do arquivo; complete em Editar se precisar.") +
+      (ex.conflitos.length ? " ⚠ " + ex.conflitos.join("; ") + "." : "");
+    avisoErro = ex.conflitos.length > 0;
   } else if (tipo === "bal_entrada" || tipo === "bal_saida"){
     const ehEnt = tipo === "bal_entrada", f = lerTicketTexto(L.texto);
     const sug = leituraPeso.peso || null;
@@ -4016,9 +4153,9 @@ async function anexarDoc(n, tipo){
     upd = { mtr: velhos.includes(novo) ? velhos.join(" / ") : (velhos.length ? velhos.concat(novo).join(" / ") : novo) };
     if (m.mtr === novo && m.qtd_kg) await setDoc(doc(db, COL_MTR, novo), { ...m, mtr: novo, nota_id: n.id, origem: "enviado pela Base Diária", gravado_em: serverTimestamp() }, { merge: true });
   }
-  if (upd) await updateDoc(doc(db, COL_EXP, n.id), upd);
+  if (upd && Object.keys(upd).length) await updateDoc(doc(db, COL_EXP, n.id), upd);
   await gravarArquivo(n, tipo, arq.name, L.img, L.texto);
-  aviso(ARQ_TIT[tipo] + " gravado ✔");
+  aviso(avisoFinal || (ARQ_TIT[tipo] + " gravado ✔"), avisoErro);
 }
 
 /* Fotos da carga: cole quantas imagens quiser (Ctrl+V repetido) e/ou escolha arquivos; grava todas de uma vez */
