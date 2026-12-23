@@ -522,7 +522,7 @@ td.err{color:var(--err);font-weight:700}
 .area-c[data-kpis]{--ac:#38bdf8}
 .hj-bottom{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:900px){.hj-bottom{grid-template-columns:1fr}}
-/* Inicial contida numa tela só no computador: grade 5x2 compacta, KPIs dentro da grade.
+/* Inicial contida numa tela só no computador: grade 5x2 com cards no tamanho original, KPIs dentro da grade.
    Reforço 22/12/2026: !important contra regras antigas do visual colorido (coluna lateral/3 colunas). */
 @media (min-width:981px){
 .main:has(#v-inicio.on){padding:8px 18px 10px;max-width:none}
@@ -538,11 +538,11 @@ body.vis-cor #v-inicio .hj-acao{display:grid!important;grid-template-columns:rep
 #v-inicio .hj-k{gap:8px}
 #v-inicio .hj-kb{padding:8px 12px}
 #v-inicio .hj-k b{font-size:20px}
-#v-inicio .areas-big{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px}
-#v-inicio .area-c,body.vis-cor #v-inicio .area-c{min-height:108px!important;padding:10px 8px;gap:1px;border-radius:16px}
-body.vis-cor #v-inicio .area-c .e{width:48px;height:48px;font-size:25px;margin-bottom:1px}
-body.vis-cor #v-inicio .area-c b{font-size:17px;margin-top:1px}
-body.vis-cor #v-inicio .area-c small{font-size:12px}
+#v-inicio .areas-big{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px}
+#v-inicio .area-c,body.vis-cor #v-inicio .area-c{min-height:min(190px,calc((100vh - 372px)/2))!important;padding:18px 14px;gap:4px;border-radius:22px}
+body.vis-cor #v-inicio .area-c .e{width:76px;height:76px;font-size:38px;margin-bottom:6px}
+body.vis-cor #v-inicio .area-c b{font-size:23px;margin-top:4px}
+body.vis-cor #v-inicio .area-c small{font-size:14px}
 #v-inicio .hj-bottom{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
 #v-inicio .hj-bottom .hj-sec{margin:7px 0 5px}
 #v-inicio .hj-t{max-height:80px;overflow:auto}
