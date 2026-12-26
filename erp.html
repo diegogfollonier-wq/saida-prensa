@@ -578,7 +578,7 @@ body.vis-cor #v-inicio .area-c small{font-size:14px}
     </div>
     <div class="field"><label for="emailInput">Usuário</label><input type="text" id="emailInput" placeholder="Usuário" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
     <div class="field"><label for="senhaInput">Senha</label><input type="password" id="senhaInput" placeholder="••••••••" autocomplete="current-password" required></div>
-    <button class="btn primary" type="submit" id="btnEntrar">Entrar no ERP</button>
+    <button class="btn primary" type="submit" id="btnEntrar">Entrar no ERP</button> <div style="text-align:center;margin-top:10px"><a href="#" id="linkRecuperar" style="font-size:13px">Esqueci minha senha — recuperar pelo e-mail cadastrado</a></div>
     <div id="erroLogin" class="erro-login"></div>
   </form>
 </div>
@@ -830,15 +830,14 @@ body.vis-cor #v-inicio .area-c small{font-size:14px}
 <div class="modal-bg hide" id="modalBg"><div class="modal" role="dialog" aria-modal="true">
   <h3 id="mTitulo"></h3>
   <div id="mCorpo"></div>
-  <div class="m-senha"><label>Confirma alteração? Digite a senha para confirmar</label>
-    <input class="input" id="mSenha" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="Senha"></div>
+  <div class="m-senha hide"><input class="input" id="mSenha" type="password" autocomplete="off"></div>
   <div class="m-erro" id="mErro"></div>
   <div class="m-acoes"><button class="btn" id="mCancel">Cancelar</button><button class="btn pri" id="mOk">Confirmar</button></div>
 </div></div>
 <div id="toast" class="hide"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, collectionGroup, query, where, increment, orderBy, limit, onSnapshot, addDoc, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1617,7 +1616,6 @@ function baixarCsvPrensa(){
 function renderTudo(){ renderKpisEGraficos(); renderEstoque(); renderHistorico(); renderLog(); renderConferencia(); renderCarregamentos(); renderPrensa(); }
 
 /* ---------- editar / excluir (com confirmação e senha) ---------- */
-const SENHA_ACAO = "0770";
 let modalRes = null, modalCfg = null, ocupado = false;
 let ehAdmin = false, emailAtual = "";
 /* Permissões por usuário (não-administradores): lista de telas liberadas. Quem não está aqui só vê o início. */
@@ -1639,7 +1637,7 @@ function abrirModal(cfg){
   if (!ehAdmin && !cfg.livre && !semSenha){ aviso("Seu usuário é somente consulta.", true); return Promise.resolve(null); }
   return new Promise(resolve => {
     document.querySelector("#modalBg .modal").classList.toggle("grande", !!cfg.grande);
-    modalCfg = cfg; modalRes = resolve; document.querySelector(".m-senha").classList.toggle("hide", !!cfg.livre || semSenha);
+    modalCfg = cfg; modalRes = resolve; document.querySelector(".m-senha").classList.add("hide");
     $("mTitulo").textContent = cfg.titulo; $("mCorpo").innerHTML = cfg.html || "";
     $("mSenha").value = ""; $("mErro").textContent = "";
     $("mOk").textContent = cfg.ok || "Confirmar"; $("mOk").className = "btn " + (cfg.perigo ? "danger" : "pri");
@@ -1659,7 +1657,7 @@ $("mOk").addEventListener("click", () => {
   const dados = {}; $("mCorpo").querySelectorAll("[data-mf]").forEach(el => { dados[el.dataset.mf] = el.type === "checkbox" ? el.checked : el.value; });
   const erro = modalCfg && modalCfg.validar ? modalCfg.validar(dados) : "";
   if (erro){ $("mErro").textContent = erro; return; }
-  if (!(modalCfg && modalCfg.livre) && !(!ehAdmin && modalCfg && ((modalCfg.matpreco && podeMatPreco()) || (modalCfg.baseDiaria && podeBaseDiaria()))) && $("mSenha").value !== SENHA_ACAO){ $("mErro").textContent = "Senha incorreta."; $("mSenha").value = ""; $("mSenha").focus(); return; }
+  
   fecharModal(dados);
 });
 $("modalBg").addEventListener("click", e => {
@@ -7395,17 +7393,10 @@ $("formLogin").addEventListener("submit", async ev => {
   const u = $("emailInput").value.trim(), senha = $("senhaInput").value;
   const nome = u.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const email = u.includes("@") ? u.toLowerCase() : nome + "@ecotriagem.app";
-  try { await signInWithEmailAndPassword(auth, email, senha); }
-  catch (e) {
-    let ok = false;
-    if ((!u.includes("@") && USUARIOS_OK.includes(nome)) || EMAILS_OK.includes(email)){
-      try { await createUserWithEmailAndPassword(auth, email, senha); ok = true; } catch (e2) {}
-    }
-    if (!ok) erro.textContent = "Usuário ou senha inválidos.";
-  }
+  try { await signInWithEmailAndPassword(auth, email, senha); } catch (e) { erro.textContent = "Usuário ou senha inválidos."; }
   btn.disabled = false;
 });
-const sair = () => signOut(auth);
+const linkRec = $("linkRecuperar"); if (linkRec) linkRec.addEventListener("click", async ev => { ev.preventDefault(); const erro = $("erroLogin"); const u = $("emailInput").value.trim(); if (!u){ erro.textContent = "Digite seu usuário ou e-mail acima e clique de novo para recuperar."; $("emailInput").focus(); return; } const nome = u.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); const email = u.includes("@") ? u.toLowerCase() : nome + "@ecotriagem.app"; try { await sendPasswordResetEmail(auth, email); erro.textContent = "Se esse e-mail estiver cadastrado, enviamos o link de recuperação para ele."; } catch (e) { erro.textContent = "Não foi possível enviar agora. Confira o e-mail cadastrado e tente de novo."; } }); const sair = () => signOut(auth);
 async function backupCompleto(){
   if (!ehAdmin){ aviso("Só o administrador faz o backup.", true); return; }
   const nomes = ["carregamentos_info","conferencias_estoque","estoque_atual","logs_bloqueios","movimentacoes_fardos",COL_EXP,COL_PRECOS,COL_PV,COL_CDF,COL_MTR,COL_EC,COL_CFG,COL_PES,COL_PESF,COL_BEV,COL_APR,COL_BCG,COL_PCLI,COL_PEST,COL_PPESO];
@@ -8298,8 +8289,8 @@ onAuthStateChanged(auth, user => {
               var senha=document.getElementById('mSenha');
               if(senha&&senha.offsetParent!==null)senha.focus();else campo.focus();
               cb(mod.tipo==='obs'
-                ?('Abri a observação da NF '+mod.nf+' preenchida. Confira e confirme no modal do ERP com a senha de ação para gravar; eu não gravei ainda.')
-                :('Abri o preço de “'+mod.material+'” preenchido para R$ '+mod.novoPreco+'/kg. Confira e confirme no modal do ERP com a senha de ação para gravar; eu não gravei ainda.'));
+                ?('Abri a observação da NF '+mod.nf+' preenchida. Confira e confirme no modal do ERP para gravar; eu não gravei ainda.')
+                :('Abri o preço de “'+mod.material+'” preenchido para R$ '+mod.novoPreco+'/kg. Confira e confirme no modal do ERP para gravar; eu não gravei ainda.'));
             }catch(e){cb('Não consegui preencher o modal com segurança; nada foi gravado pelo assistente.');}
           },350);
           return;
