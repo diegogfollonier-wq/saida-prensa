@@ -1200,7 +1200,7 @@ function preencherSelectMat(id){
 const MAT_CACAMBA = ["Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
 function precoKgMat(m){
   try {
-    const nome = (typeof PM_NOMES !== "undefined" && PM_NOMES[m]) || m;
+    const nome = m === "PP vol" ? "PP Cor" : ((typeof PM_NOMES !== "undefined" && PM_NOMES[m]) || m);
     const reg = (expPrecos || []).find(x => chaveMat(x.material) === chaveMat(nome));
     const preco = reg ? Number(reg.preco || 0) : 0;
     return (preco > 0 && String(reg.unidade || "kg") === "kg") ? preco : null;
@@ -1208,6 +1208,9 @@ function precoKgMat(m){
 }
 function kgCacambaCheia(m){
   if (m === "PP vol") return 1600;
+  if (m === "Papelão") return 1800;
+  if (m === "PEBD cristal") return 1200;
+  if (m === "PEBD cor") return 2000;
   if (m === "PEAD vol") return null;
   try {
     const hoje = diaKey(new Date()), vals = [], vistas = new Set();
@@ -1245,7 +1248,7 @@ function renderEstContagem(){
   const sec = $("v-estoque"); if (!sec) return false;
   const S = edSerie(); if (!S.length){ sec.classList.remove("est-cont"); return false; }
   const AT = edAtual(), v = AT.v, ult0 = S[S.length - 1], PMX = pesoMedios();
-  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { if (MAT_CACAMBA.includes(m)) { if (!(q > 0) || q > 3) return q === 0 ? 0 : null; const cheia = kgCacambaCheia(m); return cheia ? q * cheia : null; } const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
+  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { if (MAT_CACAMBA.includes(m)) { if (!(q > 0) || q > 3) return q === 0 ? 0 : null; const cheia = kgCacambaCheia(m); return cheia ? q * cheia : null; } const BAG_KG = {"Eletr. bag":150,"Aero. bag":120,"Alum. bag":150}; if (BAG_KG[m]) return q != null ? q * BAG_KG[m] : null; const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
   let kgT = 0, kn = 0; mats.forEach(m => { const k = kgE(m, v[m]); if (k != null){ kgT += k; kn++; } });
   const tot = edTotal(v);
   sec.classList.add("est-cont");
