@@ -1200,10 +1200,11 @@ function preencherSelectMat(id){
 const MAT_CACAMBA = ["Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
 function precoKgMat(m){
   try {
-    const nome = m === "PP vol" ? "PP Cor" : ((typeof PM_NOMES !== "undefined" && PM_NOMES[m]) || m);
-    const reg = (expPrecos || []).find(x => chaveMat(x.material) === chaveMat(nome));
-    const preco = reg ? Number(reg.preco || 0) : 0;
-    return (preco > 0 && String(reg.unidade || "kg") === "kg") ? preco : null;
+    const CAND = {"PET natural":["PET Natural","PET Cristal Natural"],"Latas":["Latas","Lata"],"Ferroso":["Ferroso","Ferro"],"Eletr. bag":["Eletrônicos","Eletronicos","Eletrônico"],"PEBD cristal":["PEBD Cristal","PEBD Cris"],"PEBD cor":["PEBD Cor"],"PP vol":["PP Cor"]};
+    const nomes = CAND[m] || [(typeof PM_NOMES !== "undefined" && PM_NOMES[m]) || m, m];
+    const chaves = nomes.map(n => chaveMat(n));
+    const reg = (expPrecos || []).find(x => chaves.includes(chaveMat(x.material)) && Number(x.preco || 0) > 0 && ["kg",""].includes(String(x.unidade || "kg").toLowerCase()));
+    return reg ? Number(reg.preco) : null;
   } catch (e) { return null; }
 }
 function kgCacambaCheia(m){
@@ -1248,7 +1249,7 @@ function renderEstContagem(){
   const sec = $("v-estoque"); if (!sec) return false;
   const S = edSerie(); if (!S.length){ sec.classList.remove("est-cont"); return false; }
   const AT = edAtual(), v = AT.v, ult0 = S[S.length - 1], PMX = pesoMedios();
-  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { if (MAT_CACAMBA.includes(m)) { if (!(q > 0) || q > 3) return q === 0 ? 0 : null; const cheia = kgCacambaCheia(m); return cheia ? q * cheia : null; } const BAG_KG = {"Eletr. bag":150,"Aero. bag":120,"Alum. bag":150}; if (BAG_KG[m]) return q != null ? q * BAG_KG[m] : null; const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
+  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { if (MAT_CACAMBA.includes(m)) { if (!(q > 0) || q > 3) return q === 0 ? 0 : null; const cheia = kgCacambaCheia(m); return cheia ? q * cheia : null; } if (m === "Ferroso") return q != null ? q * 1000 : null; const BAG_KG = {"Eletr. bag":150,"Aero. bag":120,"Alum. bag":150}; if (BAG_KG[m]) return q != null ? q * BAG_KG[m] : null; const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
   let kgT = 0, kn = 0; mats.forEach(m => { const k = kgE(m, v[m]); if (k != null){ kgT += k; kn++; } });
   const tot = edTotal(v);
   sec.classList.add("est-cont");
