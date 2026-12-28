@@ -688,6 +688,7 @@ body.vis-cor #v-inicio .area-c small{font-size:14px}
           <div><b id="teQtd">0</b><span>fardos</span></div>
           <div class="te-sep"></div>
           <div><b id="tePeso">0</b><span>kg</span></div>
+          <div><b id="teValor" style="font-size:32px">≈ R$ —</b><span>valor aprox.</span></div>
         </div>
         <div class="te-sub">Subtotal por material</div>
         <div class="te-grid" id="teMat"></div>
@@ -1196,19 +1197,62 @@ function preencherSelectMat(id){
   sel.value = mats.includes(atual) ? atual : "";
 }
 
+const MAT_CACAMBA = ["Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
+function precoKgMat(m){
+  try {
+    const nome = (typeof PM_NOMES !== "undefined" && PM_NOMES[m]) || m;
+    const reg = (expPrecos || []).find(x => chaveMat(x.material) === chaveMat(nome));
+    const preco = reg ? Number(reg.preco || 0) : 0;
+    return (preco > 0 && String(reg.unidade || "kg") === "kg") ? preco : null;
+  } catch (e) { return null; }
+}
+function kgCacambaCheia(m){
+  try {
+    const hoje = diaKey(new Date()), vals = [], vistas = new Set();
+    ativas(expNotas).slice().sort((a, b) => String(b.data || "").localeCompare(String(a.data || ""))).forEach(n => {
+      if (vals.length >= 20 || !n.data || n.data > hoje) return;
+      if (typeof pgIgn === "function" && pgIgn(n.cliente || "")) return;
+      const id = String(n.nf || n.id || ""); if (id && vistas.has(id)) return; if (id) vistas.add(id);
+      const mats = n.mats || []; if (!mats.length) return;
+      let soma = 0, ok = true;
+      mats.forEach(x => { if ((typeof nfParaEd === "function" ? nfParaEd(x.m) : "") !== m || x.u !== "kg" || !(Number(x.q) > 0)) ok = false; else soma += Number(x.q); });
+      if (!ok || soma < 500 || soma > 30000) return;
+      if (Number(n.peso) > 0 && Math.abs(soma - Number(n.peso)) / Number(n.peso) > 0.02) return;
+      vals.push(soma);
+    });
+    if (vals.length < 5) return null;
+    const ord = vals.slice().sort((a, b) => a - b), med = ord[Math.floor(ord.length / 2)];
+    const q1 = ord[Math.floor(ord.length * 0.25)], q3 = ord[Math.floor(ord.length * 0.75)];
+    if (!med || (q3 - q1) / med > 0.25) return null;
+    return med;
+  } catch (e) { return null; }
+}
+function valorMat(m, kg){
+  const preco = precoKgMat(m);
+  if (kg == null || !isFinite(kg) || preco == null) return null;
+  return Math.round(kg) * preco;
+}
+function valorEstoqueHtml(m, kg){
+  const v = valorMat(m, kg);
+  return `<div class="p">≈ R$ ${v == null ? "—" : nf2.format(v)}</div>`;
+}
+function totalValorHtml(total, parcial){
+  const el = $("teValor"); if (el) el.textContent = "≈ R$ " + nf2.format(total) + (parcial ? " (parcial)" : "");
+}
 function renderEstContagem(){
   const sec = $("v-estoque"); if (!sec) return false;
   const S = edSerie(); if (!S.length){ sec.classList.remove("est-cont"); return false; }
   const AT = edAtual(), v = AT.v, ult0 = S[S.length - 1], PMX = pesoMedios();
-  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
+  const mats = ED_TODOS.filter(m => v[m] != null), kgE = (m, q) => { if (MAT_CACAMBA.includes(m)) { if (!(q > 0) || q > 3) return q === 0 ? 0 : null; const cheia = kgCacambaCheia(m); return cheia ? q * cheia : null; } const x = pmDe(m, PMX); return x && q != null ? q * x.med : null; };
   let kgT = 0, kn = 0; mats.forEach(m => { const k = kgE(m, v[m]); if (k != null){ kgT += k; kn++; } });
   const tot = edTotal(v);
   sec.classList.add("est-cont");
   $("teQtd").textContent = edF(tot); $("tePeso").textContent = kn ? fmtNum(Math.round(kgT)) : "—";
+  { let tv = 0, parcial = false; mats.forEach(m => { const k = kgE(m, v[m]), val = valorMat(m, k); if (val == null) { if (v[m] > 0) parcial = true; } else tv += val; }); totalValorHtml(tv, parcial); }
   $("teFiltro").textContent = "· contagem de " + fmtDiaKey(ult0.data) + (Object.keys(AT.aj).length ? " − NFs" : ""); $("teFiltro").classList.remove("hide");
   const p = sec.querySelector(".page-head p"); if (p) p.textContent = "Estoque do pátio pela contagem diária (peso estimado pelo peso médio dos fardos).";
-  $("teMat").innerHTML = mats.map(m => { const q = v[m], k = kgE(m, q), un = ED_FARDOS.includes(m) ? "fardo(s)" : "";
-    return `<div class="te-m ${q ? "" : "zero"}" data-f="${famMat(m)}"><div class="n">${esc(rotMat(m))}</div><div class="q">${edF(q)}<small>${un}</small></div><div class="p">${k != null ? fmtNum(Math.round(k)) + " kg" : "—"}</div></div>`; }).join("");
+  $("teMat").innerHTML = mats.map(m => { const q = v[m], k = kgE(m, q), un = ED_FARDOS.includes(m) ? "fardo(s)" : (MAT_CACAMBA.includes(m) ? "caçamba" : "");
+    return `<div class="te-m ${q ? "" : "zero"}" data-f="${famMat(m)}"><div class="n">${esc(rotMat(m))}</div><div class="q">${edF(q)}<small>${un}</small></div><div class="p">${k != null ? (MAT_CACAMBA.includes(m) ? "≈ " : "") + fmtNum(Math.round(k)) + " kg" : "—"}</div>${valorEstoqueHtml(m, k)}</div>`; }).join("");
   return true;
 }
 function renderEstoque(){
@@ -1231,8 +1275,9 @@ function renderEstoque(){
   const ordem = filtrando ? Object.keys(sub) : listaMateriais(Object.keys(sub));
   const pos = m => { const i = ORDEM_MATERIAIS.indexOf(m); return i < 0 ? 999 : i; };
   ordem.sort((a, b) => pos(a) - pos(b));
+  { let tv = 0, parcial = false; Object.keys(sub).forEach(m => { const val = valorMat(m, sub[m].peso); if (val == null) { if (sub[m].peso > 0) parcial = true; } else tv += val; }); totalValorHtml(tv, parcial); }
   $("teMat").innerHTML = ordem.length ? ordem.map(m => { const i = sub[m] || { qtd: 0, peso: 0 };
-    return `<div class="te-m ${i.qtd ? "" : "zero"}" data-f="${famMat(m)}"><div class="n">${esc(m)}</div><div class="q">${fmtNum(i.qtd)}<small>fardo(s)</small></div><div class="p">${fmtKg(i.peso)}</div></div>`; }).join("")
+    return `<div class="te-m ${i.qtd ? "" : "zero"}" data-f="${famMat(m)}"><div class="n">${esc(m)}</div><div class="q">${fmtNum(i.qtd)}<small>fardo(s)</small></div><div class="p">${fmtKg(i.peso)}</div>${valorEstoqueHtml(m, i.peso)}</div>`; }).join("")
     : `<div class="muted" style="grid-column:1/-1;text-align:center">Nenhum fardo no filtro.</div>`;
   const MAX = 1500;
   $("tbEst").innerHTML = lista.length ? lista.slice(0, MAX).map(e => `<tr><td>${badgeMat(e.material)}</td><td class="mono" style="color:var(--blue)">${esc(e.epc)}</td><td class="num"><b>${nf2.format(e.peso)}</b></td><td>${fmtData(e.ts)}</td><td class="ac"><button class="btn xs" data-act="est-edit" data-id="${esc(e.id)}">Editar</button> <button class="btn xs danger" data-act="est-del" data-id="${esc(e.id)}">Excluir</button></td></tr>`).join("")
@@ -7468,14 +7513,14 @@ function iniciarListeners(){
     expNotas = []; expErro = "";
     snap.forEach(dc => expNotas.push(paraLocal(dc.id, dc.data())));
     try { window.COLETAS_RESUMO = { pronto: true, lista: expNotas.filter(n => n.status !== "Cancelada").map(n => ({ cliente: n.cliente || "", data: n.data || "", placa: n.placa || "", nf: n.nf || "", mtr: n.mtr || "", peso: Number(n.peso || 0), valorRs: n.valor == null ? null : Number(n.valor), status: n.status || "", materiais: (n.mats || []).map(m => m && m.m ? String(m.m) : "").filter(Boolean).join(", ") })) }; } catch (e) {}
-    syncFlags.exp = true; publicarVendasResumo(); renderExpTodas(); try { renderHoje(); renderCarregamentos(); } catch (e) {} agendarSync(); autoMateriaisAgendar();
+    syncFlags.exp = true; publicarVendasResumo(); renderExpTodas(); try { renderEstoque(); } catch (e) {} try { renderHoje(); renderCarregamentos(); } catch (e) {} agendarSync(); autoMateriaisAgendar();
   }, err => { console.error("Erro " + COL_EXP + ":", err); expErro = err && err.message ? err.message : String(err); renderExpTodas(); }));
 
   unsubs.push(onSnapshot(collection(db, COL_PRECOS), snap => {
     expPrecos = []; expErroPrecos = "";
     snap.forEach(dc => { const d = dc.data(); expPrecos.push({ id: dc.id, material: d.material || dc.id, preco: Number(d.preco || 0), codigo: d.codigo || "", unidade: d.unidade || "kg", obs: d.obs || "" }); });
-    publicarVendasResumo(); renderPrecos(); agendarSync();
-  }, err => { console.error("Erro " + COL_PRECOS + ":", err); expErroPrecos = err && err.message ? err.message : String(err); renderPrecos(); }));
+    publicarVendasResumo(); renderPrecos(); try { renderEstoque(); } catch (e) {} agendarSync();
+  }, err => { console.error("Erro " + COL_PRECOS + ":", err); expErroPrecos = err && err.message ? err.message : String(err); renderPrecos(); try { renderEstoque(); } catch (e) {} }));
 
 
   unsubs.push(onSnapshot(collection(db, COL_PCLI), snap => {
