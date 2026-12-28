@@ -61,7 +61,7 @@ input.in{width:100%;padding:15px;border-radius:12px;border:1px solid var(--line)
 .bagnum{font-size:54px;font-weight:800;line-height:1;color:var(--ok)}
 .bagnum.vz{color:var(--line)}
 .bagref{font-size:13px;color:var(--txt2)}
-.bagbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;flex:1;min-height:54px}
+.bagbtns{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;flex:1;min-height:54px}
 .bagbtns button{border-radius:9px;font-size:24px;font-weight:800;border:1px solid rgba(0,0,0,.4)}
 .bagbtns .mais{background:#2fbf71;color:#06240f}
 .bagbtns .menos{background:#ef5350;color:#2a0606}
@@ -239,7 +239,7 @@ function abrirBags(){
     const u = ultima && ultima.v[k] != null ? ultima.v[k] : null;
     return `<section class="bagbox">
       <div class="bagtop"><div><div class="bagnome">${m.r}</div><div class="bagref">${u != null ? "Última (" + fd(ultima.data) + "): " + fn(u) + " bags" : "Sem contagem anterior"}</div></div><div class="bagnum" id="bagNu${i}">0</div></div>
-      <div class="bagbtns">${[-3,-2,-1,1,2,3].map(p => `<button class="${p < 0 ? "menos" : "mais"}" data-bag="${i}" data-p="${p}">${p > 0 ? "+" : "−"}${Math.abs(p)}</button>`).join("")}</div>
+      <div class="bagbtns">${[-1,1].map(p => `<button class="${p < 0 ? "menos" : "mais"}" data-bag="${i}" data-p="${p}">${p > 0 ? "+" : "−"}${Math.abs(p)}</button>`).join("")}</div>
       <div class="bagacoes"><button data-bagdes="${i}">↶ Desfazer</button><button data-bagzero="${i}">Não tem (0)</button></div>
     </section>`;
   }).join("");
