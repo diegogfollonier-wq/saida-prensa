@@ -1200,11 +1200,11 @@ function preencherSelectMat(id){
 const MAT_CACAMBA = ["Papelão", "PEBD cristal", "PEBD cor", "PP vol", "PEAD vol"];
 function precoKgMat(m){
   try {
-    const CAND = {"PET natural":["PET Natural","PET Cristal Natural"],"Latas":["Latas","Lata"],"Ferroso":["Ferroso","Ferro"],"Eletr. bag":["Eletrônicos","Eletronicos","Eletrônico"],"PEBD cristal":["PEBD Cristal","PEBD Cris"],"PEBD cor":["PEBD Cor"],"PP vol":["PP Cor"],"PEAD colorido":["PEAD Cor","PEAD Colorido"],"PP colorido":["PP Cor","PP Colorido"],"PP natural":["PP Natural","PP Branco/Neutro","PP Branco"],"Fluffy":["Fluffy","PI Fluffy Desperdícios, resíduos e aparas de outros plásticos","Fluffy Desperdícios, resíduos e aparas de outros plásticos"]};
+    const CAND = {"PET natural":["PET Natural","PET Cristal Natural"],"Latas":["Latas","Lata"],"Ferroso":["Ferroso","Ferro"],"Eletr. bag":["Eletrônicos","Eletronicos","Eletrônico"],"PEBD cristal":["PEBD Cristal","PEBD Cris"],"PEBD cor":["PEBD Cor"],"PP vol":["PP Cor"],"PEAD colorido":["PEAD Cor","PEAD Colorido"],"PP colorido":["PP Cor","PP Colorido"],"PP natural":["PP Natural","PP Branco/Neutro","PP Branco"],"PEAD vol":["PEAD Cor","PEAD Colorido"],"Fluffy":["Fluffy","PI Fluffy Desperdícios, resíduos e aparas de outros plásticos","Fluffy Desperdícios, resíduos e aparas de outros plásticos"]};
     const nomes = CAND[m] || [(typeof PM_NOMES !== "undefined" && PM_NOMES[m]) || m, m];
     const chaves = nomes.map(n => chaveMat(n));
     const reg = (expPrecos || []).find(x => chaves.includes(chaveMat(x.material)) && Number(x.preco || 0) > 0 && ["kg",""].includes(String(x.unidade || "kg").toLowerCase()));
-    return reg ? Number(reg.preco) : null;
+    if (reg) return Number(reg.preco); const FB = {"PEBD cristal":1.95,"PEBD cor":0.65}; return FB[m] || null;
   } catch (e) { return null; }
 }
 function kgCacambaCheia(m){
