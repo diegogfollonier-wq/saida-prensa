@@ -1207,6 +1207,8 @@ function precoKgMat(m){
   } catch (e) { return null; }
 }
 function kgCacambaCheia(m){
+  if (m === "PP vol") return 1600;
+  if (m === "PEAD vol") return null;
   try {
     const hoje = diaKey(new Date()), vals = [], vistas = new Set();
     ativas(expNotas).slice().sort((a, b) => String(b.data || "").localeCompare(String(a.data || ""))).forEach(n => {
@@ -1220,10 +1222,10 @@ function kgCacambaCheia(m){
       if (Number(n.peso) > 0 && Math.abs(soma - Number(n.peso)) / Number(n.peso) > 0.02) return;
       vals.push(soma);
     });
-    if (vals.length < 5) return null;
+    if (!vals.length) return null;
     const ord = vals.slice().sort((a, b) => a - b), med = ord[Math.floor(ord.length / 2)];
     const q1 = ord[Math.floor(ord.length * 0.25)], q3 = ord[Math.floor(ord.length * 0.75)];
-    if (!med || (q3 - q1) / med > 0.25) return null;
+    if (!med || (vals.length >= 5 && (q3 - q1) / med > 0.25)) return null;
     return med;
   } catch (e) { return null; }
 }
