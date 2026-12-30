@@ -2848,7 +2848,7 @@ function confPesos(n){
   let hist = []; try { hist = carHist; } catch (e) { /* ainda não carregado */ }
   const h = hist.find(x => x.nota_id === n.id);
   const f = [];
-  if (Number(n.peso) > 0) f.push({ r: "Nota fiscal", kg: Number(n.peso) });
+  if (pesoNFDe(n) > 0) f.push({ r: "Nota fiscal", kg: pesoNFDe(n) });
   if (balLiqDe(n) != null) f.push({ r: "Balança entrada − saída (" + fmtNum(n.balEnt) + " → " + fmtNum(n.balSai) + ")", kg: balLiqDe(n) });
   if (ticketKgDe(n) != null) f.push({ r: "Ticket da Veolia", kg: ticketKgDe(n) });
   if (Number(n.veolia) > 0 && balLiqDe(n) == null && ticketKgDe(n) == null) f.push({ r: "Peso líquido balança", kg: Number(n.veolia) });
@@ -2858,7 +2858,7 @@ function confPesos(n){
     if (k){ const t = pesDocsT.filter(q => q.leitura === "carregamento" && (q.kid === k.id || (!q.kid && q.carga && q.carga === k.nome))).reduce((z, q) => z + (q.peso || 0), 0); if (t > 0) appKg = Math.round(t * 10) / 10; }
   } catch (e) { /* ainda não carregado */ }
   /* NF complementar: o peso da nota já soma as NFs. Se a leitura (app ou RFID) ainda não inclui esse peso, soma-o para comparar o mesmo conjunto. */
-  const cs = (n.compl || []).reduce((z, c) => z + (Number(c.peso) || 0), 0), npe = Number(n.peso) || 0;
+  const cs = (n.compl || []).reduce((z, c) => z + (Number(c.peso) || 0), 0), npe = pesoNFDe(n) || 0;
   const comCompl = kg => cs > 0 && Math.abs(kg + cs - npe) < Math.abs(kg - npe) ? { kg: kg + cs, t: " (+ NF complementar)" } : { kg, t: "" };
   if (appKg > 0){ const c = comCompl(appKg); f.push({ r: "Pesagens do app (fardos)" + c.t, kg: Math.round(c.kg * 10) / 10 }); }
   if (Number(n.pesoRfid) > 0){ const c = comCompl(Number(n.pesoRfid)); f.push({ r: "RFID (coletor)" + c.t, kg: Math.round(c.kg * 10) / 10 }); }
