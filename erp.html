@@ -2158,7 +2158,7 @@ const mtrDupDe = n => mtrsDuplicados().filter(g => g.notas.some(x => x.id === n.
 function pendNota(n){
   const p = [];
   if (n.status === "Cancelada") return p;
-  mtrDupDe(n).forEach(g => p.push(["e", "MTR duplicado", "", "MTR " + g.mtr + " também em " + g.notas.filter(x => x.id !== n.id).map(x => x.cliente + " NF " + (x.nf || "—") + " " + fmtCurto(x.data)).join(", ") + ". Se corrigiu, apague esse número antigo do campo MTR; o aviso sai na rechecagem ao salvar/recarregar."]));
+  mtrDupDe(n).forEach(g => p.push(["e", "MTR duplicado", "", "MTR " + g.mtr + " também em " + g.notas.map(x => x.cliente + " NF " + (x.nf || "sem NF") + " " + (x.data||"") + " placa " + (x.placa||"—") + " mtr=[" + (x.mtr||"") + "] id=" + x.id + " " + fmtCurto(x.data)).join(", ") + ". Se corrigiu, apague esse número antigo do campo MTR; o aviso sai na rechecagem ao salvar/recarregar."]));
   const pr = principalDe(n), gi = grupoInfo(n);
   if (gi && n.parcial && gi.temV && n.peso && gi.falta > n.peso * 0.015) p.push(["w", "Parcial · faltam " + fmtNum(Math.round(gi.falta)) + " kg", ""]);
   if (pr && pr.nf){
