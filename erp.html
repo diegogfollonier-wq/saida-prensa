@@ -2335,7 +2335,7 @@ async function editarExp(n, kind){
         if (d.pesoFonte === "balanca" && bc == null) return "Para valer entrada − saída, preencha os dois pesos da balança.";
         if (d.pesoFonte === "ticket" && tk == null) return "Para valer o ticket, preencha o líquido do ticket.";
         if (d.pesoFonte === "manual" && !(lerBR(d.veolia) > 0)) return "Preencha o peso líquido final digitado.";
-        if (!d.pesoFonte && bc != null && tk != null && Math.abs(bc - tk) > 0.001) return "Entrada − saída (" + fmtNum(bc) + " kg) difere do ticket (" + fmtNum(tk) + " kg). Escolha qual líquido vale como final."; }
+         }
       if (String(d.valor).trim() && isNaN(lerBR(d.valor))) return "Valor inválido.";
       for (let i = 0; d["mat" + i] !== undefined; i++){
         if (String(d["mat" + i]).trim() && !(lerBR(d["mq" + i]) > 0)) return "Material " + (i + 1) + ": informe a quantidade.";
@@ -2354,7 +2354,7 @@ async function editarExp(n, kind){
     let peso = String(r.peso).trim() ? lerBR(r.peso) : 0;
     if (!peso && mats.length && mats.every(x => x.u === "kg")) peso = mats.reduce((t, x) => t + x.q, 0);
     const balEnt = String(r.balEnt || "").trim() ? Math.round(lerBR(r.balEnt) * 100) / 100 : null, balSai = String(r.balSai || "").trim() ? Math.round(lerBR(r.balSai) * 100) / 100 : null, balLiq = balCalc(balEnt, balSai), ticketKg = String(r.ticketKg || "").trim() ? Math.round(lerBR(r.ticketKg) * 100) / 100 : null;
-    const fonteFinal = r.pesoFonte || (balLiq != null ? "balanca" : ticketKg != null ? "ticket" : String(r.veolia).trim() ? "manual" : "");
+    const fonteFinal = balLiq != null ? "balanca" : (r.pesoFonte || (ticketKg != null ? "ticket" : String(r.veolia).trim() ? "manual" : ""));
     const liquidoFinal = fonteFinal === "balanca" ? balLiq : fonteFinal === "ticket" ? ticketKg : String(r.veolia).trim() ? Math.round(lerBR(r.veolia) * 100) / 100 : null;
     const dados = { data: r.data, cliente: r.cliente.trim(), placa: normPlaca(r.placa), mtr: r.mtr.trim(), nf, peso_kg: Math.round(peso * 100) / 100,
       peso_veolia: liquidoFinal, peso_balanca_entrada_kg: balEnt, peso_balanca_saida_kg: balSai, peso_balanca_liquido_kg: balLiq, peso_ticket_kg: ticketKg, peso_veolia_fonte: fonteFinal,
@@ -4152,7 +4152,7 @@ async function anexarDoc(n, tipo){
     const ent = ehEnt ? vBal : n.balEnt, sai = ehEnt ? n.balSai : vBal, bc = balCalc(ent, sai), tk = ticketKgDe(n);
     upd = { peso_balanca_entrada_kg: ent == null ? null : ent, peso_balanca_saida_kg: sai == null ? null : sai, peso_balanca_liquido_kg: bc };
     if (r.horaBal) upd[ehEnt ? "entrada_patio" : "saida_patio"] = r.horaBal;
-    if (bc != null && (tk == null || Math.abs(bc - tk) <= 0.001 || n.pesoFonte === "balanca")){ upd.peso_veolia = bc; upd.peso_veolia_fonte = "balanca"; if (ehCRFerroso(n)){ upd.materiais = divideCR(bc); upd.auto_sync = false; } }
+    if (bc != null){ upd.peso_veolia = bc; upd.peso_veolia_fonte = "balanca"; if (ehCRFerroso(n)){ upd.materiais = divideCR(bc); upd.auto_sync = false; } }
   } else if (tipo === "ticket"){
     const f = lerTicketTexto(L.texto), hT = horasTicket(L.texto), bcJa = balLiqDe(n);
     const sug = bcJa != null ? null : (f.peso || leituraPeso.peso || (n.peso ? (f.nums.find(v => Math.abs(v - n.peso) / n.peso < 0.1) || null) : null));
@@ -4180,7 +4180,7 @@ async function anexarDoc(n, tipo){
     if (String(r.veolia || "").trim()){
       const tkNovo = Math.round((lerBR(r.veolia) + (somar ? ticketKgDe(n) : 0)) * 100) / 100;
       upd.peso_ticket_kg = tkNovo;
-      if (bcTk == null || Math.abs(bcTk - tkNovo) <= 0.001 || n.pesoFonte !== "balanca"){ upd.peso_veolia = tkNovo; upd.peso_veolia_fonte = "ticket"; }
+      if (bcTk == null){ upd.peso_veolia = tkNovo; upd.peso_veolia_fonte = "ticket"; }
     } else if (bcTk != null && n.pesoFonte !== "ticket"){
       upd.peso_veolia = bcTk; upd.peso_veolia_fonte = "balanca";   /* líquido sai das fotos, sem pedir peso do ticket */
     }
