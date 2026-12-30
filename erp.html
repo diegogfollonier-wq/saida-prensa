@@ -2179,7 +2179,7 @@ function pendNota(n){
   { const bd = balDiverg(n); if (bd != null) p.push(["w", "Balança × ticket: " + (bd > 0 ? "+" : "") + fmtNum(Math.round(bd)) + " kg", "", "Líquido entrada−saída " + fmtNum(balLiqDe(n)) + " kg × ticket " + fmtNum(ticketKgDe(n)) + " kg. Final em uso: " + fmtNum(n.veolia) + " kg (" + (pesoFonteTxt(n) || "conferir") + "). Edite para escolher qual vale."]); }
   return p;
 }
-const pesoNFDe = n => { const ms=(n.mats||[]).filter(m=>/FERROS|FLUF/.test(String(m.m||"").toUpperCase())); return /CR METAIS/i.test(n.cliente||"") && ms.length ? ms.reduce((t,m)=>t+(Number(m.q)||0),0) : n.peso; };
+const pesoNFDe = n => { const ms=(n.mats||[]).filter(m=>/FERROS|FLUF/.test(String(m.m||"").toUpperCase())); return /CR METAIS/i.test(n.cliente||"") && ms.length ? ms.reduce((t,m)=>t+(Number(m.q)||0)*(String(m.u||"").toLowerCase()==="t"?1000:1),0) : n.peso; };
 function difG(n){
   if (principalDe(n)) return { d: null, pct: 0 };
   const gi = grupoInfo(n), v = gi && gi.f.length ? (gi.temV ? gi.soma : null) : n.veolia;
