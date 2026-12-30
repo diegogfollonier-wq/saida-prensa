@@ -163,7 +163,7 @@ GRUPOS.forEach((g, gi) => g.it.forEach(x => L.push({ k: x[0], r: x[1], u: x[2], 
 
 const $ = id => document.getElementById(id);
 /* val[k] = quantidade contada (ausente = ainda não contado) */
-let atual = 0, val = {}, anomOk = {}, hist = {}, dataSel = "", contagens = [], ultima = null, existente = null, userEmail = "", admin = false;
+let atual = 0, val = {}, anomOk = {}, hist = {}, dataSel = "", contagens = [], ultima = null, existente = null, userEmail = "", admin = false, finalizado = false, alterado = false;
 
 const hoje = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const fd = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "";
@@ -186,8 +186,10 @@ function mostrar(t){ ["t1", "t2"].forEach(i => $(i).classList.toggle("hide", i !
 const chaveRasc = () => "contagem_rascunho2_" + dataSel;
 function salvarRasc(){ try { localStorage.setItem(chaveRasc(), JSON.stringify({ val: val, anom: anomOk })); } catch (e) {} }
 function carregarRasc(){
-  val = {}; anomOk = {}; hist = {};
-  try { const r = JSON.parse(localStorage.getItem(chaveRasc()) || "null"); if (r){ val = r.val || {}; anomOk = r.anom || {}; } } catch (e) {}
+  val = {}; anomOk = {}; hist = {}; alterado = false;
+  try { const r = JSON.parse(localStorage.getItem(chaveRasc()) || "null"); if (r && Object.keys(r.val || {}).length){ val = r.val || {}; anomOk = r.anom || {}; } } catch (e) {}
+  finalizado = !!existente;
+  if (finalizado && !Object.keys(val).length) val = { ...existente.v };
 }
 
 /* contagens já gravadas: referência da última e da data escolhida */
@@ -200,7 +202,7 @@ function refDatas(){
   ultima = null; existente = null;
   contagens.forEach(c => { if (c.data < dataSel) ultima = c; if (c.data === dataSel) existente = c; });
   const bn = $("bn");
-  if (existente){ bn.textContent = "Já existe contagem de " + fd(dataSel) + " (" + Object.keys(existente.v).length + " materiais). Ao enviar, só o que você contar é atualizado."; bn.classList.remove("hide"); }
+  if (existente){ bn.textContent = "Dia " + fd(dataSel) + " finalizado (" + Object.keys(existente.v).length + " materiais). Alterar substitui o dia inteiro; só zera quando mudar o dia."; bn.classList.remove("hide"); }
   else bn.classList.add("hide");
 }
 const nContados = () => L.filter(x => tem(x.k)).length;
@@ -257,11 +259,11 @@ function pintarBags(){
 function tocarBag(i, p){
   const m = L[i]; if (p < 0 && !tem(m.k)) return;
   (hist[m.k] = hist[m.k] || []).push(val[m.k] == null ? null : val[m.k]);
-  val[m.k] = Math.max(0, arred((val[m.k] || 0) + p, m.u)); delete anomOk[m.k]; pintarBags();
+  alterado = true; val[m.k] = Math.max(0, arred((val[m.k] || 0) + p, m.u)); delete anomOk[m.k]; pintarBags();
 }
 function desfazerBag(i){
   const m = L[i], h = hist[m.k]; if (!h || !h.length) return;
-  const v = h.pop(); if (v == null) delete val[m.k]; else val[m.k] = v; delete anomOk[m.k]; pintarBags();
+  alterado = true; const v = h.pop(); if (v == null) delete val[m.k]; else val[m.k] = v; delete anomOk[m.k]; pintarBags();
 }
 function pintarCont(){
   const m = L[atual], t = tem(m.k);
@@ -273,11 +275,11 @@ function pintarCont(){
 function tocar(p){
   const m = L[atual]; if (p < 0 && !tem(m.k)) return;
   (hist[m.k] = hist[m.k] || []).push(val[m.k] == null ? null : val[m.k]);
-  val[m.k] = Math.max(0, arred((val[m.k] || 0) + p, m.u)); delete anomOk[m.k]; pintarCont();
+  alterado = true; val[m.k] = Math.max(0, arred((val[m.k] || 0) + p, m.u)); delete anomOk[m.k]; pintarCont();
 }
 function desfazer(){
   const m = L[atual], h = hist[m.k]; if (!h || !h.length) return;
-  const v = h.pop(); if (v == null) delete val[m.k]; else val[m.k] = v; delete anomOk[m.k]; pintarCont();
+  alterado = true; const v = h.pop(); if (v == null) delete val[m.k]; else val[m.k] = v; delete anomOk[m.k]; pintarCont();
 }
 function anormal(m, t){
   const u = ultima && ultima.v[m.k] != null ? ultima.v[m.k] : null; if (u == null) return null;
@@ -285,20 +287,7 @@ function anormal(m, t){
   if ((u >= 5 && (t < u * 0.4 || t > u * 1.8)) || (u < 5 && Math.abs(t - u) >= dif)) return u;
   return null;
 }
-async function trocar(){
-  const materiais = ehBagDupla(L[atual]) ? BAGS_DUPLA.map(k => L.find(x => x.k === k)) : [L[atual]];
-  for (const m of materiais){
-  if (tem(m.k)){
-    const u = anormal(m, val[m.k]);
-    if (u != null && anomOk[m.k] !== val[m.k]){
-      const ok = await dialog("Última contagem de " + m.r + ": " + fn(u) + ". Agora: " + fn(val[m.k]) + ".\n\nEstá certo?", "Corrigir", "Está certo");
-      if (!ok) return;
-      anomOk[m.k] = val[m.k];
-    }
-  }
-  }
-  salvarRasc(); desenharGrade();
-}
+async function trocar(){ salvarRasc(); desenharGrade(); }
 
 /* resumo e envio */
 function abrirLista(){
@@ -310,8 +299,9 @@ function abrirLista(){
   });
   $("lc").innerHTML = h;
   $("lr").textContent = "Contados " + nContados() + " de " + L.length;
-  $("bEnv").disabled = !admin; $("bEnv").style.opacity = admin ? 1 : .4;
-  $("bEnv").textContent = admin ? "Enviar para o ERP" : "Seu usuário só pode consultar";
+  const travado = finalizado && !alterado;
+  $("bEnv").disabled = !admin || travado; $("bEnv").style.opacity = admin && !travado ? 1 : .4;
+  $("bEnv").textContent = !admin ? "Seu usuário só pode consultar" : travado ? "Dia finalizado ✔" : finalizado ? "Substituir dia inteiro" : "Enviar para o ERP";
   $("lista").classList.remove("hide");
 }
 /* Portal do cliente: depois de enviar a contagem, atualiza sozinho o estoque que cada cliente vê (só usuário administrador) */
@@ -346,8 +336,7 @@ async function enviar(){
     const r = await dialog("Faltam " + falta.length + " material(is): " + falta.map(x => x.r).join(", ") + ".\n\nEnviar assim? Os que faltam ficam como já estão gravados nesta data (se houver) ou sem valor.", "Voltar e contar", "Enviar assim");
     if (!r) return;
   }
-  const v = {}; if (existente) Object.keys(existente.v).forEach(k => { v[k] = existente.v[k]; });
-  L.forEach(x => { if (tem(x.k)) v[x.k] = val[x.k]; });
+  const v = {}; L.forEach(x => { if (tem(x.k)) v[x.k] = val[x.k]; });
   const arr = Object.keys(v).map(k => ({ m: k, q: v[k] }));
   $("bEnv").disabled = true; $("bEnv").textContent = "Enviando…";
   try {
@@ -361,8 +350,8 @@ async function enviar(){
   }
   let np = 0; try { np = await publicarPortal(v, dataSel); } catch (e) { console.warn("portal", e); }
   toast("Contagem de " + fd(dataSel) + " enviada ao ERP ✔" + (np ? " · portal dos clientes atualizado" : ""));
-  await lerContagens(); refDatas();
-  $("bEnv").disabled = false; $("bEnv").textContent = "Enviar para o ERP";
+  await lerContagens(); refDatas(); finalizado = true; alterado = false; val = { ...v }; salvarRasc();
+  $("bEnv").disabled = true; $("bEnv").textContent = "Dia finalizado ✔";
   desenharGrade();
 }
 
@@ -387,7 +376,7 @@ $("grade").addEventListener("click", e => { const b = e.target.closest("button[d
 $("t2").addEventListener("click", e => {
   const bb = e.target.closest("button[data-bag]"); if (bb){ tocarBag(Number(bb.dataset.bag), Number(bb.dataset.p)); return; }
   const bd = e.target.closest("button[data-bagdes]"); if (bd){ desfazerBag(Number(bd.dataset.bagdes)); return; }
-  const bz = e.target.closest("button[data-bagzero]"); if (bz){ const m = L[Number(bz.dataset.bagzero)]; (hist[m.k] = hist[m.k] || []).push(val[m.k] == null ? null : val[m.k]); val[m.k] = 0; delete anomOk[m.k]; pintarBags(); return; }
+  const bz = e.target.closest("button[data-bagzero]"); if (bz){ const m = L[Number(bz.dataset.bagzero)]; (hist[m.k] = hist[m.k] || []).push(val[m.k] == null ? null : val[m.k]); alterado = true; val[m.k] = 0; delete anomOk[m.k]; pintarBags(); return; }
   const b = e.target.closest("button[data-p]"); if (b) tocar(Number(b.dataset.p));
 });
 $("bTroca").onclick = trocar;
