@@ -2863,7 +2863,7 @@ function confPesos(n){
   if (appKg > 0){ const c = comCompl(appKg); f.push({ r: "Pesagens do app (fardos)" + c.t, kg: Math.round(c.kg * 10) / 10 }); }
   if (Number(n.pesoRfid) > 0){ const c = comCompl(Number(n.pesoRfid)); f.push({ r: "RFID (coletor)" + c.t, kg: Math.round(c.kg * 10) / 10 }); }
   const kgs = f.map(x => x.kg), spread = kgs.length > 1 ? Math.max(...kgs) - Math.min(...kgs) : 0;
-  return { f, spread, alerta: f.length > 1 && spread > CONF_PESO_KG };
+  const pct=f.length>1&&Math.max(...kgs)>0?spread/Math.max(...kgs)*100:0;const aceita=String(n.obs||'').includes('[DIVERGENCIA_ACEITA]');return { f, spread, pct, aceita, laranja: pct>1, alerta: f.length > 1 && pct > 2 && !aceita };
 }
 function confPesosHtml(n){
   const c = confPesos(n); if (c.f.length < 2) return "";
