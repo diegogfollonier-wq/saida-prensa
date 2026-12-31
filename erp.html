@@ -2149,7 +2149,7 @@ function mtrsDuplicados(){
     const grupos = new Set(ns.map(n => { const pr = principalDe(n); return pr ? pr.id : n.id; }));
     if (grupos.size < 2) return;
     const nfs = new Set(ns.map(n => String(n.nf || "")).filter(Boolean));
-    if (nfs.size === 1 && ns.every(n => n.nf)) return; if (ns.every(n => /\[MTR_COMPARTILHADO\]/.test(n.obs || ""))) return;
+    if (nfs.size === 1 && ns.every(n => n.nf)) return; if (ns.every(n => /\[MTR_COMPARTILHADO\]/.test([n.obs].concat((n.obsx||[]).map(o=>o.texto)).join(" ")))) return;
     out.push({ mtr: m, notas: ns.slice().sort((a, b) => String(a.data || "") < String(b.data || "") ? -1 : 1) });
   });
   return out.sort((a, b) => String(a.notas[a.notas.length - 1].data || "") < String(b.notas[b.notas.length - 1].data || "") ? 1 : -1);
